@@ -87,6 +87,38 @@ check("jumlah disetujui tercatat", item6.approved_count >= 1);
 check("tanggal penerimaan tercatat", item6.received_at !== null);
 check("status pengajuan jadi selesai setelah diverifikasi", (await Q.getSubmissionByCode(subCode)).status === "done");
 
+console.log("== Patungan: satu item, banyak donatur ==");
+// Donatur kedua mengajukan pada item yang SAMA (Snack Anak) — tidak boleh ditolak.
+r = await A.submitHelpAction(null, fd({ item_id: 6, nickname: "Pak Patungan", qty: 20, message: "Ikut patungan snack", contact: "081200000010" }));
+check("donatur kedua pada item sama diterima", r.ok === true);
+const subPatungan = await Q.getSubmissionByCode(r.code);
+r = await A.decideSubmissionAction(subPatungan.id, "approved", "Silakan, terima kasih.");
+check("approve donatur kedua", r.ok === true);
+const fulPatungan = await Q.getFulfillments(6);
+check("dua donatur tercatat pada satu item", fulPatungan.length >= 2);
+check("donatur pertama tidak terhapus", fulPatungan.some((f) => f.person_name === "Teh Uji"));
+check("donatur kedua tercatat", fulPatungan.some((f) => f.person_name === "Pak Patungan"));
+const fPatungan = fulPatungan.find((f) => f.person_name === "Pak Patungan");
+r = await A.toggleReceivedAction(fPatungan.id, true);
+check("terima fisik donatur kedua", r.ok === true);
+const item6Patungan = (await Q.getItemsWithStatus(1)).find((i) => i.id === 6);
+check("received_qty menjumlahkan semua donatur (15+20)", item6Patungan.received_qty >= 35);
+check("approved_count menghitung semua donatur", item6Patungan.approved_count >= 2);
+check("status item tetap process (target 60 belum penuh)", item6Patungan.status === "process");
+// Ganti koordinator: donatur lain TIDAK boleh hilang.
+r = await A.setPicAction(6, fPatungan.id);
+check("ganti koordinator berhasil", r.ok === true);
+const fulAfterPic = await Q.getFulfillments(6);
+check("ganti koordinator tidak menghapus donatur lain", fulAfterPic.length >= 2 && fulAfterPic.some((f) => f.person_name === "Teh Uji"));
+check("koordinator baru tercatat", (await Q.getItemsWithStatus(1)).find((i) => i.id === 6).pic_name === "Pak Patungan");
+// Donatur ketiga via input manual panitia.
+r = await A.addFulfillmentAction(null, fd({ item_id: 6, person_name: "Bu Manual", qty: 5 }));
+check("tambah donatur manual berhasil", r.ok === true);
+check("tiga donatur pada satu item", (await Q.getFulfillments(6)).length >= 3);
+// Donatur keempat masih boleh mengajukan (tidak ada batas 1 orang per item).
+r = await A.submitHelpAction(null, fd({ item_id: 6, nickname: "Donatur Keempat", qty: 5, contact: "081200000011" }));
+check("donatur keempat tetap bisa mengajukan", r.ok === true);
+
 console.log("== Panitia: tolak pengajuan lain ==");
 const pendingAir = (await Q.getSubmissions(1, "pending")).find((s) => s.item_name === "Air Mineral");
 if (pendingAir) {

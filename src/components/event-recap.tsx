@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { UserCheck, Recycle, Camera, PackageCheck, Heart } from "lucide-react";
+import { UserCheck, Recycle, Camera, PackageCheck, Heart, Users } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { SURPLUS_DECISION_LABEL, SURPLUS_CONDITION_LABEL } from "@/lib/types";
 import type { ItemWithStatus, SurplusRow, PhotoRow } from "@/lib/types";
@@ -22,7 +22,7 @@ export function EventRecapBody({
     <>
       {/* Kebutuhan & penanggung jawab */}
       <section className="mt-6">
-        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Kebutuhan & Penanggung Jawab</h2>
+        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Kebutuhan & Patungan</h2>
         <div className="card divide-y divide-stone-100">
           {items.map((item) => (
             <div key={item.id} className="px-5 py-3.5">
@@ -42,10 +42,19 @@ export function EventRecapBody({
                   <span className="chip shrink-0 bg-stone-100 text-stone-500">Dibuka</span>
                 )}
               </div>
-              {item.pic_name && (
-                <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                  <UserCheck className="h-3.5 w-3.5" /> {item.pic_name}
-                </p>
+              {(item.donor_count > 1 || item.pic_name) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {item.donor_count > 1 && (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                      <Users className="h-3.5 w-3.5" /> Patungan · {item.donor_count} orang
+                    </span>
+                  )}
+                  {item.pic_name && (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                      <UserCheck className="h-3.5 w-3.5" /> Koordinator: {item.pic_name}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           ))}
