@@ -1,9 +1,14 @@
 // Kompresi gambar sisi-klien (browser) sebelum upload.
-// Target: hasil ≤ 2 MB agar sesuai batas upload, hemat kuota, dan ringan di Worker.
-// Mencoba beberapa preset (dimensi + kualitas) sampai muat; jika browser tidak
-// mendukung, kembalikan file asli (server akan memvalidasi ulang).
+// Batas terima upload: 5 MB (jauh di bawah batas body Cloudflare 100 MB).
+// Strategi: foto > 300 KB SELALU dikompres di HP ke WebP ≤ 1600px (target ≤ 2 MB)
+// agar hemat kuota warga DAN Worker tidak perlu memproses gambar besar
+// (CPU/memory Worker terbatas: 128 MB). Foto kecil dilewatkan apa adanya.
+// Jika browser tidak mendukung kompresi, kembalikan file asli (server punya
+// fallback simpan-tanpa-kompres), asal ≤ 5 MB.
 
-export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const COMPRESS_TARGET_BYTES = 2 * 1024 * 1024;
+const COMPRESS_THRESHOLD_BYTES = 300 * 1024;
 
 const PRESETS: Array<[number, number]> = [
   [1600, 0.85],
@@ -12,11 +17,12 @@ const PRESETS: Array<[number, number]> = [
   [800, 0.6],
 ];
 
-export async function compressImageForUpload(file: File, maxBytes = MAX_UPLOAD_BYTES): Promise<File> {
+export async function compressImageForUpload(file: File, targetBytes = COMPRESS_TARGET_BYTES): Promise<File> {
   if (typeof document === "undefined" || typeof createImageBitmap === "undefined") return file;
   const okType = /^image\/(jpeg|png|webp|gif|bmp)/i.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
   if (!okType) return file;
-  if (file.size <= maxBytes) return file;
+  // Foto kecil tidak perlu dikompres lagi — hemat waktu & CPU HP.
+  if (file.size <= COMPRESS_THRESHOLD_BYTES) return file;
 
   let bitmap: ImageBitmap | null = null;
   try {
@@ -37,7 +43,7 @@ export async function compressImageForUpload(file: File, maxBytes = MAX_UPLOAD_B
       if (!blob) continue;
       const candidate = new File([blob], `${base}.webp`, { type: "image/webp", lastModified: Date.now() });
       if (candidate.size < smallest.size) smallest = candidate;
-      if (candidate.size <= maxBytes) return candidate;
+      if (candidate.size <= targetBytes) return candidate;
     }
     return smallest;
   } catch {

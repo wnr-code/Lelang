@@ -20,10 +20,10 @@ async function bucket(): Promise<R2BucketLike> {
   return b;
 }
 
-export async function putPhoto(key: string, bytes: Uint8Array): Promise<void> {
+export async function putPhoto(key: string, bytes: Uint8Array, contentType = "image/webp"): Promise<void> {
   const b = await bucket();
   await b.put(key, bytes, {
-    httpMetadata: { contentType: "image/webp", cacheControl: "public, max-age=31536000, immutable" },
+    httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
   });
 }
 
