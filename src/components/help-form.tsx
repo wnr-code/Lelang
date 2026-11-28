@@ -10,6 +10,7 @@ import { AntiSpamFields } from "@/components/anti-spam";
 import { SubmissionSuccess } from "@/components/submission-success";
 import { BottomSheet } from "@/components/bottom-sheet";
 import type { ItemWithStatus } from "@/lib/types";
+import { reportActionError } from "@/lib/action-error";
 
 export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: { item: ItemWithStatus; eventSlug: string; panitiaWa?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -43,16 +44,20 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
     const fd = new FormData(e.currentTarget);
     fd.set("item_id", String(item.id));
     startTransition(async () => {
-      const res = await submitHelpAction(null, fd);
-      if (res.ok) {
-        setCode(res.code || "");
-        try {
-          localStorage.setItem(NICKNAME_KEY, nickname.trim().slice(0, 80));
-          localStorage.setItem(CONTACT_KEY, contact.trim().slice(0, 80));
-        } catch {}
-        router.refresh();
-      } else {
-        setError(res.error);
+      try {
+        const res = await submitHelpAction(null, fd);
+        if (res.ok) {
+          setCode(res.code || "");
+          try {
+            localStorage.setItem(NICKNAME_KEY, nickname.trim().slice(0, 80));
+            localStorage.setItem(CONTACT_KEY, contact.trim().slice(0, 80));
+          } catch {}
+          router.refresh();
+        } else {
+          setError(res.error);
+        }
+      } catch (e) {
+        setError(reportActionError(e));
       }
     });
   }

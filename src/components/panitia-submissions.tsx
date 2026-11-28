@@ -10,6 +10,7 @@ import { advanceSubmissionAction, decideSubmissionAction, undoReceiveSubmissionA
 import { SubmissionStatusChip, relativeTime } from "@/components/ui";
 import { primaryActionLabel, statusHint } from "@/lib/submission-flow";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
+import { reportActionError } from "@/lib/action-error";
 import type { SubmissionRow, SubmissionStatus } from "@/lib/types";
 
 type SubWithMeta = SubmissionRow & {
@@ -48,14 +49,18 @@ export function SubmissionCard({ sub }: { sub: SubWithMeta }) {
     setError("");
     setFlash("");
     startTransition(async () => {
-      const res = await fn();
-      if (!res.ok) { setError(res.error); return; }
-      if (res.status) setStatus(res.status);
-      setReceivedAt(res.receivedAt ?? (res.status === "done" ? new Date().toISOString() : null));
-      setFlash(res.message || "Status diperbarui.");
-      setShowOptions(false);
-      setShowNote(false);
-      router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok) { setError(res.error); return; }
+        if (res.status) setStatus(res.status);
+        setReceivedAt(res.receivedAt ?? (res.status === "done" ? new Date().toISOString() : null));
+        setFlash(res.message || "Status diperbarui.");
+        setShowOptions(false);
+        setShowNote(false);
+        router.refresh();
+      } catch (e) {
+        setError(reportActionError(e));
+      }
     });
   }
 

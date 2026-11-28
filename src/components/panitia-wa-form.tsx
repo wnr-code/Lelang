@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle, Loader2, Check } from "lucide-react";
 import { setPanitiaWaAction } from "@/lib/actions";
+import { reportActionError } from "@/lib/action-error";
 
 /** Setel nomor WhatsApp panitia untuk tombol konfirmasi pengajuan/usulan anggota. */
 export function PanitiaWaForm({ initial }: { initial: string }) {
@@ -19,9 +20,13 @@ export function PanitiaWaForm({ initial }: { initial: string }) {
     const fd = new FormData();
     fd.set("panitia_wa", value);
     startTransition(async () => {
-      const r = await setPanitiaWaAction(null, fd);
-      if (r.ok) { setMsg("Nomor tersimpan."); router.refresh(); }
-      else setError(r.error);
+      try {
+        const r = await setPanitiaWaAction(null, fd);
+        if (r.ok) { setMsg("Nomor tersimpan."); router.refresh(); }
+        else setError(r.error);
+      } catch (e) {
+        setError(reportActionError(e));
+      }
     });
   }
 

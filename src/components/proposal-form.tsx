@@ -9,6 +9,7 @@ import { UNIT_OPTIONS, ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER } from "@/lib/ty
 import { AntiSpamFields } from "@/components/anti-spam";
 import { SubmissionSuccess } from "@/components/submission-success";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { reportActionError } from "@/lib/action-error";
 
 /** Form usulan item baru dari anggota (tanpa login), dibuka sebagai bottom sheet Android. */
 export function ProposalForm({ eventId, panitiaWa = "" }: { eventId: number; panitiaWa?: string }) {
@@ -40,16 +41,20 @@ export function ProposalForm({ eventId, panitiaWa = "" }: { eventId: number; pan
     const fd = new FormData(e.currentTarget);
     fd.set("event_id", String(eventId));
     startTransition(async () => {
-      const res = await submitProposalAction(null, fd);
-      if (res.ok) {
-        setCode(res.code || "");
-        try {
-          localStorage.setItem(NICKNAME_KEY, nickname.trim().slice(0, 80));
-          localStorage.setItem(CONTACT_KEY, contact.trim().slice(0, 80));
-        } catch {}
-        router.refresh();
-      } else {
-        setError(res.error);
+      try {
+        const res = await submitProposalAction(null, fd);
+        if (res.ok) {
+          setCode(res.code || "");
+          try {
+            localStorage.setItem(NICKNAME_KEY, nickname.trim().slice(0, 80));
+            localStorage.setItem(CONTACT_KEY, contact.trim().slice(0, 80));
+          } catch {}
+          router.refresh();
+        } else {
+          setError(res.error);
+        }
+      } catch (e) {
+        setError(reportActionError(e));
       }
     });
   }

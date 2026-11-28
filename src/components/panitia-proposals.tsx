@@ -8,6 +8,7 @@ import { ProposalStatusChip, Avatar, formatDate } from "@/components/ui";
 import { ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER, UNIT_OPTIONS } from "@/lib/types";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
 import type { ProposalJoined } from "@/lib/queries";
+import { reportActionError } from "@/lib/action-error";
 
 /** Panel admin: tinjau usulan item baru — setujui (jadi kebutuhan resmi), tolak, atau ubah. */
 export function PanitiaProposals({ proposals }: { proposals: ProposalJoined[] }) {
@@ -42,9 +43,13 @@ function ProposalCard({ p }: { p: ProposalJoined }) {
   function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     setError("");
     startTransition(async () => {
-      const r = await fn();
-      if (!r.ok) setError(r.error || "Gagal memproses.");
-      else router.refresh();
+      try {
+        const r = await fn();
+        if (!r.ok) setError(r.error || "Gagal memproses.");
+        else router.refresh();
+      } catch (e) {
+        setError(reportActionError(e));
+      }
     });
   }
 
