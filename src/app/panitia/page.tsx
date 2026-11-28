@@ -13,6 +13,7 @@ import {
 } from "@/lib/queries";
 import { Avatar, SubmissionStatusChip, ProposalStatusChip, relativeTime, formatDate } from "@/components/ui";
 import { ProgressStepper } from "@/components/progress-stepper";
+import { DashboardEventActions } from "@/components/dashboard-event-actions";
 import { formatEventTime } from "@/lib/event-time";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +99,7 @@ export default async function PanitiaDashboard() {
                 <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}{event.event_time ? ` · ${formatEventTime(event.event_time)}` : ""}</span>
                 {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
               </div>
+              <DashboardEventActions event={event} />
             </>
           ) : (
             <>
