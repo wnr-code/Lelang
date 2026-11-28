@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Package, ShoppingBasket, HandHelping, Sparkles } from "lucide-react";
-import { ItemCard } from "./item-card";
+import { Package, ShoppingBasket, HandHelping, Sparkles, UserRound, ChevronRight } from "lucide-react";
+import { AuctionCard } from "./auction-card";
 import { EmptyState } from "./ui";
+import { auctionSort } from "@/lib/item-status";
 import { ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER, type ItemCategory, type ItemWithStatus } from "@/lib/types";
 
 const ICONS: Record<ItemCategory, React.ComponentType<{ className?: string }>> = {
@@ -20,12 +21,27 @@ const DESC: Record<ItemCategory, string> = {
   lainnya: "Bantuan lain yang bermanfaat, sesuai arahan panitia.",
 };
 
-/** Kebutuhan acara dibagi per kategori dengan tab agar rapi, tidak menumpuk panjang. */
-export function EventTabs({ items, isActive, slug, panitiaWa = "" }: { items: ItemWithStatus[]; isActive: boolean; slug: string; panitiaWa?: string }) {
+/**
+ * Papan lelang publik: carousel "Butuh Koordinator" di atas (kebutuhan tanpa
+ * penanggung jawab tampil paling depan), lalu tab kategori dengan grid kartu
+ * ringkas 2 kolom — bukan sekadar list panjang ke bawah.
+ */
+export function AuctionBoard({
+  items,
+  isActive,
+  slug,
+  panitiaWa = "",
+}: {
+  items: ItemWithStatus[];
+  isActive: boolean;
+  slug: string;
+  panitiaWa?: string;
+}) {
   const groups = useMemo(() => {
     const map = new Map<ItemCategory, ItemWithStatus[]>();
     for (const c of ITEM_CATEGORY_ORDER) map.set(c, []);
     for (const it of items) (map.get(it.category) ?? map.get("lainnya")!).push(it);
+    for (const [c, list] of map) map.set(c, auctionSort(list));
     return map;
   }, [items]);
 
@@ -33,12 +49,49 @@ export function EventTabs({ items, isActive, slug, panitiaWa = "" }: { items: It
   const [active, setActive] = useState<ItemCategory>(available[0] ?? "barang");
   const shown = groups.get(active) ?? [];
 
+  // Kebutuhan tanpa koordinator & belum terpenuhi → sorotan paling atas.
+  const needCoordinator = useMemo(
+    () => auctionSort(items.filter((i) => !i.pic_name && i.status !== "fulfilled")),
+    [items]
+  );
+
   if (items.length === 0) {
     return <EmptyState title="Belum ada kebutuhan" subtitle="Panitia sedang menyiapkan daftar kebutuhan untuk kegiatan ini." />;
   }
 
   return (
     <div>
+      {/* Carousel sorotan: belum ada penanggung jawab */}
+      {isActive && needCoordinator.length > 0 && (
+        <section className="mb-5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-[15px] font-extrabold text-ink">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                <UserRound className="h-3.5 w-3.5" />
+              </span>
+              Butuh Koordinator
+            </h3>
+            <span className="chip bg-amber-100 text-amber-800">{needCoordinator.length} item</span>
+          </div>
+          <p className="mb-2.5 flex items-center gap-1 text-[12px] font-semibold text-stone-400">
+            Geser ke samping <ChevronRight className="h-3.5 w-3.5" /> bantu jadi koordinator pertama.
+          </p>
+          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
+            {needCoordinator.map((it) => (
+              <AuctionCard
+                key={it.id}
+                item={it}
+                isActive={isActive}
+                slug={slug}
+                panitiaWa={panitiaWa}
+                className="w-[190px] shrink-0 snap-start"
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Tab kategori */}
       <div role="tablist" aria-label="Kategori kebutuhan" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {available.map((c) => {
           const Icon = ICONS[c];
@@ -70,9 +123,10 @@ export function EventTabs({ items, isActive, slug, panitiaWa = "" }: { items: It
 
       <p className="mt-3 text-[13px] leading-relaxed text-stone-500">{DESC[active]}</p>
 
-      <div role="tabpanel" className="mt-3 space-y-3">
+      {/* Grid kartu ringkas 2 kolom — bukan list ke bawah */}
+      <div role="tabpanel" className="mt-3 grid grid-cols-2 gap-3">
         {shown.map((it) => (
-          <ItemCard key={it.id} item={it} isActive={isActive} slug={slug} panitiaWa={panitiaWa} />
+          <AuctionCard key={it.id} item={it} isActive={isActive} slug={slug} panitiaWa={panitiaWa} />
         ))}
       </div>
     </div>

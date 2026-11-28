@@ -11,7 +11,7 @@ import { SubmissionSuccess } from "@/components/submission-success";
 import { BottomSheet } from "@/components/bottom-sheet";
 import type { ItemWithStatus } from "@/lib/types";
 
-export function HelpForm({ item, eventSlug, panitiaWa = "" }: { item: ItemWithStatus; eventSlug: string; panitiaWa?: string }) {
+export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: { item: ItemWithStatus; eventSlug: string; panitiaWa?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
@@ -59,9 +59,9 @@ export function HelpForm({ item, eventSlug, panitiaWa = "" }: { item: ItemWithSt
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className="btn-primary w-full">
+      <button onClick={() => setOpen(true)} className={`btn-primary w-full ${compact ? "px-3 py-2.5 text-[13px]" : ""}`}>
         {isTenaga ? <HandHeart className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-        {isTenaga ? "Saya Siap Membantu Tenaga" : "Saya Ingin Membantu"}
+        {compact ? (isTenaga ? "Bantu Tenaga" : "Saya Bantu") : isTenaga ? "Saya Siap Membantu Tenaga" : "Saya Ingin Membantu"}
       </button>
 
       <BottomSheet open={open} onClose={close} title={code ? "Pengajuan Terkirim" : `${isTenaga ? "Bantuan Tenaga" : "Infaq Barang"}: ${item.name}`}>

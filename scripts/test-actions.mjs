@@ -604,6 +604,36 @@ console.log("== Kelola Pengajuan: satu tombol & konsistensi alur ==");
   check("approved dari konfirmasi punya pemenuhan belum diterima", (await Q.getFulfillments(item.id)).find((f) => f.submission_id === t3.id)?.received === 0);
 }
 
+console.log("== Papan lelang: urutan & ikon ==");
+const { auctionSort } = await import("../src/lib/item-status.ts");
+const { itemIconKey } = await import("../src/lib/item-icon.ts");
+const mk = (id, pic, status, sort_order) => ({ id, pic_name: pic, status, sort_order });
+const ordered = auctionSort([
+  mk(1, "Budi", "process", 1),
+  mk(2, "", "open", 5),
+  mk(3, "", "process", 2),
+  mk(4, "Siti", "fulfilled", 0),
+  mk(5, "", "fulfilled", 9),
+]);
+check("tanpa koordinator tampil paling atas", ordered[0].pic_name === "" && ordered[1].pic_name === "" && ordered[2].pic_name === "");
+check("tanpa koordinator: terbuka sebelum proses", ordered[0].id === 2 && ordered[1].id === 3);
+check("terpenuhi tanpa koordinator tetap di atas berkoordinator", ordered[2].id === 5);
+check("berkoordinator: proses sebelum terpenuhi", ordered[3].id === 1 && ordered[4].id === 4);
+check("ikon beras = wheat", itemIconKey("Beras", "sembako").key === "wheat");
+check("ikon kopi = coffee", itemIconKey("Kopi", "sembako").key === "coffee");
+check("ikon air mineral = glassWater", itemIconKey("Air Mineral", "sembako").key === "glassWater");
+check("ikon sendok plastik = utensils", itemIconKey("Sendok Plastik", "barang").key === "utensils");
+check("ikon mangkok styrofoam = soup", itemIconKey("Mangkok Styrofoam", "barang").key === "soup");
+check("ikon daging ayam = drumstick", itemIconKey("Daging Ayam", "sembako").key === "drumstick");
+check("ikon gas = flame", itemIconKey("Gas", "barang").key === "flame");
+check("ikon rokok = cigarette", itemIconKey("Rokok", "barang").key === "cigarette");
+check("ikon tenda / panggung = tent", itemIconKey("Tenda / Panggung", "barang").key === "tent");
+check("ikon team parkir = parkingCircle", itemIconKey("Team Parkir", "tenaga", "tenaga").key === "parkingCircle");
+check("ikon bumbu dapur = chefHat", itemIconKey("Bumbu Dapur", "sembako").key === "chefHat");
+check("ikon buah-buahan = apple", itemIconKey("Buah-buahan", "sembako").key === "apple");
+check("ikon fallback sembako = shoppingBasket", itemIconKey("Barang Misterius", "sembako").key === "shoppingBasket");
+check("ikon fallback tenaga = handHelping", itemIconKey("Bantuan Apa Saja", "tenaga", "tenaga").key === "handHelping");
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
