@@ -1,4 +1,4 @@
-import { UserCheck, PackageCheck } from "lucide-react";
+import { UserCheck, PackageCheck, Users } from "lucide-react";
 import { ItemStatusChip, ProgressBar } from "./ui";
 import { HelpForm } from "./help-form";
 import type { ItemWithStatus } from "@/lib/types";
@@ -28,10 +28,19 @@ export function ItemCard({ item, isActive, slug, panitiaWa = "" }: { item: ItemW
         </div>
       )}
 
-      {item.pic_name && (
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800">
-          <UserCheck className="h-3.5 w-3.5" /> Penanggung jawab: {item.pic_name}
-        </p>
+      {(item.donor_count > 1 || item.pic_name) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {item.donor_count > 1 && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800">
+              <Users className="h-3.5 w-3.5" /> Patungan · {item.donor_count} orang
+            </span>
+          )}
+          {item.pic_name && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800">
+              <UserCheck className="h-3.5 w-3.5" /> Koordinator: {item.pic_name}
+            </span>
+          )}
+        </div>
       )}
 
       {isActive && item.status !== "fulfilled" && (

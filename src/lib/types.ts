@@ -146,6 +146,8 @@ export interface ItemWithStatus extends ItemRow {
   approved_count: number;
   approved_qty: number;
   pending_count: number;
+  /** Jumlah donatur yang tercatat pada item ini (patungan bila > 1). */
+  donor_count: number;
   pic_name: string;
   received_at: string | null;
   status: ItemStatus;

@@ -18,8 +18,8 @@ export default async function BarangPage({ searchParams }: { searchParams: Promi
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-xl font-extrabold text-ink">Barang & Penanggung Jawab</h1>
-        <p className="mt-0.5 text-sm text-stone-500">Pemenuhan kebutuhan: catat barang diterima dan tetapkan penanggung jawab per item.</p>
+        <h1 className="text-xl font-extrabold text-ink">Barang & Patungan</h1>
+        <p className="mt-0.5 text-sm text-stone-500">Satu item bisa dipenuhi banyak orang (patungan). Catat tiap donatur, tandai penerimaan satu per satu, dan tetapkan koordinator bila perlu.</p>
       </div>
 
       {/* Pemilih kegiatan */}

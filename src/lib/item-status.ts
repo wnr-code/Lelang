@@ -64,6 +64,7 @@ export function computeItemsWithStatus(
       approved_count: approvedCount,
       approved_qty: approvedQty,
       pending_count: pendingCount,
+      donor_count: fuls.length,
       pic_name: picName,
       received_at: receivedAt,
       status: deriveItemStatus(item, receivedQty, approvedCount),

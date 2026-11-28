@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw } from "lucide-react";
+import { Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw, Users } from "lucide-react";
 import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction } from "@/lib/actions";
 import { ITEM_CATEGORY_LABEL, type ItemWithStatus, type FulfillmentWithContact } from "@/lib/types";
 import { ItemStatusChip, ProgressBar } from "@/components/ui";
@@ -37,10 +37,11 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-stone-50 px-3.5 py-3 text-[12px] sm:grid-cols-4">
         <Field label="Jumlah target" value={item.target_label} />
         <Field label="Satuan" value={item.unit || "—"} />
+        <Field label="Patungan" value={`${fulfillments.length} donatur`} strong />
         <Field label="Jumlah pengajuan" value={`${item.submitted_count} pengajuan`} />
         <Field label="Jumlah disetujui" value={`${item.approved_count}${item.approved_qty > 0 ? ` (${fmtQty(item.approved_qty)}${item.unit ? " " + item.unit : ""})` : ""}`} />
         <Field label="Diterima fisik" value={item.received_label || "0"} strong />
-        <Field label="Penanggung jawab" value={item.pic_name || "Belum ditetapkan"} />
+        <Field label="Koordinator (PJ)" value={item.pic_name || "Belum ditetapkan"} />
         <Field label="Tanggal penerimaan" value={item.received_at ? shortDateTime(item.received_at) : "Belum diterima"} />
         <Field label="Status" value={ITEM_STATUS_LABEL[item.status]} />
       </dl>
@@ -52,12 +53,21 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
       {/* Ringkasan diterima fisik vs belum — biar admin tidak keliru */}
       {fulfillments.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="chip bg-emerald-100 text-emerald-800">
+            <Users className="h-3 w-3" /> {fulfillments.length > 1 ? `Patungan · ${fulfillments.length} orang` : "1 donatur"}
+          </span>
           <span className="chip bg-emerald-600 text-white"><PackageCheck className="h-3 w-3" /> {receivedCount} diterima fisik</span>
           {pendingCount > 0 && (
             <span className="chip bg-amber-100 text-amber-800"><Clock3 className="h-3 w-3" /> {pendingCount} belum diterima</span>
           )}
           <span className="text-[11px] font-semibold text-stone-400">Hijau = sudah diterima · Kuning = menunggu penyerahan</span>
         </div>
+      )}
+      {fulfillments.length > 1 && (
+        <p className="mt-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-[11px] font-semibold leading-relaxed text-emerald-800">
+          Item ini dipenuhi bersama (patungan). Semua donatur di atas tetap tercatat; setiap penyerahan ditandai
+          diterima satu per satu. Koordinator hanya penghubung, bukan pembatas jumlah donatur.
+        </p>
       )}
 
       {/* Daftar pemenuhan */}
@@ -122,7 +132,7 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
                         disabled={pending}
                         onClick={() => run(() => setPicAction(item.id, f.id))}
                         className="btn-ghost px-2 py-1.5 text-[12px]"
-                        title="Tetapkan sebagai penanggung jawab"
+                        title="Jadikan koordinator (donatur lain tetap tercatat)"
                       >
                         <UserCheck className="h-3.5 w-3.5" />
                       </button>
@@ -164,7 +174,7 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
         </form>
       ) : (
         <button onClick={() => setAdding(true)} className="btn-secondary mt-3 w-full py-2 text-xs">
-          <Plus className="h-3.5 w-3.5" /> Tambah Bantuan Manual
+          <Plus className="h-3.5 w-3.5" /> Tambah Donatur Patungan
         </button>
       )}
     </div>
