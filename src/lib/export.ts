@@ -43,6 +43,40 @@ function fmtDate(s: string | null): string {
   return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 }
 
+// Tanggal ringkas untuk kolom tabel (mis. "28 Nov 2026") agar muat satu baris.
+function fmtDateShort(s: string | null): string {
+  if (!s) return "-";
+  const d = new Date(s + (s.length === 10 ? "T00:00:00" : ""));
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * Bungkus teks ke beberapa baris agar muat lebar kolom — TANPA memotong/menghilangkan teks.
+ * `measure` mengembalikan lebar teks (mis. font.widthOfTextAtSize). Kata yang lebih lebar
+ * dari kolom dipecah per karakter. Menggabungkan hasil dengan spasi menghasilkan teks asli.
+ */
+export function wrapLines(text: string, maxW: number, measure: (s: string) => number): string[] {
+  const words = String(text ?? "").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [""];
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    const trial = cur ? cur + " " + word : word;
+    if (measure(trial) <= maxW) { cur = trial; continue; }
+    if (cur) { lines.push(cur); cur = ""; }
+    if (measure(word) <= maxW) { cur = word; continue; }
+    let chunk = "";
+    for (const ch of word) {
+      if (measure(chunk + ch) <= maxW) chunk += ch;
+      else { if (chunk) lines.push(chunk); chunk = ch; }
+    }
+    cur = chunk;
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [""];
+}
+
 export async function buildExportData(eventId: number, scope: ExportScope): Promise<ExportData | null> {
   const event = await getEventById(eventId);
   if (!event) return null;
@@ -75,7 +109,7 @@ export async function buildExportData(eventId: number, scope: ExportScope): Prom
       collected: i.received_label || "0",
       remaining,
       status: ITEM_STATUS_LABEL[i.status],
-      receivedAt: i.received_at ? fmtDate(i.received_at.slice(0, 10)) : "—",
+      receivedAt: i.received_at ? fmtDateShort(i.received_at.slice(0, 10)) : "—",
       pic: i.pic_name || "—",
     };
   });
@@ -106,16 +140,16 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
 
   ws.columns = [
     { key: "no", width: 5 },
-    { key: "name", width: 26 },
+    { key: "name", width: 28 },
     { key: "unit", width: 10 },
-    { key: "target", width: 16 },
+    { key: "target", width: 18 },
     { key: "submitted", width: 11 },
     { key: "approved", width: 11 },
     { key: "collected", width: 16 },
     { key: "remaining", width: 14 },
     { key: "status", width: 16 },
-    { key: "receivedAt", width: 18 },
-    { key: "pic", width: 22 },
+    { key: "receivedAt", width: 16 },
+    { key: "pic", width: 26 },
   ];
 
   const emerald = "FF059669";
@@ -162,10 +196,10 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
   header.eachCell((cell) => {
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: emerald } };
     cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-    cell.alignment = { vertical: "middle", horizontal: "center" };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     cell.border = { bottom: { style: "thin", color: { argb: "FF047857" } } };
   });
-  header.height = 22;
+  header.height = 24;
 
   // Baris data
   data.rows.forEach((r, idx) => {
@@ -179,7 +213,7 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
     const statusCell = row.getCell(9);
     const color = r.status === "Terpenuhi" ? "FF047857" : r.status === "Dalam proses" ? "FFB45309" : "FF0369A1";
     statusCell.font = { bold: true, color: { argb: color } };
-    row.height = 20;
+    // Tinggi baris dibiarkan otomatis agar teks wrap tidak terpotong (Excel auto-fit saat dibuka).
   });
 
   if (data.rows.length === 0) {
@@ -226,7 +260,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
   const M = 40;
   const pageW = W - M * 2;
 
-  const fixed = [26, 132, 46, 78, 52, 52, 78, 60, 78, 80];
+  const fixed = [26, 150, 46, 72, 40, 40, 72, 62, 72, 72];
   const cols = [
     { label: "No", w: fixed[0], align: "center" as const },
     { label: "Barang / Tenaga", w: fixed[1], align: "left" as const },
@@ -248,6 +282,14 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
     while (t.length > 1 && f.widthOfTextAtSize(t + "…", size) > maxW) t = t.slice(0, -1);
     return t + "…";
   };
+
+  // Bungkus teks ke beberapa baris agar muat kolom (tanpa memotong "...").
+  const SIZE = 9;
+  const LINE_H = 12;
+  const PAD_V = 5;
+  const PAD_X = 5;
+  const wrap = (text: string, f: typeof font, size: number, maxW: number): string[] =>
+    wrapLines(text, maxW, (s) => f.widthOfTextAtSize(s, size));
 
   let page = doc.addPage([W, H]);
   // y dihitung dari atas; konversi ke koordinat pdf-lib (dari bawah).
@@ -274,6 +316,19 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
     const h = (w * REPORT_LOGO_HEIGHT) / REPORT_LOGO_WIDTH;
     page.drawImage(logoPng, { x, y: H - yTop - h, width: w, height: h });
   };
+  const drawCellLines = (lines: string[], x: number, yTop: number, w: number, opts: { f?: typeof font; color?: ReturnType<typeof rgb>; align?: "left" | "center" }) => {
+    const f = opts.f ?? font;
+    let ly = yTop + PAD_V;
+    for (const ln of lines) {
+      let xx = x + PAD_X;
+      if (opts.align === "center") {
+        const tw = f.widthOfTextAtSize(ln, SIZE);
+        xx = x + Math.max(PAD_X, (w - tw) / 2);
+      }
+      page.drawText(ln, { x: xx, y: H - ly - SIZE, size: SIZE, font: f, color: opts.color ?? ink });
+      ly += LINE_H;
+    }
+  };
 
   // Header halaman pertama: logo CIGATAS + identitas
   const logoW = 100;
@@ -290,13 +345,15 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
   let y = 138;
 
   const drawTableHeader = () => {
-    rect(M, y, pageW, rowH, emerald);
+    const hl = cols.map((c) => wrap(c.label, bold, SIZE, c.w - PAD_X * 2));
+    const hH = Math.max(...hl.map((l) => l.length)) * LINE_H + PAD_V * 2;
+    rect(M, y, pageW, hH, emerald);
     let x = M;
-    for (const c of cols) {
-      drawText(c.label, x + 5, y + 6, { f: bold, size: 9, color: white, align: c.align, maxW: c.w - 10 });
+    cols.forEach((c, ci) => {
+      drawCellLines(hl[ci], x, y, c.w, { f: bold, color: white, align: c.align });
       x += c.w;
-    }
-    y += rowH;
+    });
+    y += hH;
   };
   drawTableHeader();
 
@@ -306,7 +363,11 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
   }
 
   data.rows.forEach((r, idx) => {
-    if (y + rowH > H - 60) {
+    const vals = [String(r.no), r.name, r.unit, r.target, r.submitted, r.approved, r.collected, r.remaining, r.status, r.receivedAt, r.pic];
+    const cellFont = (ci: number) => (ci === 8 ? bold : font);
+    const lines = cols.map((c, ci) => wrap(vals[ci], cellFont(ci), SIZE, c.w - PAD_X * 2));
+    const rH = Math.max(...lines.map((l) => l.length)) * LINE_H + PAD_V * 2;
+    if (y + rH > H - 56) {
       page = doc.addPage([W, H]);
       drawLogo(M, 22, 40);
       drawText("LELANG KEBAIKAN CIGATAS", M + 52, 26, { f: bold, size: 11, color: emerald });
@@ -314,19 +375,18 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
       y = 64;
       drawTableHeader();
     }
-    if (idx % 2 === 1) rect(M, y, pageW, rowH, cream);
-    const vals = [String(r.no), r.name, r.unit, r.target, r.submitted, r.approved, r.collected, r.remaining, r.status, r.receivedAt, r.pic];
+    if (idx % 2 === 1) rect(M, y, pageW, rH, cream);
     let x = M;
     cols.forEach((c, ci) => {
       const isStatus = ci === 8;
       const color = isStatus
         ? r.status === "Terpenuhi" ? rgb(0.016, 0.47, 0.34) : r.status === "Dalam proses" ? rgb(0.706, 0.325, 0.035) : rgb(0.012, 0.41, 0.63)
         : ink;
-      drawText(vals[ci], x + 5, y + 6, { f: isStatus ? bold : font, size: 9, color, align: c.align, maxW: c.w - 10 });
+      drawCellLines(lines[ci], x, y, c.w, { f: cellFont(ci), color, align: c.align });
       x += c.w;
     });
-    hline(y + rowH);
-    y += rowH;
+    hline(y + rH);
+    y += rH;
   });
 
   // Footer di setiap halaman
