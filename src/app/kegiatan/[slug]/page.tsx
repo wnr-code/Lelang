@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, ArrowLeft, Clock3 } from "lucide-react";
 import { PublicFooter, ProgressBar, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { EventTabs } from "@/components/event-tabs";
+import { AuctionBoard } from "@/components/auction-board";
 import { EventCountdown } from "@/components/event-countdown";
 import { LelangTitle } from "@/components/lelang-title";
+import { LelangLive } from "@/components/lelang-live";
 import { PushReminder } from "@/components/push-reminder";
 import { getEventBySlug, getItemsWithStatus, getEventProgress, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
@@ -24,6 +25,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const isActive = event.status === "active";
   const starts = eventStartsAt(event);
   const timeText = formatEventTime(event.event_time);
+  const stats = {
+    total: items.length,
+    fulfilled: items.filter((i) => i.status === "fulfilled").length,
+    process: items.filter((i) => i.status === "process").length,
+    open: items.filter((i) => i.status === "open").length,
+    donors: items.reduce((a, i) => a + i.donor_count, 0),
+  };
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -68,11 +76,18 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
         )}
 
-        {/* Judul Lelang Kebaikan dengan grafis ketuk palu */}
+        {/* Banner lelang berjalan ala flash sale: palu beranimasi + stopwatch + progres */}
+        {isActive && (
+          <section className="mt-6">
+            <LelangLive eventTitle={event.title} startsAt={starts ? starts.toISOString() : null} stats={stats} />
+          </section>
+        )}
+
+        {/* Papan lelang:carousel butuh koordinator + grid kartu per kategori */}
         <section className="mt-7">
           <LelangTitle />
           <div className="mt-4">
-            <EventTabs items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} />
+            <AuctionBoard items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} />
           </div>
         </section>
 

@@ -1,0 +1,120 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Flame, TrendingUp, Users, PackageCheck } from "lucide-react";
+import { AnimatedGavel } from "./animated-gavel";
+import { countdownParts, pad2 } from "@/lib/event-time";
+
+export interface LelangStats {
+  total: number;
+  fulfilled: number;
+  process: number;
+  open: number;
+  donors: number;
+}
+
+/**
+ * Banner "Lelang Kebutuhan … Sedang Berlangsung" ala flash sale:
+ * palu beranimasi, titik LIVE berdenyut, stopwatch berjalan menuju acara,
+ * dan progres perkembangan kebutuhan. Berdetak tiap detik di perangkat.
+ */
+export function LelangLive({
+  eventTitle,
+  startsAt,
+  stats,
+}: {
+  eventTitle: string;
+  startsAt: string | null;
+  stats: LelangStats;
+}) {
+  const [now, setNow] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!startsAt) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [startsAt]);
+
+  const target = startsAt ? new Date(startsAt) : null;
+  const valid = target && !Number.isNaN(target.getTime());
+  const c = valid ? countdownParts(target, new Date(now)) : null;
+  const pct = stats.total > 0 ? Math.round((stats.fulfilled / stats.total) * 100) : 0;
+
+  return (
+    <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-emerald-800 via-emerald-700 to-emerald-600 px-5 py-5 text-white shadow-[0_10px_30px_rgba(7,91,53,0.28)] ring-1 ring-emerald-900/20">
+      {/* kilau emas melintas */}
+      <span className="animate-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+      {/* ornamen emas sudut */}
+      <span className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-gold/20 blur-2xl" />
+
+      <div className="relative flex items-start gap-3">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/95 shadow-inner ring-1 ring-white/40">
+          <AnimatedGavel size={52} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow">
+            <span className="animate-live-pulse h-2 w-2 rounded-full bg-white" />
+            Lelang Live
+          </span>
+          <h2 className="mt-2 text-[19px] font-extrabold leading-tight tracking-tight">
+            Lelang Kebutuhan {eventTitle} Sedang Berlangsung
+          </h2>
+          <p className="mt-1 flex items-center gap-1.5 text-[12px] font-semibold text-emerald-50/90">
+            <Flame className="h-3.5 w-3.5 text-gold" />
+            {c && !c.past ? "Segera bantu sebelum waktu habis!" : "Alhamdulillah, acara sedang/sudah berlangsung."}
+          </p>
+        </div>
+      </div>
+
+      {/* Stopwatch berjalan ala flash sale */}
+      {c && !c.past && (
+        <div className="relative mt-4">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-widest text-gold">Berakhir dalam</p>
+          <div className="flex items-end gap-1.5">
+            <TimeBox value={String(c.days)} label="hari" />
+            <Colon />
+            <TimeBox value={pad2(c.hours)} label="jam" />
+            <Colon />
+            <TimeBox value={pad2(c.minutes)} label="menit" />
+            <Colon />
+            <TimeBox value={pad2(c.seconds)} label="detik" highlight />
+          </div>
+        </div>
+      )}
+
+      {/* Progres perkembangan */}
+      <div className="relative mt-4 rounded-2xl bg-white/12 px-3.5 py-3 ring-1 ring-white/20">
+        <div className="flex items-center justify-between text-[12px] font-bold">
+          <span className="inline-flex items-center gap-1.5 text-emerald-50">
+            <TrendingUp className="h-4 w-4 text-gold" /> Progres perkembangan
+          </span>
+          <span className="text-white">{stats.fulfilled}/{stats.total} item · {pct}%</span>
+        </div>
+        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/20">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-gold to-amber-300 transition-all duration-700"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-emerald-50/90">
+          <span className="inline-flex items-center gap-1"><PackageCheck className="h-3.5 w-3.5 text-gold" /> {stats.fulfilled} terpenuhi</span>
+          <span className="inline-flex items-center gap-1"><Flame className="h-3.5 w-3.5 text-gold" /> {stats.process} diproses</span>
+          <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-gold" /> {stats.donors} donatur</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TimeBox({ value, label, highlight = false }: { value: string; label: string; highlight?: boolean }) {
+  return (
+    <span className={`flex min-w-[50px] flex-col items-center rounded-xl px-2 py-1.5 shadow ${highlight ? "bg-gold text-emerald-900" : "bg-white/95 text-emerald-800"}`}>
+      <span className="text-[22px] font-extrabold leading-none tabular-nums">{value}</span>
+      <span className={`mt-0.5 text-[10px] font-bold uppercase ${highlight ? "text-emerald-800/80" : "text-emerald-700/70"}`}>{label}</span>
+    </span>
+  );
+}
+
+function Colon() {
+  return <span className="pb-3 text-[18px] font-extrabold text-gold">:</span>;
+}
