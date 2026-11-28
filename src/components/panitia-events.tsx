@@ -4,12 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Globe, EyeOff, Archive, RotateCcw, Link2 } from "lucide-react";
 import {
-  createEventAction, updateEventAction, setEventStatusAction, deleteEventAction,
+  createEventAction, updateEventAction, setEventStatusAction,
   addItemAction, updateItemAction, deleteItemAction, toggleItemOpenAction,
 } from "@/lib/actions";
 import { ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER, TENAGA_EXAMPLES, type EventRow, type ItemWithStatus } from "@/lib/types";
 import { formatEventTime } from "@/lib/event-time";
 import { ItemStatusChip, formatDate } from "@/components/ui";
+import { EventDangerZone } from "@/components/event-danger-zone";
 
 function useAction() {
   const [pending, startTransition] = useTransition();
@@ -83,6 +84,7 @@ export function CreateEventForm() {
 export function EventCard({ event, items }: { event: EventRow; items: ItemWithStatus[] }) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { pending, error, run } = useAction();
   const fulfilled = items.filter((i) => i.status === "fulfilled").length;
 
@@ -134,13 +136,19 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
           </a>
           <button
             disabled={pending}
-            onClick={() => { if (confirm(`Hapus kegiatan "${event.title}" beserta semua datanya?`)) run(() => deleteEventAction(event.id)); }}
+            onClick={() => setDeleting((v) => !v)}
             className="btn-danger px-3 py-1.5 text-xs"
+            aria-expanded={deleting}
           >
             <Trash2 className="h-3.5 w-3.5" /> Hapus
           </button>
         </div>
         {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
+        {deleting && (
+          <div className="mt-3">
+            <EventDangerZone event={event} onClose={() => setDeleting(false)} />
+          </div>
+        )}
       </div>
 
       {editing && (
@@ -246,7 +254,7 @@ function ItemRow({ item }: { item: ItemWithStatus }) {
             {item.pic_name && <span>PJ: {item.pic_name}</span>}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           <ItemStatusChip status={item.status} />
           <button onClick={() => setEditing(!editing)} className="btn-ghost px-1.5 py-1" aria-label="Edit item"><Pencil className="h-3.5 w-3.5" /></button>
           <button
@@ -260,10 +268,11 @@ function ItemRow({ item }: { item: ItemWithStatus }) {
           <button
             disabled={pending}
             onClick={() => { if (confirm(`Hapus item "${item.name}"?`)) run(() => deleteItemAction(item.id)); }}
-            className="btn-ghost px-1.5 py-1 text-rose-400"
-            aria-label="Hapus item"
+            className="btn-ghost px-2 py-1 text-rose-500"
+            aria-label={`Hapus item ${item.name}`}
+            title="Hapus item"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5" /> <span className="text-[11px] font-bold">Hapus</span>
           </button>
         </div>
       </div>
