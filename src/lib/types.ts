@@ -139,15 +139,28 @@ export interface PhotoRow {
   created_at: string;
 }
 
+/** Satu donatur pada sebuah item (untuk tampilan patungan publik). */
+export interface ItemDonor {
+  name: string;
+  qty_label: string;
+  received: boolean;
+  is_pic: boolean;
+}
+
 export interface ItemWithStatus extends ItemRow {
   received_qty: number;
   received_label: string;
+  /** Total komitmen (disetujui, termasuk yang belum diterima fisik). */
+  committed_qty: number;
+  committed_label: string;
   submitted_count: number;
   approved_count: number;
   approved_qty: number;
   pending_count: number;
   /** Jumlah donatur yang tercatat pada item ini (patungan bila > 1). */
   donor_count: number;
+  /** Daftar nama donatur (patungan) — tanpa WA & tanpa nominal uang. */
+  donors: ItemDonor[];
   pic_name: string;
   received_at: string | null;
   status: ItemStatus;

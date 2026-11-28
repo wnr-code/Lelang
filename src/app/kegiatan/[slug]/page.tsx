@@ -11,6 +11,7 @@ import { PushReminder } from "@/components/push-reminder";
 import { getEventBySlug, getItemsWithStatus, getEventProgress, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
+import { summarizeAuction } from "@/lib/item-status";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +26,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const isActive = event.status === "active";
   const starts = eventStartsAt(event);
   const timeText = formatEventTime(event.event_time);
-  const stats = {
-    total: items.length,
-    fulfilled: items.filter((i) => i.status === "fulfilled").length,
-    process: items.filter((i) => i.status === "process").length,
-    open: items.filter((i) => i.status === "open").length,
-    donors: items.reduce((a, i) => a + i.donor_count, 0),
-  };
+  const stats = summarizeAuction(items);
 
   return (
     <div className="flex min-h-dvh flex-col">

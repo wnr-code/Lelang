@@ -61,7 +61,7 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
     <>
       <button onClick={() => setOpen(true)} className={`btn-primary w-full ${compact ? "px-3 py-2.5 text-[13px]" : ""}`}>
         {isTenaga ? <HandHeart className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-        {compact ? (isTenaga ? "Bantu Tenaga" : "Saya Bantu") : isTenaga ? "Saya Siap Membantu Tenaga" : "Saya Ingin Membantu"}
+        {compact ? (isTenaga ? "Ikut Lelang Tenaga" : "Ikut Lelang") : isTenaga ? "Saya Siap Membantu Tenaga" : "Ikut Lelang"}
       </button>
 
       <BottomSheet open={open} onClose={close} title={code ? "Pengajuan Terkirim" : `${isTenaga ? "Bantuan Tenaga" : "Infaq Barang"}: ${item.name}`}>

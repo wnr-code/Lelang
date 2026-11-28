@@ -114,6 +114,21 @@ export function ProgressBar({ value, max, className = "" }: { value: number; max
   );
 }
 
+/**
+ * Bar progres ganda: lapisan emas = komitmen (disetujui, belum tentu diterima),
+ * lapisan hijau = sudah diterima fisik. Menjaga prinsip janji ≠ diterima.
+ */
+export function CommitBar({ committed, received, max, className = "" }: { committed: number; received: number; max: number; className?: string }) {
+  const cPct = max > 0 ? Math.min(100, Math.round((committed / max) * 100)) : 0;
+  const rPct = max > 0 ? Math.min(100, Math.round((received / max) * 100)) : 0;
+  return (
+    <div className={`relative h-2.5 w-full overflow-hidden rounded-full bg-stone-100 ${className}`}>
+      <div className="absolute inset-y-0 left-0 rounded-full bg-amber-300 transition-all duration-500" style={{ width: `${cPct}%` }} />
+      <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-700 to-emerald-500 transition-all duration-500" style={{ width: `${rPct}%` }} />
+    </div>
+  );
+}
+
 export function EmptyState({ icon, title, subtitle }: { icon?: React.ReactNode; title: string; subtitle?: string }) {
   return (
     <div className="card flex flex-col items-center gap-2 px-6 py-10 text-center">
