@@ -663,28 +663,67 @@ export async function deleteSurplusAction(id: number): Promise<ActionResult> {
 
 // ---------- Panitia: foto kegiatan ----------
 
+/** Deteksi format gambar dari magic bytes — lebih andal daripada file.type HP. */
+function sniffImage(bytes: Uint8Array): { ext: string; mime: string } | null {
+  const b = bytes;
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: "jpg", mime: "image/jpeg" };
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { ext: "png", mime: "image/png" };
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return { ext: "webp", mime: "image/webp" };
+  if (b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return { ext: "gif", mime: "image/gif" };
+  if (b.length >= 2 && b[0] === 0x42 && b[1] === 0x4d) return { ext: "bmp", mime: "image/bmp" };
+  return null;
+}
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
 export async function uploadPhotoAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   const eventId = Number(formData.get("event_id"));
   const caption = String(formData.get("caption") || "").trim().slice(0, 500);
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0) return fail("Pilih file foto terlebih dahulu.");
-  if (file.size > 2 * 1024 * 1024) return fail("Ukuran foto maksimal 2 MB. Foto dikompres otomatis di HP; jika masih besar, pilih foto lain.");
+  if (file.size > MAX_PHOTO_BYTES) return fail("Ukuran foto maksimal 5 MB. Foto dikompres otomatis di HP; jika masih besar, pilih foto lain.");
   const looksLikeImage = file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name);
   if (!looksLikeImage) return fail("File harus berupa gambar (JPG, PNG, atau WebP).");
   const event = await getEventById(eventId);
   if (!event) return fail("Kegiatan tidak ditemukan.");
 
   try {
-    const { compressToWebp } = await import("./photo");
     const input = new Uint8Array(await file.arrayBuffer());
-    const compressed = await compressToWebp(input);
+    const sniff = sniffImage(input);
+    const clientCompressed = formData.get("client_compressed") === "1";
+    let outBytes: Uint8Array;
+    let outMime = "image/webp";
+    let outExt = "webp";
+    let note = " & dikompres otomatis";
+    if (sniff?.ext === "webp" && (clientCompressed || input.length <= 400 * 1024)) {
+      // Sudah WebP hasil kompres HP (atau WebP kecil) — simpan langsung,
+      // hemat CPU/memory Worker (batas 128 MB, CPU paket gratis ketat).
+      outBytes = input;
+      note = "";
+    } else {
+      try {
+        const { compressToWebp } = await import("./photo");
+        outBytes = await compressToWebp(input);
+      } catch (e) {
+        // Fallback: kompresi server gagal (format tak terbaca WASM, gambar
+        // terlalu besar untuk memory Worker, dll). Selama file benar-benar
+        // gambar (magic bytes valid), simpan asli tanpa kompresi — upload
+        // tetap berhasil, tidak menggagalkan panitia.
+        console.error("compressToWebp gagal, fallback simpan asli", e);
+        if (!sniff) throw e;
+        outBytes = input;
+        outMime = sniff.mime;
+        outExt = sniff.ext;
+        note = " (disimpan tanpa kompresi server)";
+      }
+    }
     let filePath: string;
     if (isWorkerd()) {
       // Produksi: simpan durabel di Cloudflare R2 (bucket liqo).
       const { putPhoto } = await import("./storage");
-      const key = `${eventId}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}.webp`;
-      await putPhoto(key, compressed);
+      const key = `${eventId}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${outExt}`;
+      await putPhoto(key, outBytes, outMime);
       filePath = `/api/foto/${key}`;
     } else {
       // Preview lokal: filesystem.
@@ -692,8 +731,8 @@ export async function uploadPhotoAction(_prev: unknown, formData: FormData): Pro
       const path = await import("node:path");
       const uploadDir = path.join(process.cwd(), "data", "uploads");
       fs.mkdirSync(uploadDir, { recursive: true });
-      const name = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.webp`;
-      fs.writeFileSync(path.join(uploadDir, name), compressed);
+      const name = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${outExt}`;
+      fs.writeFileSync(path.join(uploadDir, name), outBytes);
       filePath = `/api/uploads/${name}`;
     }
     if (isSupabaseConfigured()) {
@@ -704,20 +743,18 @@ export async function uploadPhotoAction(_prev: unknown, formData: FormData): Pro
     const { getDb } = await loadSqliteDb();
     getDb().prepare("INSERT INTO photos (event_id,file_path,caption) VALUES (?,?,?)").run(eventId, filePath, caption);
     revalidateAll();
-    return ok(`Foto diupload & dikompres otomatis (${Math.round(compressed.length / 1024)} KB).`);
+    return ok(`Foto diupload${note} (${Math.round(outBytes.length / 1024)} KB).`);
   } catch (e) {
     console.error("uploadPhoto", e);
     const msg = e instanceof Error ? e.message : String(e);
     if (/binding r2|bucket/i.test(msg)) {
       return fail("Penyimpanan foto belum siap. Hubungi pengelola untuk memasang R2 bucket `liqo` (binding `Lelang`).");
     }
-    if (/unsupported|mime|format|decode|invalid|signature/i.test(msg)) {
-      return fail("Format foto tidak didukung. Gunakan JPG, PNG, atau WebP.");
-    }
     if (/size|large|payload|entity|too big/i.test(msg)) {
-      return fail("Foto terlalu besar. Maksimal 2 MB.");
+      return fail("Foto terlalu besar. Maksimal 5 MB.");
     }
-    return fail("Gagal memproses foto. Gunakan JPG/PNG/WebP yang valid, maks. 2 MB.");
+    // Sertakan penyebab teknis singkat agar mudah didiagnosis dari screenshot.
+    return fail(`Gagal memproses foto: ${msg.slice(0, 140)}. Gunakan JPG/PNG/WebP yang valid, maks. 5 MB.`);
   }
 }
 

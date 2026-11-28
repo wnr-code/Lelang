@@ -14,9 +14,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ nam
   const filePath = path.join(process.cwd(), "data", "uploads", name);
   if (!fs.existsSync(filePath)) return new NextResponse("Not found", { status: 404 });
   const buf = fs.readFileSync(filePath);
+  // Fallback simpan-asli bisa berformat selain WebP — deteksi dari ekstensi.
+  const ext = name.split(".").pop()?.toLowerCase() || "webp";
+  const mime: Record<string, string> = {
+    webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg",
+    png: "image/png", gif: "image/gif", bmp: "image/bmp",
+  };
   return new NextResponse(new Uint8Array(buf), {
     headers: {
-      "Content-Type": "image/webp",
+      "Content-Type": mime[ext] || "image/webp",
       "Cache-Control": "public, max-age=31536000, immutable",
     },
   });

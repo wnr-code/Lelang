@@ -224,9 +224,10 @@ export function PhotoSection({ eventId, photos }: { eventId: number; photos: Pho
             if (raw instanceof File && raw.size > 0) {
               const compressed = await compressImageForUpload(raw);
               if (compressed.size > MAX_UPLOAD_BYTES) {
-                return { ok: false as const, error: "Foto masih lebih dari 2 MB setelah dikompres. Pilih foto yang lebih kecil." };
+                return { ok: false as const, error: "Foto masih lebih dari 5 MB setelah dikompres. Pilih foto yang lebih kecil." };
               }
               fd.set("photo", compressed, compressed.name);
+              fd.set("client_compressed", compressed !== raw ? "1" : "0");
             }
             const r = await uploadPhotoAction(null, fd);
             if (r.ok) { setCaption(""); form.reset(); }
@@ -256,7 +257,7 @@ export function PhotoSection({ eventId, photos }: { eventId: number; photos: Pho
         <button type="submit" disabled={pending} className="btn-primary w-full py-2.5 text-xs">
           <Upload className="h-3.5 w-3.5" /> {pending ? "Mengompres & mengupload..." : "Upload Foto"}
         </button>
-        <p className="text-center text-[12px] text-stone-400">Maks 2 MB — foto dikompres otomatis di HP & server (WebP) agar hemat kuota warga.</p>
+        <p className="text-center text-[12px] text-stone-400">Maks 5 MB — foto dikompres otomatis di HP & server (WebP) agar hemat kuota warga.</p>
       </form>
 
       {photos.length > 0 && (

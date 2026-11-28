@@ -248,19 +248,63 @@ check("foto tidak ada → 404", fotoMissing.status === 404);
 const { isWorkerd } = await import("../src/lib/storage.ts");
 check("preview Node terdeteksi bukan workerd", isWorkerd() === false);
 
-console.log("== Batas upload foto 2 MB ==");
+console.log("== Batas upload foto 5 MB ==");
 const { randomBytes } = await import("node:crypto");
-const raw = randomBytes(2400 * 2400 * 3);
-const bigBuf = await sharp(raw, { raw: { width: 2400, height: 2400, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
-check("foto uji >2 MB", bigBuf.length > 2 * 1024 * 1024);
+const raw = randomBytes(3200 * 3200 * 3);
+const bigBuf = await sharp(raw, { raw: { width: 3200, height: 3200, channels: 3 } }).jpeg({ quality: 98 }).toBuffer();
+check("foto uji >5 MB", bigBuf.length > 5 * 1024 * 1024);
 const bigFile = new File([bigBuf], "besar.jpg", { type: "image/jpeg" });
 const fdBig = new FormData();
 fdBig.set("event_id", "1");
 fdBig.set("caption", "Foto besar");
 fdBig.set("photo", bigFile);
 r = await A.uploadPhotoAction(null, fdBig);
-check("upload >2 MB ditolak", r.ok === false);
-check("pesan error menyebut 2 MB", /2 MB/.test(r.error || ""));
+check("upload >5 MB ditolak", r.ok === false);
+check("pesan error menyebut 5 MB", /5 MB/.test(r.error || ""));
+
+console.log("== Upload 5 MB: jalur hemat CPU & fallback ==");
+// (a) WebP kecil → simpan langsung tanpa photon (tidak diresize ulang).
+const smallWebp = await sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 7, g: 91, b: 53 } } }).webp().toBuffer();
+const fdSmall = new FormData();
+fdSmall.set("event_id", "1"); fdSmall.set("caption", "WebP kecil");
+fdSmall.set("photo", new File([smallWebp], "kecil.webp", { type: "image/webp" }));
+r = await A.uploadPhotoAction(null, fdSmall);
+check("webp kecil diterima", r.ok === true);
+check("webp kecil tidak diproses ulang (pesan tanpa 'dikompres')", !/dikompres/.test(r.message || ""));
+const pSmall = (await Q.getPhotos(1)).find((p) => p.caption === "WebP kecil");
+check("webp kecil disimpan apa adanya (.webp)", pSmall.file_path.endsWith(".webp"));
+const mSmall = await sharp(path.join(process.cwd(), "data", "uploads", path.basename(pSmall.file_path))).metadata();
+check("webp kecil tetap 400px", mSmall.width === 400);
+// (b) Flag client_compressed=1 → WebP besar dari HP disimpan langsung (hemat CPU Worker).
+const bigWebp = await sharp({ create: { width: 2000, height: 1200, channels: 3, background: { r: 232, g: 184, b: 63 } } }).webp().toBuffer();
+const fdCC = new FormData();
+fdCC.set("event_id", "1"); fdCC.set("caption", "Hasil kompres HP");
+fdCC.set("client_compressed", "1");
+fdCC.set("photo", new File([bigWebp], "hp.webp", { type: "image/webp" }));
+r = await A.uploadPhotoAction(null, fdCC);
+check("webp hasil kompres HP diterima", r.ok === true);
+const pCC = (await Q.getPhotos(1)).find((p) => p.caption === "Hasil kompres HP");
+const mCC = await sharp(path.join(process.cwd(), "data", "uploads", path.basename(pCC.file_path))).metadata();
+check("flag kompres HP: tidak diproses ulang (tetap 2000px)", mCC.width === 2000);
+// (c) Fallback: magic bytes JPEG valid tapi gagal didecode WASM → simpan asli, upload tetap sukses.
+const fakeJpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), randomBytes(5000)]);
+const fdFb = new FormData();
+fdFb.set("event_id", "1"); fdFb.set("caption", "Fallback asli");
+fdFb.set("photo", new File([fakeJpeg], "susah.jpg", { type: "image/jpeg" }));
+r = await A.uploadPhotoAction(null, fdFb);
+check("fallback: upload tetap berhasil", r.ok === true);
+check("fallback: pesan menyebut tanpa kompresi", /tanpa kompresi/.test(r.message || ""));
+const pFb = (await Q.getPhotos(1)).find((p) => p.caption === "Fallback asli");
+check("fallback: disimpan dengan ekstensi .jpg", pFb.file_path.endsWith(".jpg"));
+const fbBytes = fs.readFileSync(path.join(process.cwd(), "data", "uploads", path.basename(pFb.file_path)));
+check("fallback: isi file sama dengan aslinya", fbBytes.length === fakeJpeg.length);
+// (d) File bukan gambar (magic bytes tidak dikenal) → tetap ditolak dengan pesan diagnostik.
+const fdBad = new FormData();
+fdBad.set("event_id", "1"); fdBad.set("caption", "Bukan gambar");
+fdBad.set("photo", new File([randomBytes(1000)], "palsu.jpg", { type: "image/jpeg" }));
+r = await A.uploadPhotoAction(null, fdBad);
+check("file bukan gambar ditolak", r.ok === false);
+check("pesan gagal memproses menyertakan penyebab", /Gagal memproses foto:/.test(r.error || ""));
 
 console.log("== Validasi input ==");
 r = await A.submitHelpAction(null, fd({ item_id: 6, nickname: "", qty: 5, contact: "081234567890" }));
