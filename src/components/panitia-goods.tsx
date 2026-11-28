@@ -9,6 +9,7 @@ import { ItemStatusChip, ProgressBar } from "@/components/ui";
 import { ITEM_STATUS_LABEL } from "@/lib/types";
 import { fmtQty } from "@/lib/item-status";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
+import { reportActionError } from "@/lib/action-error";
 
 export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWithStatus; fulfillments: FulfillmentWithContact[]; eventTitle?: string }) {
   const [adding, setAdding] = useState(false);
@@ -188,9 +189,13 @@ function useAction() {
   function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     setError("");
     startTransition(async () => {
-      const res = await fn();
-      if (!res.ok) setError(res.error || "Terjadi kesalahan.");
-      else router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok) setError(res.error || "Terjadi kesalahan.");
+        else router.refresh();
+      } catch (e) {
+        setError(reportActionError(e));
+      }
     });
   }
   return { pending, error, run };

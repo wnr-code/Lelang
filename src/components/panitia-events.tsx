@@ -11,6 +11,7 @@ import { ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER, TENAGA_EXAMPLES, type EventRo
 import { formatEventTime } from "@/lib/event-time";
 import { ItemStatusChip, formatDate } from "@/components/ui";
 import { EventDangerZone } from "@/components/event-danger-zone";
+import { reportActionError } from "@/lib/action-error";
 
 function useAction() {
   const [pending, startTransition] = useTransition();
@@ -19,9 +20,13 @@ function useAction() {
   function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     setError("");
     startTransition(async () => {
-      const res = await fn();
-      if (!res.ok) setError(res.error || "Terjadi kesalahan.");
-      else router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok) setError(res.error || "Terjadi kesalahan.");
+        else router.refresh();
+      } catch (e) {
+        setError(reportActionError(e));
+      }
     });
   }
   return { pending, error, run, setError };

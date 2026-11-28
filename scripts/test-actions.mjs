@@ -658,6 +658,16 @@ check("isCommittedFull: komitmen=target walau belum diterima", isCommittedFull(s
 check("isCommittedFull: secukupnya dengan donatur dianggap penuh", isCommittedFull(sumItems[3]) === true);
 check("isCommittedFull: tanpa donatur belum penuh", isCommittedFull(sumItems[2]) === false);
 
+console.log("== Ketahanan error server action (anti-crash upload) ==");
+const AE = await import("../src/lib/action-error.ts");
+check("stale: Failed to find Server Action terdeteksi", AE.isStaleVersionError(new Error("Failed to find Server Action \"abc123\". This request might be an older or newer deployment.")) === true);
+check("stale: ChunkLoadError terdeteksi", AE.isStaleVersionError(new Error("ChunkLoadError: Loading chunk 42 failed.")) === true);
+check("stale: error jaringan biasa bukan stale", AE.isStaleVersionError(new TypeError("Failed to fetch")) === false);
+check("pesan jaringan ramah", AE.actionErrorMessage(new TypeError("Failed to fetch")).includes("Koneksi internet"));
+check("pesan file besar ramah", AE.actionErrorMessage(new Error("Body exceeded 413 entity too large")).includes("terlalu besar"));
+check("pesan tak dikenal tetap ramah", AE.actionErrorMessage(new Error("weird")).includes("Gagal terhubung ke server"));
+check("reportActionError tanpa window (node) tidak crash", typeof AE.reportActionError(new Error("Failed to find Server Action x")) === "string");
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));

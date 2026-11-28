@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Trash2, Archive } from "lucide-react";
 import { deleteEventAction, setEventStatusAction } from "@/lib/actions";
 import type { EventRow } from "@/lib/types";
+import { reportActionError } from "@/lib/action-error";
 
 /**
  * Pengaman hapus kegiatan: wajib ketik nama kegiatan dulu.
@@ -21,11 +22,15 @@ export function EventDangerZone({ event, onClose }: { event: EventRow; onClose?:
   function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     setError("");
     startTransition(async () => {
-      const res = await fn();
-      if (!res.ok) setError(res.error || "Terjadi kesalahan.");
-      else {
-        onClose?.();
-        router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok) setError(res.error || "Terjadi kesalahan.");
+        else {
+          onClose?.();
+          router.refresh();
+        }
+      } catch (e) {
+        setError(reportActionError(e));
       }
     });
   }

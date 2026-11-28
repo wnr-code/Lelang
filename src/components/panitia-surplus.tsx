@@ -8,6 +8,7 @@ import type { SurplusRow, PhotoRow, ItemWithStatus } from "@/lib/types";
 import { SURPLUS_DECISION_LABEL, SURPLUS_DECISION_OPTIONS, SURPLUS_CONDITION_LABEL } from "@/lib/types";
 import Image from "next/image";
 import { compressImageForUpload, MAX_UPLOAD_BYTES } from "@/lib/client-image";
+import { reportActionError } from "@/lib/action-error";
 
 function useAction() {
   const [pending, startTransition] = useTransition();
@@ -17,9 +18,13 @@ function useAction() {
   function run(fn: () => Promise<{ ok: boolean; error?: string; message?: string }>) {
     setError(""); setMessage("");
     startTransition(async () => {
-      const res = await fn();
-      if (!res.ok) setError(res.error || "Terjadi kesalahan.");
-      else { setMessage(res.message || ""); router.refresh(); }
+      try {
+        const res = await fn();
+        if (!res.ok) setError(res.error || "Terjadi kesalahan.");
+        else { setMessage(res.message || ""); router.refresh(); }
+      } catch (e) {
+        setError(reportActionError(e));
+      }
     });
   }
   return { pending, error, message, run };
