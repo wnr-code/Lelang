@@ -250,6 +250,23 @@ for (const scope of ["all", "collected", "pending"]) {
   check("logo laporan rasio sesuai sumber", LOGO.REPORT_LOGO_WIDTH === 400 && LOGO.REPORT_LOGO_HEIGHT === 266);
 }
 {
+  // Regresi: teks panjang harus di-wrap, bukan dipotong "..." (kehilangan data).
+  const measure = (s) => s.length * 5;
+  const long = "Tenaga Masak (Dapur Umum) (tenaga)";
+  const lines = E.wrapLines(long, 50, measure);
+  check("wrap teks panjang jadi multi-baris", lines.length > 1);
+  check("wrap tidak menghilangkan teks", lines.join(" ") === long);
+  check("wrap tidak memotong dengan ellipsis", !lines.some((l) => l.includes("…")));
+  check("tiap baris wrap muat kolom", lines.every((l) => measure(l) <= 50));
+  const word = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const wl = E.wrapLines(word, 50, measure);
+  check("kata panjang dipecah tanpa hilang", wl.join("") === word && wl.length > 1);
+  check("wrap teks pendek satu baris", E.wrapLines("Beras", 200, measure).join(" ") === "Beras");
+  check("wrap kosong aman", E.wrapLines("", 50, measure).length === 1);
+  const all = await E.buildExportData(1, "all");
+  check("tanggal terima ringkas (muat kolom)", all.rows.every((r) => r.receivedAt === "—" || r.receivedAt.length <= 12));
+}
+{
   const all = await E.buildExportData(1, "all");
   const collected = await E.buildExportData(1, "collected");
   const pending = await E.buildExportData(1, "pending");
