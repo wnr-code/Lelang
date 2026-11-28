@@ -119,6 +119,15 @@ check("tiga donatur pada satu item", (await Q.getFulfillments(6)).length >= 3);
 r = await A.submitHelpAction(null, fd({ item_id: 6, nickname: "Donatur Keempat", qty: 5, contact: "081200000011" }));
 check("donatur keempat tetap bisa mengajukan", r.ok === true);
 
+// Nama donatur patungan & progres komitmen terlihat publik.
+const item6Names = (await Q.getItemsWithStatus(1)).find((i) => i.id === 6);
+check("daftar nama donatur memuat semua patungan", ["Teh Uji", "Pak Patungan", "Bu Manual"].every((n) => item6Names.donors.some((d) => d.name === n)));
+check("donatur punya label jumlah", item6Names.donors.every((d) => typeof d.qty_label === "string"));
+check("koordinator ditandai is_pic pada daftar donatur", item6Names.donors.some((d) => d.is_pic && d.name === "Pak Patungan"));
+check("committed_qty menjumlah semua komitmen (>=40)", item6Names.committed_qty >= 40);
+check("committed_qty >= received_qty (janji >= diterima)", item6Names.committed_qty >= item6Names.received_qty);
+check("donor_count sesuai panjang daftar donors", item6Names.donor_count === item6Names.donors.length);
+
 console.log("== Panitia: tolak pengajuan lain ==");
 const pendingAir = (await Q.getSubmissions(1, "pending")).find((s) => s.item_name === "Air Mineral");
 if (pendingAir) {
@@ -605,7 +614,7 @@ console.log("== Kelola Pengajuan: satu tombol & konsistensi alur ==");
 }
 
 console.log("== Papan lelang: urutan & ikon ==");
-const { auctionSort } = await import("../src/lib/item-status.ts");
+const { auctionSort, summarizeAuction, isCommittedFull } = await import("../src/lib/item-status.ts");
 const { itemIconKey } = await import("../src/lib/item-icon.ts");
 const mk = (id, pic, status, sort_order) => ({ id, pic_name: pic, status, sort_order });
 const ordered = auctionSort([
@@ -633,6 +642,21 @@ check("ikon bumbu dapur = chefHat", itemIconKey("Bumbu Dapur", "sembako").key ==
 check("ikon buah-buahan = apple", itemIconKey("Buah-buahan", "sembako").key === "apple");
 check("ikon fallback sembako = shoppingBasket", itemIconKey("Barang Misterius", "sembako").key === "shoppingBasket");
 check("ikon fallback tenaga = handHelping", itemIconKey("Bantuan Apa Saja", "tenaga", "tenaga").key === "handHelping");
+// Ringkasan progres: komitmen penuh vs diterima fisik (janji ≠ diterima).
+const sumItems = [
+  { id: 1, status: "process", target_qty: 40, committed_qty: 40, received_qty: 0, donor_count: 2 },
+  { id: 2, status: "fulfilled", target_qty: 10, committed_qty: 10, received_qty: 10, donor_count: 1 },
+  { id: 3, status: "open", target_qty: 5, committed_qty: 0, received_qty: 0, donor_count: 0 },
+  { id: 4, status: "process", target_qty: null, committed_qty: 0, received_qty: 0, donor_count: 1 },
+];
+const sum = summarizeAuction(sumItems);
+check("summary total item", sum.total === 4);
+check("summary komitmen penuh (40/40, 10/10, secukupnya ada donatur)", sum.committedFull === 3);
+check("summary diterima fisik hanya yang received penuh", sum.fulfilled === 1);
+check("summary total donatur", sum.donors === 4);
+check("isCommittedFull: komitmen=target walau belum diterima", isCommittedFull(sumItems[0]) === true);
+check("isCommittedFull: secukupnya dengan donatur dianggap penuh", isCommittedFull(sumItems[3]) === true);
+check("isCommittedFull: tanpa donatur belum penuh", isCommittedFull(sumItems[2]) === false);
 
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});

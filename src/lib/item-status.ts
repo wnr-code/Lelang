@@ -13,6 +13,33 @@ export function fmtQty(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
 }
 
+/** Apakah komitmen item sudah mencapai target (untuk item "secukupnya": ada donatur). */
+export function isCommittedFull(item: ItemWithStatus): boolean {
+  if (item.target_qty != null) return item.committed_qty >= item.target_qty;
+  return item.donor_count > 0;
+}
+
+export interface AuctionSummary {
+  total: number;
+  committedFull: number;
+  fulfilled: number;
+  process: number;
+  open: number;
+  donors: number;
+}
+
+/** Ringkasan perkembangan lelang: komitmen vs diterima fisik. */
+export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
+  return {
+    total: items.length,
+    committedFull: items.filter(isCommittedFull).length,
+    fulfilled: items.filter((i) => i.status === "fulfilled").length,
+    process: items.filter((i) => i.status === "process").length,
+    open: items.filter((i) => i.status === "open").length,
+    donors: items.reduce((a, i) => a + i.donor_count, 0),
+  };
+}
+
 /**
  * Urutan tampil papan lelang publik: kebutuhan yang BELUM punya koordinator
  * (penanggung jawab) ditaruh paling atas agar segera terlihat & dibantu,
@@ -57,9 +84,11 @@ export function computeItemsWithStatus(
     const fuls = fulByItem.get(item.id) ?? [];
     const subs = subByItem.get(item.id) ?? [];
     let receivedQty = 0;
+    let committedQty = 0;
     let picName = "";
     let receivedAt: string | null = null;
     for (const f of fuls) {
+      committedQty += f.qty ?? 0;
       if (f.received) {
         receivedQty += f.qty ?? 0;
         const ts = f.received_at ?? f.created_at;
@@ -67,20 +96,31 @@ export function computeItemsWithStatus(
       }
       if (f.is_pic && f.person_name) picName = f.person_name;
     }
+    const unitStr = item.unit ? ` ${item.unit}` : "";
+    const donors = [...fuls]
+      .sort((a, b) => (b.is_pic - a.is_pic) || (b.received - a.received) || a.id - b.id)
+      .map((f) => ({
+        name: f.person_name,
+        qty_label: f.qty_label || (f.qty != null ? `${fmtQty(f.qty)}${unitStr}` : ""),
+        received: !!f.received,
+        is_pic: !!f.is_pic,
+      }));
     const approvedSubs = subs.filter((s) => s.status === "approved" || s.status === "done");
     const approvedCount = approvedSubs.length;
     const approvedQty = approvedSubs.reduce((a, s) => a + (s.qty ?? 0), 0);
     const pendingCount = subs.filter((s) => s.status === "pending" || s.status === "needs_confirmation").length;
-    const unit = item.unit ? ` ${item.unit}` : "";
     return {
       ...item,
       received_qty: receivedQty,
-      received_label: receivedQty > 0 ? `${fmtQty(receivedQty)}${unit}` : "",
+      received_label: receivedQty > 0 ? `${fmtQty(receivedQty)}${unitStr}` : "",
+      committed_qty: committedQty,
+      committed_label: committedQty > 0 ? `${fmtQty(committedQty)}${unitStr}` : "",
       submitted_count: subs.length,
       approved_count: approvedCount,
       approved_qty: approvedQty,
       pending_count: pendingCount,
       donor_count: fuls.length,
+      donors,
       pic_name: picName,
       received_at: receivedAt,
       status: deriveItemStatus(item, receivedQty, approvedCount),

@@ -7,6 +7,7 @@ import { countdownParts, pad2 } from "@/lib/event-time";
 
 export interface LelangStats {
   total: number;
+  committedFull: number;
   fulfilled: number;
   process: number;
   open: number;
@@ -38,7 +39,8 @@ export function LelangLive({
   const target = startsAt ? new Date(startsAt) : null;
   const valid = target && !Number.isNaN(target.getTime());
   const c = valid ? countdownParts(target, new Date(now)) : null;
-  const pct = stats.total > 0 ? Math.round((stats.fulfilled / stats.total) * 100) : 0;
+  const commitPct = stats.total > 0 ? Math.round((stats.committedFull / stats.total) * 100) : 0;
+  const recvPct = stats.total > 0 ? Math.round((stats.fulfilled / stats.total) * 100) : 0;
 
   return (
     <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-emerald-800 via-emerald-700 to-emerald-600 px-5 py-5 text-white shadow-[0_10px_30px_rgba(7,91,53,0.28)] ring-1 ring-emerald-900/20">
@@ -82,23 +84,22 @@ export function LelangLive({
         </div>
       )}
 
-      {/* Progres perkembangan */}
+      {/* Progres perkembangan: komitmen (emas) & diterima fisik (hijau) */}
       <div className="relative mt-4 rounded-2xl bg-white/12 px-3.5 py-3 ring-1 ring-white/20">
         <div className="flex items-center justify-between text-[12px] font-bold">
           <span className="inline-flex items-center gap-1.5 text-emerald-50">
             <TrendingUp className="h-4 w-4 text-gold" /> Progres perkembangan
           </span>
-          <span className="text-white">{stats.fulfilled}/{stats.total} item · {pct}%</span>
+          <span className="text-white">{stats.committedFull}/{stats.total} item berkomitmen · {commitPct}%</span>
         </div>
-        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/20">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-gold to-amber-300 transition-all duration-700"
-            style={{ width: `${pct}%` }}
-          />
+        {/* Bar ganda: emas = komitmen penuh, hijau = diterima fisik */}
+        <div className="relative mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/20">
+          <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-gold to-amber-300 transition-all duration-700" style={{ width: `${commitPct}%` }} />
+          <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-300 to-emerald-100 transition-all duration-700" style={{ width: `${recvPct}%` }} />
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-emerald-50/90">
-          <span className="inline-flex items-center gap-1"><PackageCheck className="h-3.5 w-3.5 text-gold" /> {stats.fulfilled} terpenuhi</span>
-          <span className="inline-flex items-center gap-1"><Flame className="h-3.5 w-3.5 text-gold" /> {stats.process} diproses</span>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-emerald-50/90">
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-gold" /> {stats.committedFull} komitmen penuh</span>
+          <span className="inline-flex items-center gap-1"><PackageCheck className="h-3.5 w-3.5 text-emerald-200" /> {stats.fulfilled} diterima fisik</span>
           <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-gold" /> {stats.donors} donatur</span>
         </div>
       </div>
