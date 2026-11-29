@@ -48,9 +48,10 @@ export function AdminSidebar({
               <Link
                 key={href}
                 href={href}
-                className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[14px] font-bold transition ${
+                aria-current={active ? "page" : undefined}
+                className={`press flex items-center gap-3 rounded-full px-3.5 py-3 text-[14px] font-bold ${
                   active
-                    ? "bg-gradient-to-r from-emerald-800 to-emerald-600 text-white shadow-md shadow-emerald-800/20"
+                    ? "bg-gradient-to-r from-emerald-800 to-emerald-600 text-white shadow-[0_6px_18px_-4px_rgba(7,91,53,0.45)]"
                     : "text-ink hover:bg-emerald-50"
                 }`}
               >
@@ -67,7 +68,7 @@ export function AdminSidebar({
           <form action={logoutAction}>
             <button
               type="submit"
-              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-[14px] font-bold text-ink transition hover:bg-rose-50 hover:text-rose-600"
+              className="press flex w-full items-center gap-3 rounded-full px-3.5 py-3 text-[14px] font-bold text-ink hover:bg-rose-50 hover:text-rose-600"
             >
               <LogOut className="h-[18px] w-[18px] shrink-0 text-emerald-700" strokeWidth={2} />
               Logout
@@ -122,38 +123,42 @@ export function AdminNav({
 
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-900/10 bg-white/95 backdrop-blur lg:hidden">
-        <div className="mx-auto flex max-w-3xl items-stretch justify-around px-1">
+      <nav className="nav-float lg:hidden" aria-label="Navigasi panitia">
+        <div className="nav-shell">
           {MAIN_NAV.map(({ href, label, icon: Icon, badge }) => {
             const active = isActive(pathname, href);
             return (
               <Link
                 key={href}
                 href={href}
-                className={`relative flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-bold transition ${active ? "text-emerald-700" : "text-stone-400"}`}
+                aria-current={active ? "page" : undefined}
+                className={`nav-item ${active ? "text-emerald-800" : "text-stone-400"}`}
               >
-                <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.3 : 1.9} />
-                {label}
-                <span className={`h-[3px] w-6 rounded-full ${active ? "bg-emerald-600" : "bg-transparent"}`} />
+                <span className={`nav-pill ${active ? "opacity-100 scale-100" : "opacity-0 scale-50"}`} aria-hidden="true" />
+                <Icon
+                  className={`nav-icon h-[21px] w-[21px] ${active ? "scale-110 -translate-y-px" : "scale-100"}`}
+                  strokeWidth={active ? 2.4 : 1.9}
+                />
+                <span className="relative leading-none">{label}</span>
                 {badge && pendingCount > 0 && (
-                  <span className="absolute right-[22%] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
-                    {pendingCount > 9 ? "9+" : pendingCount}
-                  </span>
+                  <span className="nav-badge">{pendingCount > 9 ? "9+" : pendingCount}</span>
                 )}
               </Link>
             );
           })}
           <button
             onClick={() => setMoreOpen(true)}
-            className={`relative flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-bold transition ${moreActive ? "text-emerald-700" : "text-stone-400"}`}
+            aria-expanded={moreOpen}
+            className={`nav-item ${moreActive ? "text-emerald-800" : "text-stone-400"}`}
           >
-            <LayoutGrid className="h-[21px] w-[21px]" strokeWidth={moreActive ? 2.3 : 1.9} />
-            Lainnya
-            <span className={`h-[3px] w-6 rounded-full ${moreActive ? "bg-emerald-600" : "bg-transparent"}`} />
+            <span className={`nav-pill ${moreActive ? "opacity-100 scale-100" : "opacity-0 scale-50"}`} aria-hidden="true" />
+            <LayoutGrid
+              className={`nav-icon h-[21px] w-[21px] ${moreActive ? "scale-110 -translate-y-px" : "scale-100"}`}
+              strokeWidth={moreActive ? 2.4 : 1.9}
+            />
+            <span className="relative leading-none">Lainnya</span>
             {proposalCount > 0 && (
-              <span className="absolute right-[22%] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
-                {proposalCount > 9 ? "9+" : proposalCount}
-              </span>
+              <span className="nav-badge">{proposalCount > 9 ? "9+" : proposalCount}</span>
             )}
           </button>
         </div>
@@ -166,7 +171,7 @@ export function AdminNav({
               key={href}
               href={href}
               onClick={() => setMoreOpen(false)}
-              className="relative flex flex-col gap-1.5 rounded-2xl bg-emerald-50/70 px-3.5 py-3.5 ring-1 ring-emerald-100 transition hover:bg-emerald-100"
+              className="press relative flex flex-col gap-1.5 rounded-[22px] bg-emerald-50/70 px-3.5 py-3.5 ring-1 ring-emerald-100 hover:bg-emerald-100"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white"><Icon className="h-5 w-5" /></span>
               <span className="text-[13px] font-extrabold text-ink">{label}</span>
@@ -181,7 +186,7 @@ export function AdminNav({
         </div>
         {logoutAction && (
           <form action={logoutAction} className="mt-3">
-            <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-50 px-4 py-3 text-[14px] font-extrabold text-rose-600 ring-1 ring-rose-100">
+            <button type="submit" className="press flex w-full items-center justify-center gap-2 rounded-full bg-rose-50 px-4 py-3 text-[14px] font-extrabold text-rose-600 ring-1 ring-rose-100">
               <LogOut className="h-4 w-4" /> Logout
             </button>
           </form>

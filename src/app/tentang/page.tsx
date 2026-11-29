@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { PublicFooter } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { ContactDirectory } from "@/components/contact-directory";
+import { ContactSheet } from "@/components/contact-sheet";
 
 export const metadata = {
   title: "Tentang",
@@ -166,8 +166,8 @@ export default function TentangPage() {
           </div>
         </section>
 
-        {/* Informasi & Narahubung */}
-        <ContactDirectory />
+        {/* Informasi & Narahubung — tombol saja, isi muncul dari bawah */}
+        <ContactSheet />
 
         {/* FAQ */}
         <section className="mb-8">

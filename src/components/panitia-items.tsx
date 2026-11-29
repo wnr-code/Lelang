@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Plus, Pencil, Trash2, X, Check, RotateCcw, Search, Users, PackageCheck,
-  ArrowUpDown, SlidersHorizontal, Package, AlertTriangle,
+  ArrowUpDown, SlidersHorizontal, Package, AlertTriangle, Loader2,
 } from "lucide-react";
 import { addItemAction, updateItemAction, deleteItemAction, toggleItemOpenAction } from "@/lib/actions";
 import {
@@ -15,7 +14,7 @@ import {
 import { ItemStatusChip, CommitBar, ProgressBar } from "@/components/ui";
 import { fmtQty } from "@/lib/item-status";
 import { parseTargetQty, guessUnit } from "@/lib/qty";
-import { reportActionError } from "@/lib/action-error";
+import { useAction } from "@/components/use-action";
 
 type SortKey = "panitia" | "nama" | "belum" | "progres";
 type FilterKey = "semua" | ItemCategory;
@@ -26,25 +25,6 @@ const SORT_LABEL: Record<SortKey, string> = {
   belum: "Belum terpenuhi dulu",
   progres: "Progres terendah",
 };
-
-function useAction() {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState("");
-  const router = useRouter();
-  function run(fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, onOk?: () => void) {
-    setError("");
-    startTransition(async () => {
-      try {
-        const res = await fn();
-        if (!res.ok) setError(res.error || "Terjadi kesalahan.");
-        else { onOk?.(); router.refresh(); }
-      } catch (e) {
-        setError(reportActionError(e));
-      }
-    });
-  }
-  return { pending, error, run, setError };
-}
 
 /**
  * Panel Kelola Kebutuhan: pencarian, filter kategori, pengurutan, progres ganda
@@ -187,7 +167,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: "eme
 
 function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) {
   const [editing, setEditing] = useState(false);
-  const { pending, error, run } = useAction();
+  const { error, run, isBusy } = useAction();
   const hasTarget = item.target_qty != null && item.target_qty > 0;
   const remaining = hasTarget ? Math.max(0, (item.target_qty as number) - item.received_qty) : null;
 
@@ -198,7 +178,7 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
     const msg = warns.length
       ? `Hapus kebutuhan "${item.name}"?\n\nPERHATIAN: ${warns.join(" dan ")} pada item ini akan ikut terhapus permanen.\n\nLanjutkan?`
       : `Hapus kebutuhan "${item.name}"?`;
-    if (confirm(msg)) run(() => deleteItemAction(item.id));
+    if (confirm(msg)) run(() => deleteItemAction(item.id), undefined, "del");
   }
 
   return (
@@ -251,18 +231,18 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
           <Pencil className="h-3.5 w-3.5" /> Edit
         </button>
         <button
-          disabled={pending}
-          onClick={() => run(() => toggleItemOpenAction(item.id, !item.is_open))}
+          disabled={isBusy("toggle")}
+          onClick={() => run(() => toggleItemOpenAction(item.id, !item.is_open), undefined, "toggle")}
           className="btn-ghost px-2.5 py-1.5 text-[12px]"
           title={item.is_open ? "Tandai terpenuhi & tutup dari lelang" : "Buka kembali agar bisa dilelang lagi"}
         >
-          {item.is_open ? <><Check className="h-3.5 w-3.5 text-emerald-600" /> Tandai Terpenuhi</> : <><RotateCcw className="h-3.5 w-3.5" /> Buka Lagi</>}
+          {isBusy("toggle") ? <><Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> Memproses…</> : item.is_open ? <><Check className="h-3.5 w-3.5 text-emerald-600" /> Tandai Terpenuhi</> : <><RotateCcw className="h-3.5 w-3.5" /> Buka Lagi</>}
         </button>
         <Link href={`/panitia/barang?event=${eventId}`} className="btn-ghost px-2.5 py-1.5 text-[12px]">
           <PackageCheck className="h-3.5 w-3.5" /> Donatur
         </Link>
-        <button disabled={pending} onClick={handleDelete} className="btn-ghost px-2.5 py-1.5 text-[12px] text-rose-500">
-          <Trash2 className="h-3.5 w-3.5" /> Hapus
+        <button disabled={isBusy("del")} onClick={handleDelete} className="btn-ghost px-2.5 py-1.5 text-[12px] text-rose-500">
+          {isBusy("del") ? <Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> : <Trash2 className="h-3.5 w-3.5" />} Hapus
         </button>
       </div>
 
@@ -285,9 +265,9 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
         <ItemForm
           mode="edit"
           initial={item}
-          pending={pending}
+          pending={isBusy("save")}
           onCancel={() => setEditing(false)}
-          onSubmit={(fd) => { fd.set("id", String(item.id)); run(() => updateItemAction(null, fd), () => setEditing(false)); }}
+          onSubmit={(fd) => { fd.set("id", String(item.id)); run(() => updateItemAction(null, fd), () => setEditing(false), "save"); }}
         />
       )}
     </div>
@@ -389,7 +369,7 @@ function ItemForm({
 
 function AddItemForm({ eventId }: { eventId: number }) {
   const [open, setOpen] = useState(false);
-  const { pending, error, run } = useAction();
+  const { error, run, isBusy } = useAction();
 
   if (!open) {
     return (
@@ -409,9 +389,9 @@ function AddItemForm({ eventId }: { eventId: number }) {
       {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-600">{error}</p>}
       <ItemForm
         mode="add"
-        pending={pending}
+        pending={isBusy("add")}
         onCancel={() => setOpen(false)}
-        onSubmit={(fd) => { fd.set("event_id", String(eventId)); run(() => addItemAction(null, fd), () => setOpen(false)); }}
+        onSubmit={(fd) => { fd.set("event_id", String(eventId)); run(() => addItemAction(null, fd), () => setOpen(false), "add"); }}
       />
     </div>
   );

@@ -1,19 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw, Users } from "lucide-react";
+import { useState } from "react";
+import { Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw, Users, Loader2 } from "lucide-react";
 import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction } from "@/lib/actions";
 import { ITEM_CATEGORY_LABEL, type ItemWithStatus, type FulfillmentWithContact } from "@/lib/types";
 import { ItemStatusChip, ProgressBar } from "@/components/ui";
 import { ITEM_STATUS_LABEL } from "@/lib/types";
 import { fmtQty } from "@/lib/item-status";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
-import { reportActionError } from "@/lib/action-error";
+import { useAction } from "@/components/use-action";
 
 export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWithStatus; fulfillments: FulfillmentWithContact[]; eventTitle?: string }) {
   const [adding, setAdding] = useState(false);
-  const { pending, error, run } = useAction();
+  const { error, run, isBusy } = useAction();
 
   const receivedCount = fulfillments.filter((f) => f.received === 1).length;
   const pendingCount = fulfillments.length - receivedCount;
@@ -121,18 +120,18 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <button
-                    disabled={pending}
-                    onClick={() => run(() => toggleReceivedAction(f.id, !received))}
+                    disabled={isBusy(`recv-${f.id}`)}
+                    onClick={() => run(() => toggleReceivedAction(f.id, !received), undefined, `recv-${f.id}`)}
                     className={`rounded-lg px-2.5 py-1.5 text-[12px] font-bold transition ${received ? "bg-white text-stone-500 ring-1 ring-stone-200 hover:bg-stone-50" : "bg-emerald-600 text-white hover:bg-emerald-700"}`}
                     title={received ? "Batalkan tanda diterima" : "Tandai barang sudah diterima fisik"}
                   >
-                    {received ? <><RotateCcw className="mr-1 inline h-3.5 w-3.5" /> Batal</> : <><PackageCheck className="mr-1 inline h-3.5 w-3.5" /> Tandai Diterima</>}
+                    {isBusy(`recv-${f.id}`) ? <><Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin-smooth" /> Memproses…</> : received ? <><RotateCcw className="mr-1 inline h-3.5 w-3.5" /> Batal</> : <><PackageCheck className="mr-1 inline h-3.5 w-3.5" /> Tandai Diterima</>}
                   </button>
                   <div className="flex items-center gap-1">
                     {f.is_pic !== 1 && (
                       <button
-                        disabled={pending}
-                        onClick={() => run(() => setPicAction(item.id, f.id))}
+                        disabled={isBusy(`pic-${f.id}`)}
+                        onClick={() => run(() => setPicAction(item.id, f.id), undefined, `pic-${f.id}`)}
                         className="btn-ghost px-2 py-1.5 text-[12px]"
                         title="Jadikan koordinator (donatur lain tetap tercatat)"
                       >
@@ -140,8 +139,8 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
                       </button>
                     )}
                     <button
-                      disabled={pending}
-                      onClick={() => { if (confirm(`Hapus catatan ${f.person_name}?`)) run(() => deleteFulfillmentAction(f.id)); }}
+                      disabled={isBusy(`del-${f.id}`)}
+                      onClick={() => { if (confirm(`Hapus catatan ${f.person_name}?`)) run(() => deleteFulfillmentAction(f.id), undefined, `del-${f.id}`); }}
                       className="btn-ghost px-1.5 py-1.5 text-rose-400"
                       aria-label="Hapus"
                     >
@@ -163,7 +162,7 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
             fd.set("item_id", String(item.id));
-            run(() => addFulfillmentAction(null, fd).then((r) => { if (r.ok) setAdding(false); return r; }));
+            run(() => addFulfillmentAction(null, fd), () => setAdding(false), "add");
           }}
           className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-100"
         >
@@ -174,7 +173,9 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
           <p className="col-span-2 -mb-1 text-[11px] leading-relaxed text-emerald-700">
             Penyerahan bertahap: catat tiap batch terpisah. Donatur yang sama boleh ditambah lagi untuk penyerahan berikutnya.
           </p>
-          <button type="submit" disabled={pending} className="btn-primary py-2 text-xs">Tambah</button>
+          <button type="submit" disabled={isBusy("add")} className="btn-primary py-2 text-xs">
+            {isBusy("add") ? <><Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> Menyimpan…</> : "Tambah"}
+          </button>
           <button type="button" onClick={() => setAdding(false)} className="btn-ghost py-2 text-xs">Batal</button>
         </form>
       ) : (
@@ -184,25 +185,6 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
       )}
     </div>
   );
-}
-
-function useAction() {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState("");
-  const router = useRouter();
-  function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
-    setError("");
-    startTransition(async () => {
-      try {
-        const res = await fn();
-        if (!res.ok) setError(res.error || "Terjadi kesalahan.");
-        else router.refresh();
-      } catch (e) {
-        setError(reportActionError(e));
-      }
-    });
-  }
-  return { pending, error, run };
 }
 
 function Field({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
