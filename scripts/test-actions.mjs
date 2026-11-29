@@ -306,6 +306,39 @@ r = await A.uploadPhotoAction(null, fdBad);
 check("file bukan gambar ditolak", r.ok === false);
 check("pesan gagal memproses menyertakan penyebab", /Gagal memproses foto:/.test(r.error || ""));
 
+console.log("== Edit / ganti foto ==");
+// (a) Ubah keterangan saja — file tidak berubah.
+const target = (await Q.getPhotos(1)).find((p) => p.caption === "Foto uji");
+const fdCap = new FormData();
+fdCap.set("id", String(target.id));
+fdCap.set("caption", "Keterangan baru");
+r = await A.updatePhotoAction(null, fdCap);
+check("edit keterangan berhasil", r.ok === true);
+const afterCap = (await Q.getPhotos(1)).find((p) => p.id === target.id);
+check("keterangan berubah", afterCap.caption === "Keterangan baru");
+check("file tidak berubah saat hanya edit keterangan", afterCap.file_path === target.file_path);
+// (b) Ganti file foto — file lama dihapus, file baru tersimpan.
+const oldPath = path.join(process.cwd(), "data", "uploads", path.basename(afterCap.file_path));
+const newImg = await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 232, g: 184, b: 63 } } }).jpeg().toBuffer();
+const fdRep = new FormData();
+fdRep.set("id", String(target.id));
+fdRep.set("caption", "Foto diganti");
+fdRep.set("photo", new File([newImg], "ganti.jpg", { type: "image/jpeg" }));
+r = await A.updatePhotoAction(null, fdRep);
+check("ganti foto berhasil", r.ok === true);
+const afterRep = (await Q.getPhotos(1)).find((p) => p.id === target.id);
+check("path file berubah setelah diganti", afterRep.file_path !== afterCap.file_path);
+check("file lama dihapus dari penyimpanan", !fs.existsSync(oldPath));
+check("file baru ada di penyimpanan", fs.existsSync(path.join(process.cwd(), "data", "uploads", path.basename(afterRep.file_path))));
+check("keterangan ikut diperbarui saat ganti foto", afterRep.caption === "Foto diganti");
+// (c) Foto tidak ditemukan → ditolak.
+const fdNone = new FormData();
+fdNone.set("id", "999999");
+fdNone.set("caption", "x");
+r = await A.updatePhotoAction(null, fdNone);
+check("edit foto tak ditemukan ditolak", r.ok === false);
+check("pesan foto tidak ditemukan", /tidak ditemukan/.test(r.error || ""));
+
 console.log("== Validasi input ==");
 r = await A.submitHelpAction(null, fd({ item_id: 6, nickname: "", qty: 5, contact: "081234567890" }));
 check("nama kosong ditolak", r.ok === false);

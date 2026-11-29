@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, Recycle, Camera, Upload, X, Check } from "lucide-react";
-import { addSurplusAction, updateSurplusAction, deleteSurplusAction, uploadPhotoAction, deletePhotoAction } from "@/lib/actions";
+import { addSurplusAction, updateSurplusAction, deleteSurplusAction, uploadPhotoAction, updatePhotoAction, deletePhotoAction } from "@/lib/actions";
+import { BottomSheet } from "@/components/bottom-sheet";
 import type { SurplusRow, PhotoRow, ItemWithStatus } from "@/lib/types";
 import { SURPLUS_DECISION_LABEL, SURPLUS_DECISION_OPTIONS, SURPLUS_CONDITION_LABEL } from "@/lib/types";
 import Image from "next/image";
@@ -209,6 +210,7 @@ function SurplusCard({ s }: { s: SurplusRow }) {
 export function PhotoSection({ eventId, photos }: { eventId: number; photos: PhotoRow[] }) {
   const { pending, error, message, run } = useAction();
   const [caption, setCaption] = useState("");
+  const [editing, setEditing] = useState<PhotoRow | null>(null);
 
   return (
     <section>
@@ -263,20 +265,108 @@ export function PhotoSection({ eventId, photos }: { eventId: number; photos: Pho
       {photos.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {photos.map((p) => (
-            <figure key={p.id} className="card group relative overflow-hidden">
-              <Image src={p.file_path} alt={p.caption || "Foto kegiatan"} width={400} height={300} className="aspect-[4/3] w-full object-cover" />
+            <figure key={p.id} className="card overflow-hidden">
+              {/* Kartu seragam 4:3; foto disesuaikan utuh (object-contain, tanpa
+                  crop) berapa pun ukuran/rasio aslinya, dengan latar netral. */}
+              <div className="relative flex aspect-[4/3] items-center justify-center bg-stone-100">
+                <Image src={p.file_path} alt={p.caption || "Foto kegiatan"} width={400} height={300} className="h-full w-full object-contain" />
+                <div className="absolute right-1.5 top-1.5 flex gap-1">
+                  <button
+                    onClick={() => setEditing(p)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-stone-600 shadow ring-1 ring-stone-200 transition hover:bg-white"
+                    aria-label="Edit foto"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => { if (confirm("Hapus foto ini?")) run(() => deletePhotoAction(p.id)); }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-rose-500 shadow ring-1 ring-stone-200 transition hover:bg-white"
+                    aria-label="Hapus foto"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
               {p.caption && <figcaption className="px-2.5 py-1.5 text-[11px] leading-snug text-stone-500">{p.caption}</figcaption>}
-              <button
-                onClick={() => { if (confirm("Hapus foto ini?")) run(() => deletePhotoAction(p.id)); }}
-                className="absolute right-1.5 top-1.5 rounded-lg bg-white/90 p-1.5 text-rose-500 opacity-0 shadow transition group-hover:opacity-100"
-                aria-label="Hapus foto"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
             </figure>
           ))}
         </div>
       )}
+
+      <PhotoEditSheet photo={editing} onClose={() => setEditing(null)} />
     </section>
+  );
+}
+
+/** Bottom sheet edit foto: ubah keterangan dan/atau ganti file (opsional). */
+function PhotoEditSheet({ photo, onClose }: { photo: PhotoRow | null; onClose: () => void }) {
+  const { pending, error, run } = useAction();
+  const [caption, setCaption] = useState("");
+  const [fileName, setFileName] = useState("");
+
+  useEffect(() => {
+    if (photo) { setCaption(photo.caption || ""); setFileName(""); }
+  }, [photo]);
+
+  return (
+    <BottomSheet open={!!photo} onClose={onClose} title="Edit Foto">
+      {photo && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            fd.set("id", String(photo.id));
+            fd.set("caption", caption);
+            run(async () => {
+              const raw = fd.get("photo");
+              if (raw instanceof File && raw.size > 0) {
+                const compressed = await compressImageForUpload(raw);
+                if (compressed.size > MAX_UPLOAD_BYTES) {
+                  return { ok: false as const, error: "Foto masih lebih dari 5 MB setelah dikompres. Pilih foto yang lebih kecil." };
+                }
+                fd.set("photo", compressed, compressed.name);
+                fd.set("client_compressed", compressed !== raw ? "1" : "0");
+              } else {
+                fd.delete("photo");
+              }
+              const r = await updatePhotoAction(null, fd);
+              if (r.ok) onClose();
+              return r;
+            });
+          }}
+          className="space-y-3"
+        >
+          <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-stone-100">
+            <Image src={photo.file_path} alt={photo.caption || "Foto kegiatan"} width={400} height={300} className="h-full w-full object-contain" />
+          </div>
+          <div>
+            <label className="label">Keterangan foto</label>
+            <input
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              maxLength={500}
+              className="input py-2.5 text-xs"
+              placeholder="Keterangan foto (opsional)"
+            />
+          </div>
+          <div>
+            <label className="label">Ganti foto (opsional)</label>
+            <input
+              name="photo"
+              type="file"
+              accept="image/*"
+              onChange={(e) => setFileName(e.target.files?.[0]?.name || "")}
+              className="block w-full text-xs text-stone-500 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-4 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-emerald-700"
+            />
+            {fileName && <p className="mt-1 text-[11px] font-semibold text-emerald-700">File baru: {fileName}</p>}
+            <p className="mt-1 text-[11px] text-stone-400">Kosongkan jika hanya mengubah keterangan. Maks 5 MB, dikompres otomatis.</p>
+          </div>
+          {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
+          <button type="submit" disabled={pending} className="btn-primary w-full py-2.5 text-xs">
+            <Check className="h-3.5 w-3.5" /> {pending ? "Menyimpan..." : "Simpan Perubahan"}
+          </button>
+        </form>
+      )}
+    </BottomSheet>
   );
 }
