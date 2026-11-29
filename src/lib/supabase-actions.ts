@@ -220,11 +220,22 @@ export async function sbAddFulfillment(p: {
 
 export async function sbSetPic(itemId: number, fulfillmentId: number): Promise<Res> {
   const sb = getSupabase();
+  // Periksa kepemilikan dulu: jangan menghapus koordinator lama bila target keliru.
+  const { data: target, error: readErr } = await sb
+    .from(TABLES.fulfillments)
+    .select("id, item_id, person_name")
+    .eq("id", fulfillmentId)
+    .maybeSingle();
+  throwIfError(readErr, "setPic(baca)");
+  if (!target) return fail("Catatan donatur sudah tidak ada. Muat ulang halaman.");
+  if (Number((target as { item_id: number }).item_id) !== itemId) {
+    return fail("Catatan donatur ini bukan milik kebutuhan tersebut. Muat ulang halaman.");
+  }
   const { error: e1 } = await sb.from(TABLES.fulfillments).update({ is_pic: false }).eq("item_id", itemId);
   throwIfError(e1, "setPic(reset)");
   const { error: e2 } = await sb.from(TABLES.fulfillments).update({ is_pic: true }).eq("id", fulfillmentId).eq("item_id", itemId);
   throwIfError(e2, "setPic");
-  return ok("Penanggung jawab ditetapkan.");
+  return ok(`${String((target as { person_name?: string }).person_name ?? "Donatur")} ditetapkan sebagai koordinator.`);
 }
 
 // ---------- Surplus ----------

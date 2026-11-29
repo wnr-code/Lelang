@@ -1,80 +1,217 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw, Users, Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw, Users,
+  Loader2, ChevronDown, Search, X, Info, SlidersHorizontal,
+} from "lucide-react";
 import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction } from "@/lib/actions";
-import { ITEM_CATEGORY_LABEL, type ItemWithStatus, type FulfillmentWithContact } from "@/lib/types";
-import { ItemStatusChip, ProgressBar } from "@/components/ui";
-import { ITEM_STATUS_LABEL } from "@/lib/types";
+import { ITEM_CATEGORY_LABEL, ITEM_STATUS_LABEL, type ItemWithStatus, type FulfillmentWithContact } from "@/lib/types";
+import { ItemStatusChip, CommitBar } from "@/components/ui";
 import { fmtQty } from "@/lib/item-status";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
 import { useAction } from "@/components/use-action";
 
-export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWithStatus; fulfillments: FulfillmentWithContact[]; eventTitle?: string }) {
+type Filter = "semua" | "belum" | "cukup";
+
+/**
+ * Papan Barang & Patungan: ringkas di permukaan, lengkap bila dibuka.
+ * Semua fungsi lama tetap ada (terima/batal, koordinator, hapus, follow up WA,
+ * tambah penyerahan bertahap) — hanya ditata ulang agar tidak menumpuk.
+ */
+export function GoodsBoard({
+  eventId, eventTitle, rows,
+}: {
+  eventId: number;
+  eventTitle: string;
+  rows: Array<{ item: ItemWithStatus; fulfillments: FulfillmentWithContact[] }>;
+}) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("semua");
+  const [showHelp, setShowHelp] = useState(false);
+
+  const counts = useMemo(() => ({
+    semua: rows.length,
+    belum: rows.filter((r) => r.fulfillments.some((f) => f.received !== 1)).length,
+    cukup: rows.filter((r) => r.item.status === "fulfilled").length,
+  }), [rows]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter(({ item, fulfillments }) => {
+      if (q && !item.name.toLowerCase().includes(q) && !fulfillments.some((f) => f.person_name.toLowerCase().includes(q))) return false;
+      if (filter === "belum") return fulfillments.some((f) => f.received !== 1);
+      if (filter === "cukup") return item.status === "fulfilled";
+      return true;
+    });
+  }, [rows, query, filter]);
+
+  const totalPending = rows.reduce((a, r) => a + r.fulfillments.filter((f) => f.received !== 1).length, 0);
+
+  return (
+    <div className="space-y-3">
+      {/* Alat bantu ringkas */}
+      <div className="card px-4 py-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari barang atau nama donatur…"
+            className="input py-2.5 pl-9 pr-9 text-sm"
+            aria-label="Cari barang atau donatur"
+          />
+          {query && (
+            <button onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-stone-400 hover:bg-stone-100" aria-label="Bersihkan pencarian">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {([["semua", "Semua"], ["belum", "Belum diterima"], ["cukup", "Sudah cukup"]] as Array<[Filter, string]>).map(([k, label]) => (
+            <button
+              key={k}
+              onClick={() => setFilter(k)}
+              className={`rounded-full px-3 py-1.5 text-[12px] font-bold ring-1 transition ${
+                filter === k ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-stone-500 ring-stone-200 hover:bg-emerald-50"
+              }`}
+            >
+              {label} <span className="opacity-70">{counts[k]}</span>
+            </button>
+          ))}
+          <button
+            onClick={() => setShowHelp((v) => !v)}
+            className="ml-auto flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] font-bold text-emerald-700 hover:bg-emerald-50"
+            aria-expanded={showHelp}
+          >
+            <Info className="h-3.5 w-3.5" /> Panduan
+          </button>
+        </div>
+        {totalPending > 0 && (
+          <p className="mt-2 text-[12px] font-bold text-amber-700">
+            {totalPending} penyerahan menunggu ditandai diterima.
+          </p>
+        )}
+        {showHelp && (
+          <div className="mt-2 space-y-1.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[11.5px] font-semibold leading-relaxed text-emerald-800">
+            <p>• Satu item bisa dipenuhi banyak orang (patungan). Semua donatur tetap tercatat.</p>
+            <p>• Penyerahan boleh bertahap — donatur yang sama boleh dicatat lagi untuk tiap penyerahan.</p>
+            <p>• Tandai diterima satu per satu. Koordinator hanya penghubung, bukan pembatas jumlah donatur.</p>
+            <p>• Emas = komitmen (janji), hijau = sudah diterima fisik. Janji ≠ diterima.</p>
+          </div>
+        )}
+      </div>
+
+      {visible.map(({ item, fulfillments }) => (
+        <GoodsItemCard key={item.id} item={item} fulfillments={fulfillments} eventTitle={eventTitle} eventId={eventId} />
+      ))}
+
+      {visible.length === 0 && (
+        <div className="card px-5 py-8 text-center">
+          <SlidersHorizontal className="mx-auto h-8 w-8 text-stone-300" />
+          <p className="mt-2 text-sm font-bold text-ink">Tidak ada yang cocok</p>
+          <p className="mt-1 text-[12px] text-stone-400">Coba ubah kata pencarian atau pilih filter lain.</p>
+          <button onClick={() => { setQuery(""); setFilter("semua"); }} className="btn-secondary mt-3 px-4 py-2 text-xs">
+            Tampilkan semua
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function GoodsItemCard({
+  item, fulfillments, eventTitle,
+}: {
+  item: ItemWithStatus;
+  fulfillments: FulfillmentWithContact[];
+  eventTitle?: string;
+  eventId?: number;
+}) {
   const [adding, setAdding] = useState(false);
+  const [detail, setDetail] = useState(false);
   const { error, run, isBusy } = useAction();
 
   const receivedCount = fulfillments.filter((f) => f.received === 1).length;
   const pendingCount = fulfillments.length - receivedCount;
-  // Belum diterima di atas (perlu tindakan), lalu PJ, lalu urutan masuk.
+  const hasTarget = item.target_qty != null && item.target_qty > 0;
+  const remaining = hasTarget ? Math.max(0, (item.target_qty as number) - item.received_qty) : null;
   const sorted = [...fulfillments].sort(
     (a, b) => (a.received === 1 ? 1 : 0) - (b.received === 1 ? 1 : 0) || b.is_pic - a.is_pic || a.id - b.id
   );
 
   return (
-    <div className="card px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
+    <div className="card px-4 py-3.5">
+      {/* Judul + status: satu baris padat */}
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-base font-extrabold text-ink">{item.name}</h3>
-          <span className={`chip mt-1 ${item.category === "tenaga" ? "bg-violet-100 text-violet-700" : item.category === "sembako" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+          <h3 className="text-[15px] font-extrabold leading-snug text-ink">{item.name}</h3>
+          <p className="mt-0.5 text-[12px] font-semibold text-stone-500">
+            Target <b className="text-ink">{item.target_label}</b>
+            <span className="text-stone-300"> · </span>
             {ITEM_CATEGORY_LABEL[item.category]}
-          </span>
+          </p>
         </div>
         <ItemStatusChip status={item.status} />
       </div>
 
-      {/* Catatan lengkap tiap barang: target, pengajuan, disetujui, diterima, satuan, PJ, tanggal, status */}
-      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-stone-50 px-3.5 py-3 text-[12px] sm:grid-cols-4">
-        <Field label="Jumlah target" value={item.target_label} />
-        <Field label="Satuan" value={item.unit || "—"} />
-        <Field label="Patungan" value={`${fulfillments.length} donatur`} strong />
-        <Field label="Jumlah pengajuan" value={`${item.submitted_count} pengajuan`} />
-        <Field label="Jumlah disetujui" value={`${item.approved_count}${item.approved_qty > 0 ? ` (${fmtQty(item.approved_qty)}${item.unit ? " " + item.unit : ""})` : ""}`} />
-        <Field label="Diterima fisik" value={item.received_label || "0"} strong />
-        <Field label="Koordinator (PJ)" value={item.pic_name || "Belum ditetapkan"} />
-        <Field label="Tanggal penerimaan" value={item.received_at ? shortDateTime(item.received_at) : "Belum diterima"} />
-        <Field label="Status" value={ITEM_STATUS_LABEL[item.status]} />
-      </dl>
-
-      {item.target_qty != null && (
-        <ProgressBar value={item.received_qty} max={item.target_qty} className="mt-3" />
-      )}
-
-      {/* Ringkasan diterima fisik vs belum — biar admin tidak keliru */}
-      {fulfillments.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="chip bg-emerald-100 text-emerald-800">
-            <Users className="h-3 w-3" /> {fulfillments.length > 1 ? `Patungan · ${fulfillments.length} orang` : "1 donatur"}
-          </span>
-          <span className="chip bg-emerald-600 text-white"><PackageCheck className="h-3 w-3" /> {receivedCount} diterima fisik</span>
-          {pendingCount > 0 && (
-            <span className="chip bg-amber-100 text-amber-800"><Clock3 className="h-3 w-3" /> {pendingCount} belum diterima</span>
-          )}
-          <span className="text-[11px] font-semibold text-stone-400">Hijau = sudah diterima · Kuning = menunggu penyerahan</span>
+      {/* Progres ganda: emas komitmen, hijau diterima — tidak lagi tampak 0% saat sudah ada janji */}
+      {hasTarget && (
+        <div className="mt-2.5">
+          <CommitBar committed={item.committed_qty} received={item.received_qty} max={item.target_qty as number} />
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold">
+            <span className="text-amber-600">Komitmen {fmtQty(item.committed_qty)}{item.unit ? ` ${item.unit}` : ""}</span>
+            <span className="text-emerald-700">Diterima {item.received_label || "0"}</span>
+            {remaining != null && remaining > 0 && <span className="text-rose-500">Kurang {fmtQty(remaining)}{item.unit ? ` ${item.unit}` : ""}</span>}
+            {remaining === 0 && <span className="text-emerald-700">Cukup</span>}
+          </div>
         </div>
       )}
-      {fulfillments.length > 1 && (
-        <p className="mt-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-[11px] font-semibold leading-relaxed text-emerald-800">
-          Item ini dipenuhi bersama (patungan). Semua donatur di atas tetap tercatat; setiap penyerahan ditandai
-          diterima satu per satu. Penyerahan boleh bertahap — donatur yang sama bisa dicatat lagi untuk tiap penyerahan.
-          Koordinator hanya penghubung, bukan pembatas jumlah donatur.
-        </p>
+
+      {/* Ringkasan satu baris + buka rincian */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
+        <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+          <Users className="h-3.5 w-3.5" /> {fulfillments.length} donatur
+        </span>
+        {pendingCount > 0 && (
+          <span className="inline-flex items-center gap-1 font-bold text-amber-700">
+            <Clock3 className="h-3.5 w-3.5" /> {pendingCount} belum
+          </span>
+        )}
+        {receivedCount > 0 && (
+          <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+            <PackageCheck className="h-3.5 w-3.5" /> {receivedCount} diterima
+          </span>
+        )}
+        <button
+          onClick={() => setDetail((v) => !v)}
+          aria-expanded={detail}
+          className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-bold text-stone-500 hover:bg-stone-100"
+        >
+          Rincian
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ${detail ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+
+      {/* Rincian lengkap — tetap ada, hanya tidak menumpuk di permukaan */}
+      {detail && (
+        <dl className="animate-fade-in mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-stone-50 px-3.5 py-3 text-[12px]">
+          <Field label="Jumlah target" value={item.target_label} />
+          <Field label="Satuan" value={item.unit || "—"} />
+          <Field label="Patungan" value={`${fulfillments.length} donatur`} strong />
+          <Field label="Jumlah pengajuan" value={`${item.submitted_count} pengajuan`} />
+          <Field label="Jumlah disetujui" value={`${item.approved_count}${item.approved_qty > 0 ? ` (${fmtQty(item.approved_qty)}${item.unit ? " " + item.unit : ""})` : ""}`} />
+          <Field label="Diterima fisik" value={item.received_label || "0"} strong />
+          <Field label="Koordinator (PJ)" value={item.pic_name || "Belum ditetapkan"} />
+          <Field label="Tanggal penerimaan" value={item.received_at ? shortDateTime(item.received_at) : "Belum diterima"} />
+          <Field label="Status" value={ITEM_STATUS_LABEL[item.status]} />
+        </dl>
       )}
 
-      {/* Daftar pemenuhan */}
-      <div className="mt-3 space-y-2">
+      {/* Daftar donatur / penyerahan */}
+      <div className="mt-2.5 space-y-1.5">
         {fulfillments.length === 0 && (
-          <p className="rounded-lg bg-stone-50 px-3 py-2.5 text-xs text-stone-400">
+          <p className="rounded-xl bg-stone-50 px-3 py-2.5 text-[12px] text-stone-400">
             Belum ada kesediaan tercatat. Setujui pengajuan anggota atau tambah manual di bawah.
           </p>
         )}
@@ -85,77 +222,89 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
           return (
             <div
               key={f.id}
-              className={`rounded-xl border-l-4 px-3.5 py-2.5 ring-1 ${received ? "border-emerald-500 bg-emerald-50 ring-emerald-200" : "border-amber-400 bg-amber-50/50 ring-amber-100"}`}
+              className={`rounded-xl border-l-[3px] px-3 py-2 ${received ? "border-emerald-500 bg-emerald-50/70" : "border-amber-400 bg-amber-50/50"}`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-extrabold leading-tight text-ink">
                     {f.person_name}
                     {f.is_pic === 1 && (
-                      <span className="chip bg-emerald-600 text-white"><UserCheck className="h-3 w-3" /> Penanggung Jawab</span>
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <UserCheck className="h-2.5 w-2.5" /> PJ
+                      </span>
                     )}
                   </p>
-                  <p className="text-[12px] text-stone-500">
-                    {qtyText || "Jumlah tidak dicatat"}{f.note ? ` · ${f.note}` : ""}
+                  <p className="mt-0.5 text-[12px] font-semibold text-stone-500">
+                    {qtyText || "Jumlah tidak dicatat"}
+                    {f.note ? <span className="font-normal text-stone-400"> · {f.note}</span> : null}
                   </p>
-                  {received ? (
-                    <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
-                      <PackageCheck className="h-3 w-3" /> DITERIMA FISIK · {shortDateTime(f.received_at ?? f.created_at)}
-                    </span>
+                  <p className={`mt-0.5 text-[11px] font-bold ${received ? "text-emerald-700" : "text-amber-700"}`}>
+                    {received ? `Diterima ${shortDateTime(f.received_at ?? f.created_at)}` : "Belum diterima"}
+                    {f.track_code && (
+                      <span className="ml-1.5 font-mono text-[10.5px] font-semibold tracking-wider text-stone-400" title="Resi lacak donatur — bisa diberikan bila donatur kehilangan kodenya">
+                        {f.track_code}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${received ? "bg-emerald-500" : "bg-amber-400"}`} aria-hidden="true" />
+              </div>
+
+              {/* Aksi: satu baris, ikon + label singkat */}
+              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                <button
+                  disabled={isBusy(`recv-${f.id}`)}
+                  onClick={() => run(() => toggleReceivedAction(f.id, !received), undefined, `recv-${f.id}`)}
+                  className={`press inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-bold ${
+                    received ? "bg-white text-stone-500 ring-1 ring-stone-200 hover:bg-stone-50" : "bg-emerald-600 text-white hover:bg-emerald-700"
+                  }`}
+                  title={received ? "Batalkan tanda diterima" : "Tandai barang sudah diterima fisik"}
+                >
+                  {isBusy(`recv-${f.id}`) ? (
+                    <><Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> Memproses…</>
+                  ) : received ? (
+                    <><RotateCcw className="h-3.5 w-3.5" /> Batal</>
                   ) : (
-                    <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">
-                      <Clock3 className="h-3 w-3" /> BELUM DITERIMA
-                    </span>
+                    <><PackageCheck className="h-3.5 w-3.5" /> Tandai Diterima</>
                   )}
-                  {f.contact && (
-                    <a
-                      href={waFollowUp(f.contact, waMsg)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1.5 flex items-center gap-1 text-[12px] font-bold text-emerald-700 hover:underline"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" /> Follow Up WA · {f.contact}
-                    </a>
-                  )}
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <button
-                    disabled={isBusy(`recv-${f.id}`)}
-                    onClick={() => run(() => toggleReceivedAction(f.id, !received), undefined, `recv-${f.id}`)}
-                    className={`rounded-lg px-2.5 py-1.5 text-[12px] font-bold transition ${received ? "bg-white text-stone-500 ring-1 ring-stone-200 hover:bg-stone-50" : "bg-emerald-600 text-white hover:bg-emerald-700"}`}
-                    title={received ? "Batalkan tanda diterima" : "Tandai barang sudah diterima fisik"}
+                </button>
+                {f.contact && (
+                  <a
+                    href={waFollowUp(f.contact, waMsg)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="press inline-flex items-center gap-1 rounded-full bg-[#25D366]/12 px-2.5 py-1.5 text-[11.5px] font-bold text-emerald-700 ring-1 ring-[#25D366]/30 hover:bg-[#25D366]/20"
+                    title={`Follow up WhatsApp ${f.contact}`}
                   >
-                    {isBusy(`recv-${f.id}`) ? <><Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin-smooth" /> Memproses…</> : received ? <><RotateCcw className="mr-1 inline h-3.5 w-3.5" /> Batal</> : <><PackageCheck className="mr-1 inline h-3.5 w-3.5" /> Tandai Diterima</>}
+                    <MessageCircle className="h-3.5 w-3.5" /> WA
+                  </a>
+                )}
+                {f.is_pic !== 1 && (
+                  <button
+                    disabled={isBusy(`pic-${f.id}`)}
+                    onClick={() => run(() => setPicAction(item.id, f.id), undefined, `pic-${f.id}`)}
+                    className="press inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[11.5px] font-bold text-stone-500 hover:bg-emerald-50 hover:text-emerald-700"
+                    title="Jadikan koordinator (donatur lain tetap tercatat)"
+                  >
+                    {isBusy(`pic-${f.id}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> : <UserCheck className="h-3.5 w-3.5" />} PJ
                   </button>
-                  <div className="flex items-center gap-1">
-                    {f.is_pic !== 1 && (
-                      <button
-                        disabled={isBusy(`pic-${f.id}`)}
-                        onClick={() => run(() => setPicAction(item.id, f.id), undefined, `pic-${f.id}`)}
-                        className="btn-ghost px-2 py-1.5 text-[12px]"
-                        title="Jadikan koordinator (donatur lain tetap tercatat)"
-                      >
-                        <UserCheck className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                    <button
-                      disabled={isBusy(`del-${f.id}`)}
-                      onClick={() => { if (confirm(`Hapus catatan ${f.person_name}?`)) run(() => deleteFulfillmentAction(f.id), undefined, `del-${f.id}`); }}
-                      className="btn-ghost px-1.5 py-1.5 text-rose-400"
-                      aria-label="Hapus"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+                )}
+                <button
+                  disabled={isBusy(`del-${f.id}`)}
+                  onClick={() => { if (confirm(`Hapus catatan ${f.person_name}?`)) run(() => deleteFulfillmentAction(f.id), undefined, `del-${f.id}`); }}
+                  className="press ml-auto inline-flex items-center rounded-full px-2 py-1.5 text-rose-400 hover:bg-rose-50"
+                  aria-label={`Hapus catatan ${f.person_name}`}
+                >
+                  {isBusy(`del-${f.id}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> : <Trash2 className="h-3.5 w-3.5" />}
+                </button>
               </div>
             </div>
           );
         })}
       </div>
-      {error && <p className="mt-2 text-xs font-semibold text-rose-600">{error}</p>}
+      {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-600">{error}</p>}
 
-      {/* Tambah manual */}
+      {/* Tambah donatur / penyerahan bertahap */}
       {adding ? (
         <form
           onSubmit={(e) => {
@@ -164,14 +313,14 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
             fd.set("item_id", String(item.id));
             run(() => addFulfillmentAction(null, fd), () => setAdding(false), "add");
           }}
-          className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-100"
+          className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-100"
         >
           <input name="person_name" required maxLength={80} className="input col-span-2 py-2 text-xs" placeholder="Nama Ikhwan/Akhwat" />
           <input name="qty" type="number" min="0" step="any" className="input py-2 text-xs" placeholder={`Jumlah${item.unit ? ` (${item.unit})` : ""}`} />
           <input name="qty_label" maxLength={80} className="input py-2 text-xs" placeholder="Atau label (mis. 2 karung)" />
           <input name="note" maxLength={1000} className="input col-span-2 py-2 text-xs" placeholder="Catatan / tgl penyerahan (mis. diantar 10 Des)" />
           <p className="col-span-2 -mb-1 text-[11px] leading-relaxed text-emerald-700">
-            Penyerahan bertahap: catat tiap batch terpisah. Donatur yang sama boleh ditambah lagi untuk penyerahan berikutnya.
+            Penyerahan bertahap: catat tiap batch terpisah. Donatur yang sama boleh ditambah lagi.
           </p>
           <button type="submit" disabled={isBusy("add")} className="btn-primary py-2 text-xs">
             {isBusy("add") ? <><Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> Menyimpan…</> : "Tambah"}
@@ -179,7 +328,7 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
           <button type="button" onClick={() => setAdding(false)} className="btn-ghost py-2 text-xs">Batal</button>
         </form>
       ) : (
-        <button onClick={() => setAdding(true)} className="btn-secondary mt-3 w-full py-2 text-xs">
+        <button onClick={() => setAdding(true)} className="btn-secondary mt-2.5 w-full py-2 text-xs">
           <Plus className="h-3.5 w-3.5" /> Tambah Donatur / Penyerahan
         </button>
       )}
@@ -191,7 +340,7 @@ function Field({ label, value, strong = false }: { label: string; value: string;
   return (
     <div className="min-w-0">
       <dt className="text-[11px] font-bold uppercase tracking-wide text-stone-400">{label}</dt>
-      <dd className={`truncate ${strong ? "font-extrabold text-emerald-700" : "font-semibold text-ink"}`}>{value}</dd>
+      <dd className={strong ? "font-extrabold text-emerald-700" : "font-semibold text-ink"}>{value}</dd>
     </div>
   );
 }

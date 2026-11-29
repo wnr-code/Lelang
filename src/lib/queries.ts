@@ -15,6 +15,7 @@ import {
   sbGetItemsWithStatus,
   sbGetFulfillments,
   sbGetFulfillmentsWithContact,
+  sbGetFulfillmentsWithContactForEvent,
   sbGetFulfillmentsForEvent,
   sbGetSubmissions,
   sbGetSubmissionByCode,
@@ -128,6 +129,20 @@ export async function getFulfillmentsForEvent(eventId: number): Promise<Fulfillm
   return getDb()
     .prepare("SELECT f.* FROM fulfillments f JOIN items i ON i.id = f.item_id WHERE i.event_id = ? ORDER BY i.sort_order, f.id")
     .all(eventId) as unknown as FulfillmentRow[];
+}
+
+/** Semua catatan pemenuhan satu kegiatan + kontak & kode lacak dalam SATU kueri. */
+export async function getFulfillmentsWithContactForEvent(eventId: number): Promise<FulfillmentWithContact[]> {
+  if (isSupabaseConfigured()) return sbGetFulfillmentsWithContactForEvent(eventId);
+  const { getDb } = await loadSqliteDb();
+  return getDb()
+    .prepare(
+      `SELECT f.*, COALESCE(s.contact, '') AS contact, COALESCE(s.track_code, '') AS track_code, s.status AS submission_status
+       FROM fulfillments f JOIN items i ON i.id = f.item_id
+       LEFT JOIN submissions s ON s.id = f.submission_id
+       WHERE i.event_id = ? ORDER BY i.sort_order, f.is_pic DESC, f.id ASC`
+    )
+    .all(eventId) as unknown as FulfillmentWithContact[];
 }
 
 export async function getSubmissions(eventId?: number, status?: string): Promise<SubmissionJoined[]> {

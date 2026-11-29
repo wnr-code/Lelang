@@ -185,6 +185,35 @@ export async function sbGetFulfillmentsForEvent(eventId: number): Promise<Fulfil
   return rows;
 }
 
+/**
+ * Semua catatan pemenuhan satu kegiatan LENGKAP dengan kontak & kode lacak.
+ * Hanya 3 kueri (items → fulfillments → submissions), bukan 2 kueri per item.
+ * Halaman Barang & Patungan dulu memanggil per item: 14 item = 28 round-trip.
+ */
+export async function sbGetFulfillmentsWithContactForEvent(eventId: number): Promise<FulfillmentWithContact[]> {
+  const fuls = await sbGetFulfillmentsForEvent(eventId);
+  const subIds = [...new Set(fuls.map((f) => f.submission_id).filter((x): x is number => x != null))];
+  const meta = new Map<number, { contact: string; track_code: string; status: SubmissionStatus }>();
+  if (subIds.length > 0) {
+    const { data, error } = await getSupabase()
+      .from(TABLES.submissions)
+      .select("id, contact, track_code, status")
+      .in("id", subIds);
+    throwIfError(error, "getFulfillmentsWithContactForEvent(submissions)");
+    for (const r of (data ?? []) as Raw[]) {
+      meta.set(Number(r.id), {
+        contact: String(r.contact ?? ""),
+        track_code: String(r.track_code ?? ""),
+        status: String(r.status) as SubmissionStatus,
+      });
+    }
+  }
+  return fuls.map((f) => {
+    const m = f.submission_id != null ? meta.get(f.submission_id) : undefined;
+    return { ...f, contact: m?.contact ?? "", track_code: m?.track_code ?? "", submission_status: m?.status ?? null };
+  });
+}
+
 export type SubmissionJoined = SubmissionRow & {
   item_name: string;
   item_kind: string;

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PackageCheck, CalendarClock } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
-import { getAllEvents, getItemsWithStatus, getFulfillmentsWithContact, getEventProgress } from "@/lib/queries";
-import { GoodsItemCard } from "@/components/panitia-goods";
+import { getAllEvents, getItemsWithStatus, getFulfillmentsWithContactForEvent, getEventProgress } from "@/lib/queries";
+import { GoodsBoard } from "@/components/panitia-goods";
 import { EmptyState, ProgressBar } from "@/components/ui";
 import { fulfillmentDeadline, formatDeadlineWIB } from "@/lib/event-time";
 
@@ -48,9 +48,15 @@ export default async function BarangPage({ searchParams }: { searchParams: Promi
 async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; eventTitle: string; eventDate: string | null }) {
   const items = await getItemsWithStatus(eventId);
   const progress = await getEventProgress(eventId);
-  const itemFuls = await Promise.all(
-    items.map(async (item) => ({ item, fulfillments: await getFulfillmentsWithContact(item.id) }))
-  );
+  // Satu kueri massal, bukan 2 kueri per item (dulu 14 item = 28 round-trip Supabase).
+  const allFuls = await getFulfillmentsWithContactForEvent(eventId);
+  const byItem = new Map<number, typeof allFuls>();
+  for (const f of allFuls) {
+    const list = byItem.get(f.item_id) ?? [];
+    list.push(f);
+    byItem.set(f.item_id, list);
+  }
+  const itemFuls = items.map((item) => ({ item, fulfillments: byItem.get(item.id) ?? [] }));
   const deadline = fulfillmentDeadline(eventDate);
   const allFulfilled = progress.total > 0 && progress.fulfilled >= progress.total;
 
@@ -81,14 +87,11 @@ async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; 
         </div>
         <ProgressBar value={progress.fulfilled} max={progress.total} />
       </div>
-      <div className="space-y-3">
-        {itemFuls.map(({ item, fulfillments }) => (
-          <GoodsItemCard key={item.id} item={item} fulfillments={fulfillments} eventTitle={eventTitle} />
-        ))}
-        {items.length === 0 && (
-          <EmptyState title="Belum ada item kebutuhan" subtitle="Tambahkan kebutuhan di menu Kelola Kegiatan." />
-        )}
-      </div>
+      {items.length === 0 ? (
+        <EmptyState title="Belum ada item kebutuhan" subtitle="Tambahkan kebutuhan di menu Kelola Kebutuhan." />
+      ) : (
+        <GoodsBoard eventId={eventId} eventTitle={eventTitle} rows={itemFuls} />
+      )}
     </div>
   );
 }
