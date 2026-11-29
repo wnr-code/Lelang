@@ -50,6 +50,9 @@ export const PENGHUBUNG_WILAYAH: RegionGroup[] = [
   },
 ];
 
+/** Judul seksi yang sama untuk pintu Narahubung di mana pun ia tampil. */
+export const CONTACT_SECTION_TITLE = "Informasi & Narahubung";
+
 /** Pesan awal otomatis yang sopan untuk tombol WhatsApp. */
 export const CONTACT_MESSAGE =
   "Assalamu'alaikum, saya ingin bertanya mengenai Lelang Kebaikan Cigatas. Mohon informasinya. Terima kasih.";

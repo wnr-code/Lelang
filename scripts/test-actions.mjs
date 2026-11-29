@@ -1032,7 +1032,7 @@ console.log("== Informasi & Narahubung: validasi nomor WhatsApp ==");
   check("semua nomor 12–14 digit", digits.every((d) => d.length >= 12 && d.length <= 14));
 }
 
-console.log("== Barang ringkas, Petir Keikhlasan, dan resi donatur ==");
+console.log("== Barang ringkas, Palu Kebaikan, dan resi donatur ==");
 {
   const fs = await import("node:fs");
   const rd = (f) => fs.readFileSync(f, "utf8");
@@ -1049,7 +1049,8 @@ console.log("== Barang ringkas, Petir Keikhlasan, dan resi donatur ==");
   check("barang: tombol tidak bisa dobel klik", goods.includes("useAction") && goods.includes("isBusy"));
   check("barang: kueri massal bukan per item", page.includes("getFulfillmentsWithContactForEvent") && !page.includes("await getFulfillmentsWithContact(item.id)"));
 
-  check("loader Petir Keikhlasan ada", loader.includes("Petir Keikhlasan") && loader.includes("AnimatedGavel") && loader.includes("Zap"));
+  check("loader Palu Kebaikan ada", loader.includes('LOADER_NAME = "Palu Kebaikan"') && loader.includes("{LOADER_NAME}") && loader.includes("AnimatedGavel") && loader.includes("Zap"));
+  check("nama loader satu sumber teks", loader.includes("export const LOADER_NAME"));
   check("loader dipakai halaman publik", rd("src/app/loading.tsx").includes("GavelLoader"));
   check("loader dipakai halaman panitia", rd("src/app/panitia/loading.tsx").includes("GavelLoader"));
   check("CSS animasi petir + gelombang", css.includes("cigatasIkhlasBolt") && css.includes("cigatasIkhlasRing") && css.includes(".animate-ikhlas-bolt"));
@@ -1250,6 +1251,43 @@ console.log("== Footer ringkas: tagline, kredit, sponsor ==");
   // Footer dipakai di semua halaman publik yang sebelumnya ber-PublicFooter.
   const pemakai = ["src/app/page.tsx","src/app/tentang/page.tsx","src/app/narahubung/page.tsx","src/app/lacak/page.tsx","src/app/lacak/[code]/page.tsx","src/app/rekap/[slug]/page.tsx","src/app/arsip/page.tsx","src/app/arsip/[slug]/page.tsx","src/app/informasi/page.tsx","src/app/notifikasi/page.tsx","src/app/pengaturan/page.tsx","src/app/kegiatan/[slug]/page.tsx","src/app/not-found.tsx"];
   check("13 halaman publik tetap berfooter", pemakai.every((f) => rd(f).includes("PublicFooter")));
+}
+
+console.log("== Palu Kebaikan & judul Informasi + Narahubung ==");
+{
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+
+  // Nama lama tidak boleh tersisa di teks yang dilihat pengguna maupun komentar.
+  const berkas = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const fp = path.join(d, e.name);
+      if (e.isDirectory()) walk(fp);
+      else if (/\.(tsx|ts|css|mjs)$/.test(e.name)) berkas.push(fp);
+    }
+  };
+  walk("src");
+  const sisa = berkas.filter((f) => /Petir Keikhlasan/i.test(rd(f)));
+  if (sisa.length) console.log("   nama lama tersisa di:", sisa.join(", "));
+  check("tidak ada teks 'Petir Keikhlasan' tersisa di src", sisa.length === 0);
+
+  // Judul seksi dipakai bersama, bukan disalin manual di tiap komponen.
+  const C = await import("../src/lib/contacts.ts");
+  check("judul seksi = Informasi & Narahubung", C.CONTACT_SECTION_TITLE === "Informasi & Narahubung");
+  for (const f of ["src/components/footer-contact.tsx", "src/components/contact-sheet.tsx", "src/components/contact-directory.tsx"]) {
+    check(`${path.basename(f)} memakai judul bersama`, rd(f).includes("CONTACT_SECTION_TITLE"));
+  }
+
+  // Judul di footer: ada, di atas tombol, dan ikut mati saat contact={false}.
+  const fc = rd("src/components/footer-contact.tsx");
+  check("judul footer dirender sebagai h2", fc.includes("<h2") && fc.includes("{CONTACT_SECTION_TITLE}"));
+  check("judul berada di atas tombol", fc.indexOf("{CONTACT_SECTION_TITLE}") < fc.indexOf("Hubungi Narahubung"));
+  check("judul terhubung ke tombol (aria)", fc.includes('aria-labelledby="narahubung-footer-title"') && fc.includes('id="narahubung-footer-title"'));
+  check("judul sheet pakai teks yang sama", fc.includes("title={CONTACT_SECTION_TITLE}"));
+  const sf = rd("src/components/site-footer.tsx");
+  check("judul ikut saklar anti-dobel", sf.indexOf("{contact && (") < sf.indexOf("<FooterContact />"));
 }
 
 console.log("== Narahubung: satu pintu per halaman, isi dari bawah ==");

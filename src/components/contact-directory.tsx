@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Crown, MapPin, UserRound } from "lucide-react";
 import {
-  MAJELIS_PUSAT, PENGURUS_KORWIL, PENGHUBUNG_WILAYAH, contactWaLink, type Contact,
+  MAJELIS_PUSAT, PENGURUS_KORWIL, PENGHUBUNG_WILAYAH, contactWaLink, CONTACT_SECTION_TITLE, type Contact,
 } from "@/lib/contacts";
 
 /** Ikon resmi WhatsApp (glyph), mewarisi warna lewat currentColor. */
@@ -63,7 +63,7 @@ export function ContactDirectory({ embedded = false }: { embedded?: boolean } = 
   return (
     <section className={embedded ? "" : "mb-8"}>
       {!embedded && (
-        <h2 className="text-xs font-extrabold uppercase tracking-widest text-stone-400">Informasi &amp; Narahubung</h2>
+        <h2 className="text-xs font-extrabold uppercase tracking-widest text-stone-400">{CONTACT_SECTION_TITLE}</h2>
       )}
       <p className="mt-2 text-xs leading-relaxed text-stone-500">
         Untuk pertanyaan, informasi, maupun koordinasi terkait kegiatan dan bantuan Lelang Kebaikan Cigatas,
