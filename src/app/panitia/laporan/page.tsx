@@ -22,7 +22,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: Prom
     <div>
       <div className="mb-5">
         <h1 className="text-xl font-extrabold text-ink">Laporan & Sisa Barang</h1>
-        <p className="mt-0.5 text-sm text-stone-500">Rekap pemenuhan, keputusan kelebihan barang, dan dokumentasi. Riwayat tidak hilang.</p>
+        <p className="mt-0.5 text-sm text-stone-500">Rekap, keputusan sisa barang, dan dokumentasi.</p>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-1.5">

@@ -5,7 +5,7 @@ import { isPanitia } from "@/lib/auth";
 import { getAllEvents, getItemsWithStatus, getFulfillmentsWithContactForEvent, getEventProgress } from "@/lib/queries";
 import { GoodsBoard } from "@/components/panitia-goods";
 import { EmptyState, ProgressBar } from "@/components/ui";
-import { fulfillmentDeadline, formatDeadlineWIB } from "@/lib/event-time";
+import { fulfillmentDeadline, formatDeadlineWIB, deadlinePhase, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export default async function BarangPage({ searchParams }: { searchParams: Promi
     <div>
       <div className="mb-5">
         <h1 className="text-xl font-extrabold text-ink">Barang & Patungan</h1>
-        <p className="mt-0.5 text-sm text-stone-500">Satu item bisa dipenuhi banyak orang (patungan). Catat tiap donatur, tandai penerimaan satu per satu, dan tetapkan PJ (Penanggung Jawab) bila perlu.</p>
+        <p className="mt-0.5 text-sm text-stone-500">Catat donatur, tandai diterima, tetapkan PJ.</p>
       </div>
 
       {/* Pemilih kegiatan */}
@@ -59,6 +59,10 @@ async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; 
   const itemFuls = items.map((item) => ({ item, fulfillments: byItem.get(item.id) ?? [] }));
   const deadline = fulfillmentDeadline(eventDate);
   const allFulfilled = progress.total > 0 && progress.fulfilled >= progress.total;
+  const phase = deadlinePhase(eventDate);
+  const sisa = progress.total - progress.fulfilled;
+  // Peringatan hanya bila masih ada yang kurang — jangan menakuti saat sudah cukup.
+  const telat = !allFulfilled && sisa > 0 && (phase === "lewat-target" || phase === "hari-acara" || phase === "lewat-acara");
 
   return (
     <div>
@@ -67,15 +71,14 @@ async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; 
           <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <div className="min-w-0">
             <p className="text-[13px] font-extrabold text-emerald-800">
-              Target pemenuhan: paling lambat {formatDeadlineWIB(deadline)} <span className="font-bold text-stone-400">(H+2)</span>
+              Target {formatDeadlineWIB(deadline)} <span className="font-bold text-stone-400">({FULFILLMENT_DEADLINE_LABEL})</span> · batas akhir hari acara
             </p>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-stone-500">
-              Tidak harus terkumpul semua sebelum hari acara. Pantau kesediaan, penerimaan bertahap, dan kekurangan tiap item di bawah — koordinasikan penyerahan dengan donatur.
-            </p>
-            <p className={`mt-1.5 text-[12px] font-bold ${allFulfilled ? "text-emerald-700" : "text-amber-600"}`}>
+            <p className={`mt-1 text-[12px] font-bold ${allFulfilled ? "text-emerald-700" : telat ? "text-rose-600" : "text-amber-600"}`}>
               {allFulfilled
                 ? "Seluruh kebutuhan sudah terpenuhi. ✓"
-                : `${progress.total - progress.fulfilled} item masih perlu dipenuhi hingga batas target.`}
+                : telat
+                  ? `${sisa} item belum terpenuhi — target ${FULFILLMENT_DEADLINE_LABEL} sudah terlewat. Segera hubungi donatur.`
+                  : `${sisa} item masih perlu dipenuhi.`}
             </p>
           </div>
         </div>

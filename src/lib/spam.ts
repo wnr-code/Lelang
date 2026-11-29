@@ -4,7 +4,7 @@ import { isSupabaseConfigured, getSupabase, loadSqliteDb, throwIfError, TABLES }
 
 // Satu orang boleh ikut banyak item (patungan lintas kebutuhan), jadi batasnya
 // dilonggarkan dari 8 → 20 per jam. Tetap cukup menahan bot.
-const MAX_PER_WINDOW = 20;
+export const MAX_PER_WINDOW = 20;
 const WINDOW_MS = 60 * 60 * 1000; // 1 jam
 const MIN_FILL_MS = 1200; // manusia butuh >1,2 detik mengisi form
 const MAX_FORM_AGE_MS = 3 * 60 * 60 * 1000; // form kedaluwarsa setelah 3 jam

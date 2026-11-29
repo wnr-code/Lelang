@@ -207,7 +207,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {pending ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Terbitkan Informasi"}
           </button>
-          <p className="text-center text-[11px] text-stone-400">Langsung terlihat oleh semua pengunjung + notifikasi ke pelanggan.</p>
+          <p className="text-center text-[11px] text-stone-400">Terbit ke publik + notifikasi.</p>
         </form>
       )}
     </BottomSheet>

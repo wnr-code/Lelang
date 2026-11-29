@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronDown, Globe } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
 import { logoutAction } from "@/lib/actions";
-import { getDashboardCounts } from "@/lib/queries";
+import { getDashboardCounts, getActionQueue } from "@/lib/queries";
 import { BrandMark, Avatar } from "@/components/ui";
 import { SiteFooter } from "@/components/site-footer";
 import { NotifBell } from "@/components/notif-bell";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function PanitiaLayout({ children }: { children: React.ReactNode }) {
   const authed = await isPanitia();
   if (!authed) return <>{children}</>;
-  const counts = await getDashboardCounts();
+  const [counts, queue] = await Promise.all([getDashboardCounts(), getActionQueue()]);
 
   return (
     <div className="min-h-dvh">
@@ -22,7 +22,7 @@ export default async function PanitiaLayout({ children }: { children: React.Reac
           <div className="min-w-0 flex-1">
             <BrandMark href="/panitia" />
           </div>
-          <NotifBell count={counts.pending} href="/panitia/notifikasi" label="Pengajuan menunggu" />
+          <NotifBell count={queue.active} href="/panitia/notifikasi" label="Pengajuan menunggu" />
           <Link
             href="/"
             title="Lihat situs anggota"
@@ -47,12 +47,12 @@ export default async function PanitiaLayout({ children }: { children: React.Reac
       </header>
 
       <div className="mx-auto flex w-full max-w-6xl gap-5 px-4 py-5">
-        <AdminSidebar pendingCount={counts.pending} proposalCount={counts.proposalsPending} logoutAction={logoutAction} />
+        <AdminSidebar pendingCount={queue.active} proposalCount={counts.proposalsPending} logoutAction={logoutAction} />
         <main className="min-w-0 flex-1 pb-24 lg:pb-8">{children}</main>
       </div>
 
       <SiteFooter />
-      <AdminNav pendingCount={counts.pending} proposalCount={counts.proposalsPending} logoutAction={logoutAction} />
+      <AdminNav pendingCount={queue.active} proposalCount={counts.proposalsPending} logoutAction={logoutAction} />
     </div>
   );
 }

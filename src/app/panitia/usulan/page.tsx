@@ -31,7 +31,7 @@ export default async function UsulanPage({ searchParams }: { searchParams: Promi
         <div>
           <h1 className="text-xl font-extrabold text-ink">Kelola Usulan Item</h1>
           <p className="text-[13px] text-stone-500">
-            Usulan barang baru dari anggota. Setujui untuk menjadikannya kebutuhan resmi kegiatan.
+            Setujui usulan anggota menjadi kebutuhan resmi.
           </p>
         </div>
       </div>

@@ -6,11 +6,12 @@ import {
 } from "lucide-react";
 import { PublicFooter, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { getActiveEvents, getLatestAnnouncement } from "@/lib/queries";
+import { getActiveEvents, getLatestAnnouncement, getPublicImpact } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 import { EventCountdown } from "@/components/event-countdown";
 import { EventCarousel } from "@/components/event-carousel";
 import { ShareBanner } from "@/components/share-banner";
+import { PublicImpactStrip } from "@/components/public-impact";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +29,9 @@ function dateBlock(dateStr: string | null) {
 }
 
 export default async function HomePage() {
-  const events = await getActiveEvents();
-  const latestInfo = await getLatestAnnouncement();
+  const [events, latestInfo, impact] = await Promise.all([
+    getActiveEvents(), getLatestAnnouncement(), getPublicImpact(),
+  ]);
   const nextRoutine = nextMalamJumatKe4();
   const first = events[0];
   const recapHref = first ? `/rekap/${first.slug}` : "/arsip";
@@ -168,6 +170,9 @@ export default async function HomePage() {
             <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
           </Link>
         </section>
+
+        {/* ---------- Angka kebaikan bersama (dulu hanya di dasbor panitia) ---------- */}
+        <PublicImpactStrip impact={impact} recapHref={recapHref} />
 
         {/* ---------- Menu Utama ---------- */}
         <section className="mt-7 px-4">

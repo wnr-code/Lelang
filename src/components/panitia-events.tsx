@@ -75,7 +75,7 @@ export function CreateEventForm() {
         <label className="label">Lokasi</label>
         <input name="location" maxLength={150} placeholder="mis. Balai Warga" className="input" />
       </div>
-      <p className="text-[12px] leading-relaxed text-stone-400">Jam mulai dipakai untuk hitung waktu berjalan & pengingat otomatis 4 jam sebelum acara (tombol Hadir / Tidak).</p>
+      <p className="text-[12px] leading-relaxed text-stone-400">Dipakai untuk hitung mundur & pengingat 4 jam sebelum acara.</p>
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
       <button type="submit" disabled={pending} className="btn-primary w-full">{pending ? "Menyimpan..." : "Simpan sebagai Draft"}</button>
       <p className="text-[12px] text-stone-400">Draft belum terlihat publik. Aktifkan setelah kebutuhan siap.</p>
@@ -221,9 +221,6 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
           <a href={`/panitia/kebutuhan?event=${event.id}`} className="btn-secondary mt-3 w-full py-2 text-xs">
             Kelola Kebutuhan Kegiatan Ini
           </a>
-          <p className="mt-2 text-[12px] text-stone-400">
-            Tambah/ubah kebutuhan ada di menu <b>Kelola Kebutuhan</b> agar tiap menu tetap terpisah dan mudah dipakai.
-          </p>
         </div>
       )}
     </div>

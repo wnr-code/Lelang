@@ -97,7 +97,10 @@ export function AuctionBoard({
         {available.map((c) => {
           const Icon = ICONS[c];
           const list = groups.get(c)!;
-          const open = list.filter((i) => i.is_open).length;
+          // Yang masih butuh bantuan (dibuka + dalam proses), bukan flag is_open:
+          // item terpenuhi tetap is_open=1, sehingga dulu tertulis "7/7 tersedia"
+          // padahal sebagian sudah terpenuhi/ditutup panitia.
+          const butuh = list.filter((i) => i.status === "open" || i.status === "process").length;
           const isActiveTab = c === active;
           return (
             <button
@@ -115,7 +118,7 @@ export function AuctionBoard({
               <Icon className={`h-4 w-4 ${isActiveTab ? "text-gold" : "text-emerald-600"}`} />
               {ITEM_CATEGORY_LABEL[c]}
               <span className={`rounded-full px-1.5 py-0.5 text-[12px] font-extrabold ${isActiveTab ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"}`}>
-                {open}/{list.length}
+                {butuh}/{list.length}
               </span>
             </button>
           );

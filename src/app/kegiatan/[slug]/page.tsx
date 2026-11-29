@@ -11,7 +11,7 @@ import { EventRsvp } from "@/components/event-rsvp";
 import { ShareBanner } from "@/components/share-banner";
 import { getEventBySlug, getItemsWithStatus, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
-import { eventStartsAt, formatEventTime, fulfillmentDeadline, formatDeadlineWIB } from "@/lib/event-time";
+import { eventStartsAt, formatEventTime, fulfillmentDeadline, formatDeadlineWIB, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
 
 export const dynamic = "force-dynamic";
@@ -80,7 +80,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
         </section>
 
-        {/* Konsep gotong royong & patungan + target pemenuhan H+2 */}
+        {/* Konsep gotong royong & patungan + target pemenuhan H-2 */}
         {isActive && (
           <section className="card mt-4 px-5 py-4">
             <p className="flex items-center gap-2 text-[13px] font-extrabold text-emerald-800">
@@ -93,7 +93,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             {deadline && (
               <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold leading-relaxed text-emerald-800">
                 <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
-                Target seluruh kebutuhan terpenuhi paling lambat {formatDeadlineWIB(deadline)} (H+2). Tidak harus terkumpul semua sebelum hari acara.
+                Target seluruh kebutuhan terpenuhi {formatDeadlineWIB(deadline)} ({FULFILLMENT_DEADLINE_LABEL}), paling lambat pada hari acara. Barang dibutuhkan saat acara berlangsung, jadi diusahakan siap sebelum hari-H.
               </p>
             )}
           </section>
@@ -108,7 +108,12 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {/* Banner lelang berjalan ala flash sale: palu beranimasi + stopwatch + progres */}
         {isActive && (
           <section className="mt-6">
-            <LelangLive eventTitle={event.title} startsAt={starts ? starts.toISOString() : null} stats={stats} />
+            <LelangLive
+              eventTitle={event.title}
+              startsAt={starts ? starts.toISOString() : null}
+              stats={stats}
+              deadlineLabel={deadline ? formatDeadlineWIB(deadline) : ""}
+            />
           </section>
         )}
 

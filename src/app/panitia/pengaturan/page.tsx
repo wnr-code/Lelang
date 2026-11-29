@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  Settings, Database, HardDrive, ShieldCheck, Moon, Download, Info, LogOut, ExternalLink, CheckCircle2, MessageCircle,
+  Settings, Database, HardDrive, ShieldCheck, Download, Info, LogOut, ExternalLink, CheckCircle2, MessageCircle,
 } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
 import { logoutAction } from "@/lib/actions";
@@ -9,7 +9,8 @@ import { isSupabaseConfigured } from "@/lib/supabase";
 import { isWorkerd } from "@/lib/storage";
 import { getDashboardCounts, getPanitiaWa } from "@/lib/queries";
 import { PanitiaWaForm } from "@/components/panitia-wa-form";
-import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
+import { MAX_PER_WINDOW } from "@/lib/spam";
+import { FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pengaturan Panitia" };
@@ -20,7 +21,6 @@ export default async function PanitiaPengaturanPage() {
   const supabase = isSupabaseConfigured();
   const counts = await getDashboardCounts();
   const panitiaWa = await getPanitiaWa();
-  const nextRoutine = nextMalamJumatKe4();
 
   return (
     <div className="space-y-5">
@@ -30,7 +30,7 @@ export default async function PanitiaPengaturanPage() {
         </span>
         <div>
           <h1 className="text-xl font-extrabold text-ink">Pengaturan</h1>
-          <p className="text-xs text-stone-500">Status sistem, aturan main, dan data kegiatan.</p>
+          <p className="text-xs text-stone-500">Status sistem, kontak panitia, dan ekspor data.</p>
         </div>
       </div>
 
@@ -59,35 +59,17 @@ export default async function PanitiaPengaturanPage() {
       {/* Aturan aplikasi */}
       <section className="card px-5 py-5">
         <h2 className="mb-2 flex items-center gap-2 text-sm font-extrabold text-ink">
-          <Info className="h-4 w-4 text-emerald-700" /> Aturan yang Berlaku
+          <Info className="h-4 w-4 text-emerald-700" /> Aturan Kerja Panitia
         </h2>
         <ul className="space-y-1.5 text-[13px] leading-relaxed text-stone-600">
-          <li>• <b>Tidak ada akun/login anggota.</b> Hanya admin yang login; anggota mengakses lewat tautan publik tanpa registrasi.</li>
-          <li>• Nomor WhatsApp pengaju infaq <b>wajib</b> dan <b>hanya terlihat panitia</b>.</li>
-          <li>• Pengajuan infaq pada item yang sudah ada otomatis tercatat sebagai kesediaan — <b>belum</b> dianggap diterima sampai panitia memverifikasi di Kelola Barang.</li>
-          <li>• Usulan item baru dari anggota masuk dengan status <b>Menunggu persetujuan</b>; hanya setelah disetujui admin item menjadi kebutuhan resmi.</li>
-          <li>• Status pengajuan: Menunggu konfirmasi → Disetujui / Perlu konfirmasi / Ditolak → Selesai. Setiap perubahan tercatat di riwayat status.</li>
-          <li>• Form publik dilindungi anti-spam (honeypot, jebakan waktu, batas 8 pengajuan/jam) tanpa memaksa akun.</li>
-          <li>• Sisa barang: Disimpan, Digunakan untuk kegiatan berikutnya, Ditukar, Dijual kembali, Disalurkan.</li>
-          <li>• Foto dokumentasi maksimal <b>5 MB</b>, dikompres otomatis ke WebP.</li>
-          <li>• Tidak ada nominal uang yang ditampilkan ke publik.</li>
-          <li>• Sisa barang dicatat permanen dan tidak hilang dari riwayat.</li>
+          <li>• <b>Setujui</b> di Pengajuan → <b>tandai diterima</b> di Barang &amp; Patungan. Progres publik hanya naik setelah diterima fisik.</li>
+          <li>• Target pemenuhan <b>{FULFILLMENT_DEADLINE_LABEL}</b> (dua hari sebelum acara); batas akhir hari acara.</li>
+          <li>• Nomor WhatsApp anggota <b>hanya terlihat panitia</b>, tidak pernah tampil di publik.</li>
+          <li>• Batas form publik: <b>{MAX_PER_WINDOW} pengajuan/jam</b> per nomor atau IP.</li>
+          <li>• Foto maksimal <b>5 MB</b>, dikompres otomatis ke WebP.</li>
         </ul>
-      </section>
-
-      {/* Pengajian rutin */}
-      <section className="card px-5 py-5">
-        <h2 className="mb-2 flex items-center gap-2 text-sm font-extrabold text-ink">
-          <Moon className="h-4 w-4 text-emerald-700" /> Pengajian Rutin
-        </h2>
-        <p className="text-[13px] leading-relaxed text-stone-600">
-          {ROUTINE.title} · {ROUTINE.freq}<br />
-          Berikutnya: <b>{formatRoutineDate(nextRoutine)}</b> · {ROUTINE.time}<br />
-          {ROUTINE.place}<br />
-          {ROUTINE.speaker} — {ROUTINE.speakerRole}
-        </p>
-        <Link href="/informasi" className="btn-ghost mt-2 px-0 text-xs text-emerald-700">
-          Lihat halaman informasi publik →
+        <Link href="/tentang" className="btn-ghost mt-2 px-0 text-xs text-emerald-700">
+          Penjelasan lengkap untuk anggota ada di halaman Tentang →
         </Link>
       </section>
 
@@ -96,9 +78,6 @@ export default async function PanitiaPengaturanPage() {
         <h2 className="mb-2 flex items-center gap-2 text-sm font-extrabold text-ink">
           <Download className="h-4 w-4 text-emerald-700" /> Data & Ekspor
         </h2>
-        <p className="text-[13px] text-stone-600">
-          Ekspor laporan kegiatan ke PDF atau Excel tersedia di menu Laporan & Sisa (pilih kegiatan, lalu unduh).
-        </p>
         <Link href="/panitia/laporan" className="btn-primary mt-3 w-full py-2 text-xs">
           <Download className="h-3.5 w-3.5" /> Buka Laporan & Ekspor
         </Link>
