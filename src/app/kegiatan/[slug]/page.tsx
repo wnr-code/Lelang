@@ -7,7 +7,7 @@ import { AuctionBoard } from "@/components/auction-board";
 import { EventCountdown } from "@/components/event-countdown";
 import { LelangTitle } from "@/components/lelang-title";
 import { LelangLive } from "@/components/lelang-live";
-import { PushReminder } from "@/components/push-reminder";
+import { EventRsvp } from "@/components/event-rsvp";
 import { getEventBySlug, getItemsWithStatus, getEventProgress, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
@@ -70,7 +70,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
         {isActive && starts && (
           <div className="mt-4">
-            <PushReminder eventId={event.id} eventTitle={event.title} eventSlug={event.slug} startsAt={starts.toISOString()} hideControls />
+            <EventRsvp eventId={event.id} eventTitle={event.title} eventSlug={event.slug} startsAt={starts.toISOString()} />
           </div>
         )}
 

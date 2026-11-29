@@ -70,7 +70,7 @@ export function NotificationSettings() {
         <Bell className="h-4 w-4 text-emerald-700" /> Notifikasi
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-stone-500">
-        Atur pengingat acara ({REMINDER_HOURS} jam sebelum mulai, dengan tombol Hadir / Tidak), pengajian rutin, dan laporan kegiatan.
+        Pusat semua notifikasi: pengingat acara ({REMINDER_HOURS} jam sebelum mulai), informasi baru dari panitia, pengajian rutin, dan laporan kegiatan. Konfirmasi Hadir / Tidak cukup sekali di halaman tiap kegiatan.
       </p>
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-emerald-50/70 px-4 py-3.5 ring-1 ring-emerald-100">

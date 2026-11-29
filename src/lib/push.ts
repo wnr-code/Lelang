@@ -30,6 +30,8 @@ export interface ReminderPayload {
   image?: string;
   tag: string;
   eventId?: number;
+  /** Bila false, notifikasi acara tidak menampilkan tombol Hadir/Tidak (sudah konfirmasi). */
+  askRsvp?: boolean;
 }
 
 const VAPID_SUBJECT = "mailto:panitia@lelang.cgs.my.id";
@@ -129,9 +131,15 @@ export async function listSubscriptions(): Promise<PushSubRow[]> {
   return getDb().prepare("SELECT * FROM push_subscriptions ORDER BY id").all() as unknown as PushSubRow[];
 }
 
+/** Kunci unik RSVP per perangkat: endpoint push, atau manual:nickname bila tanpa push. */
+export function rsvpKey(endpoint: string | undefined, nickname: string): string {
+  const clean = nickname.trim().slice(0, 80) || "Anggota";
+  return (endpoint || `manual:${clean.toLowerCase()}`).slice(0, 500);
+}
+
 export async function recordRsvp(p: { eventId: number; endpoint?: string; nickname: string; answer: "hadir" | "tidak" }): Promise<void> {
   const nickname = p.nickname.trim().slice(0, 80) || "Anggota";
-  const endpoint = (p.endpoint || `manual:${nickname.toLowerCase()}`).slice(0, 500);
+  const endpoint = rsvpKey(p.endpoint, p.nickname);
   if (isSupabaseConfigured()) {
     const { error } = await getSupabase().from(TABLES.event_rsvps).upsert(
       { event_id: p.eventId, endpoint, nickname, answer: p.answer, created_at: new Date().toISOString() },
@@ -164,6 +172,20 @@ export async function getRsvpSummary(eventId: number): Promise<{ hadir: number; 
     tidak: rows.filter((r) => r.answer === "tidak").length,
     recent: rows.slice(0, 12),
   };
+}
+
+/** Jawaban RSVP perangkat ini untuk sebuah acara (null bila belum pernah konfirmasi). */
+export async function getRsvpAnswer(eventId: number, endpoint: string | undefined, nickname: string): Promise<"hadir" | "tidak" | null> {
+  const key = rsvpKey(endpoint, nickname);
+  // Lookup by the same key recordRsvp writes, so a device restores its own answer.
+  if (isSupabaseConfigured()) {
+    const { data, error } = await getSupabase().from(TABLES.event_rsvps).select("answer").eq("event_id", eventId).eq("endpoint", key).maybeSingle();
+    throwIfError(error, "getRsvpAnswer");
+    return (data?.answer as "hadir" | "tidak") ?? null;
+  }
+  const { getDb } = await loadSqliteDb();
+  const row = getDb().prepare("SELECT answer FROM event_rsvps WHERE event_id = ? AND endpoint = ?").get(eventId, key) as { answer: "hadir" | "tidak" } | undefined;
+  return row?.answer ?? null;
 }
 
 async function alreadySent(eventId: number, endpoint: string): Promise<boolean> {
@@ -205,17 +227,21 @@ export async function sendDueReminders(now = new Date()): Promise<{ checked: num
     const remind = reminderAt(starts);
     if (now < remind || now >= starts) continue;
     touched.push(ev.title);
-    const payload: ReminderPayload = {
-      type: "reminder",
-      title: `⏰ ${ev.title} — ${REMINDER_HOURS} jam lagi`,
-      body: `Mulai pukul ${formatEventTime(ev.event_time) || "waktu setempat"}${ev.location ? ` di ${ev.location}` : ""}. Insya Allah hadir? Tekan Hadir atau Tidak.`,
-      url: `/kegiatan/${ev.slug}`,
-      image: ev.cover_image || "/images/hero-mosque.webp",
-      tag: `acara-${ev.id}`,
-      eventId: ev.id,
-    };
+    const baseBody = `Mulai pukul ${formatEventTime(ev.event_time) || "waktu setempat"}${ev.location ? ` di ${ev.location}` : ""}.`;
     for (const s of subs) {
       if (await alreadySent(ev.id, s.endpoint)) continue;
+      // Sudah konfirmasi hadir/tidak? Jangan tanya lagi — kirim pengingat biasa tanpa tombol RSVP.
+      const answered = await getRsvpAnswer(ev.id, s.endpoint, s.nickname);
+      const payload: ReminderPayload = {
+        type: "reminder",
+        title: `⏰ ${ev.title} — ${REMINDER_HOURS} jam lagi`,
+        body: answered ? `${baseBody} Konfirmasi Anda sudah tercatat (${answered === "hadir" ? "Hadir" : "Tidak"}).` : `${baseBody} Insya Allah hadir? Tekan Hadir atau Tidak.`,
+        url: `/kegiatan/${ev.slug}`,
+        image: ev.cover_image || "/images/hero-mosque.webp",
+        tag: `acara-${ev.id}`,
+        eventId: ev.id,
+        askRsvp: !answered,
+      };
       const res = await sendWebPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, keys);
       if (res.gone) {
         await removeSubscription(s.endpoint);

@@ -1,4 +1,4 @@
-/** Helper push sisi-klien (dipakai PushReminder & NotificationSettings). Hanya dipanggil di browser. */
+/** Helper push sisi-klien (dipakai EventRsvp & NotificationSettings). Hanya dipanggil di browser. */
 
 export type PushStatus = "loading" | "unsupported" | "off" | "on" | "denied";
 

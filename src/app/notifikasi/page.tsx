@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { Bell, CalendarDays, BookOpen, Archive, ArrowRight, Clock3 } from "lucide-react";
+import { Bell, CalendarDays, BookOpen, Archive, ArrowRight, Clock3, Settings2, ChevronRight } from "lucide-react";
 import { PublicFooter } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { PushReminder } from "@/components/push-reminder";
 import { getMemberNotifications, type NotifKind } from "@/lib/notifications";
 import { getActiveEvents } from "@/lib/queries";
 import { eventStartsAt } from "@/lib/event-time";
@@ -40,15 +39,16 @@ export default async function NotifikasiPage() {
           </div>
         </div>
 
-        <div className="mt-4">
-          <PushReminder
-            eventId={next?.ev.id}
-            eventTitle={next?.ev.title}
-            eventSlug={next?.ev.slug}
-            startsAt={next?.starts?.toISOString() ?? null}
-            hideControls
-          />
-        </div>
+        <Link href="/pengaturan" className="card mt-4 flex items-center gap-3 px-4 py-3.5 transition hover:shadow-md">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+            <Settings2 className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-extrabold text-ink">Kelola notifikasi</span>
+            <span className="block text-[12px] font-semibold text-stone-500">Aktifkan / nonaktifkan semua notifikasi di Pengaturan</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
+        </Link>
 
         {next && (
           <section className="card mt-4 overflow-hidden">
