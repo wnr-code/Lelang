@@ -10,6 +10,7 @@ import { getActiveEvents, getLatestAnnouncement } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 import { EventCountdown } from "@/components/event-countdown";
 import { EventCarousel } from "@/components/event-carousel";
+import { ShareBanner } from "@/components/share-banner";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
 
 export const dynamic = "force-dynamic";
@@ -82,12 +83,15 @@ export default async function HomePage() {
               <p className="mt-1 text-[12px] font-medium leading-relaxed text-ink/70 sm:text-[13px]">
                 Dari Kita Untuk Kita — Berbagi, Menguatkan, Meraih Ridha Allah
               </p>
-              <Link
-                href="/tentang"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-600 px-4 py-2 text-[12px] font-extrabold text-white shadow-md shadow-emerald-800/25 transition active:scale-[0.98]"
-              >
-                Korwil Cigatas <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/tentang"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-600 px-4 py-2 text-[12px] font-extrabold text-white shadow-md shadow-emerald-800/25 transition active:scale-[0.98]"
+                >
+                  Korwil Cigatas <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+                <ShareBanner url="/" label="Bagikan" className="rounded-full" />
+              </div>
             </div>
 
             {/* Pin otomatis: acara terdekat */}

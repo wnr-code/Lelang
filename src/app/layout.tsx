@@ -20,19 +20,19 @@ export const metadata: Metadata = {
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Cigatas", statusBarStyle: "default" },
   openGraph: {
-    title: "Lelang Kebaikan Cigatas",
-    description: "Satu Kepedulian, Banyak Kebaikan. Papan gotong royong digital komunitas Cigatas.",
+    title: "Lelang Kebaikan Bersama Cigatas",
+    description: "Satu Kepedulian, Banyak Kebaikan. Papan gotong royong digital komunitas Cigatas. #TongtinggalAngger",
     url: "https://lelang.cgs.my.id",
     siteName: "Lelang Kebaikan Cigatas",
     locale: "id_ID",
     type: "website",
-    images: [{ url: "/images/og-cigatas.png", width: 1200, height: 630, alt: "Lelang Kebaikan Cigatas" }],
+    images: [{ url: "/images/banner-lelang-kebaikan.png", width: 1200, height: 630, alt: "Lelang Kebaikan Bersama Cigatas — #TongtinggalAngger" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Lelang Kebaikan Cigatas",
-    description: "Satu Kepedulian, Banyak Kebaikan. Papan gotong royong digital komunitas Cigatas.",
-    images: ["/images/og-cigatas.png"],
+    title: "Lelang Kebaikan Bersama Cigatas",
+    description: "Satu Kepedulian, Banyak Kebaikan. Papan gotong royong digital komunitas Cigatas. #TongtinggalAngger",
+    images: ["/images/banner-lelang-kebaikan.png"],
   },
 };
 
