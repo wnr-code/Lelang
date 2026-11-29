@@ -104,7 +104,9 @@ export function EventRecapBody({
           <div className="grid grid-cols-2 gap-3">
             {photos.map((p) => (
               <figure key={p.id} className="card overflow-hidden">
-                <Image src={p.file_path} alt={p.caption || "Dokumentasi kegiatan"} width={600} height={400} className="aspect-[4/3] w-full object-cover" />
+                <div className="flex aspect-[4/3] items-center justify-center bg-stone-100">
+                  <Image src={p.file_path} alt={p.caption || "Dokumentasi kegiatan"} width={600} height={400} className="h-full w-full object-contain" />
+                </div>
                 {p.caption && <figcaption className="px-3 py-2 text-[12px] leading-snug text-stone-500">{p.caption}</figcaption>}
               </figure>
             ))}

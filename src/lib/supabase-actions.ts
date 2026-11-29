@@ -294,21 +294,45 @@ export async function sbInsertPhoto(eventId: number, caption: string, filePath: 
   return ok("Foto tersimpan.");
 }
 
+/** Hapus objek foto tersimpan (R2 di Worker, atau Supabase Storage legacy). */
+async function removeStoredPhotoObject(filePath: string): Promise<void> {
+  if (filePath.startsWith("/api/foto/")) {
+    const { isWorkerd, deletePhotoObject } = await import("./storage");
+    if (isWorkerd()) await deletePhotoObject(filePath.slice("/api/foto/".length));
+  } else {
+    const marker = `/object/public/${PHOTO_BUCKET}/`;
+    const idx = filePath.indexOf(marker);
+    if (idx >= 0) await getSupabase().storage.from(PHOTO_BUCKET).remove([filePath.slice(idx + marker.length)]);
+  }
+}
+
+export async function sbGetPhotoMeta(id: number): Promise<{ event_id: number; file_path: string } | null> {
+  const { data, error } = await getSupabase().from(TABLES.photos).select("event_id,file_path").eq("id", id).maybeSingle();
+  throwIfError(error, "getPhotoMeta");
+  return data ? { event_id: Number(data.event_id), file_path: String(data.file_path) } : null;
+}
+
+export async function sbUpdatePhoto(id: number, caption: string, filePath?: string): Promise<Res> {
+  const sb = getSupabase();
+  const { data, error } = await sb.from(TABLES.photos).select("*").eq("id", id).maybeSingle();
+  throwIfError(error, "updatePhoto(baca)");
+  if (!data) return fail("Foto tidak ditemukan.");
+  const old = mapPhoto(data);
+  const update: Record<string, unknown> = { caption };
+  if (filePath && filePath !== old.file_path) {
+    await removeStoredPhotoObject(old.file_path);
+    update.file_path = filePath;
+  }
+  const { error: upErr } = await sb.from(TABLES.photos).update(update).eq("id", id);
+  throwIfError(upErr, "updatePhoto");
+  return ok("Foto diperbarui.");
+}
+
 export async function sbDeletePhoto(id: number): Promise<Res> {
   const sb = getSupabase();
   const { data, error } = await sb.from(TABLES.photos).select("*").eq("id", id).maybeSingle();
   throwIfError(error, "deletePhoto(baca)");
-  if (data) {
-    const photo = mapPhoto(data);
-    if (photo.file_path.startsWith("/api/foto/")) {
-      const { isWorkerd, deletePhotoObject } = await import("./storage");
-      if (isWorkerd()) await deletePhotoObject(photo.file_path.slice("/api/foto/".length));
-    } else {
-      const marker = `/object/public/${PHOTO_BUCKET}/`;
-      const idx = photo.file_path.indexOf(marker);
-      if (idx >= 0) await sb.storage.from(PHOTO_BUCKET).remove([photo.file_path.slice(idx + marker.length)]);
-    }
-  }
+  if (data) await removeStoredPhotoObject(mapPhoto(data).file_path);
   const { error: delErr } = await sb.from(TABLES.photos).delete().eq("id", id);
   throwIfError(delErr, "deletePhoto");
   return ok("Foto dihapus.");
