@@ -8,6 +8,7 @@ import { NICKNAME_KEY, CONTACT_KEY } from "@/components/member-settings";
 import { UNIT_OPTIONS, ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER } from "@/lib/types";
 import { AntiSpamFields } from "@/components/anti-spam";
 import { SubmissionSuccess } from "@/components/submission-success";
+import { saveReceipt } from "@/lib/receipts";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { reportActionError } from "@/lib/action-error";
 
@@ -45,6 +46,7 @@ export function ProposalForm({ eventId, panitiaWa = "" }: { eventId: number; pan
         const res = await submitProposalAction(null, fd);
         if (res.ok) {
           setCode(res.code || "");
+          if (res.code) saveReceipt({ code: res.code, kind: "usulan", itemName });
           try {
             localStorage.setItem(NICKNAME_KEY, nickname.trim().slice(0, 80));
             localStorage.setItem(CONTACT_KEY, contact.trim().slice(0, 80));

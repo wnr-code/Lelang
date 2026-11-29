@@ -11,6 +11,7 @@ import { SubmissionSuccess } from "@/components/submission-success";
 import { BottomSheet } from "@/components/bottom-sheet";
 import type { ItemWithStatus } from "@/lib/types";
 import { reportActionError } from "@/lib/action-error";
+import { saveReceipt } from "@/lib/receipts";
 
 export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: { item: ItemWithStatus; eventSlug: string; panitiaWa?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -48,6 +49,8 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
         const res = await submitHelpAction(null, fd);
         if (res.ok) {
           setCode(res.code || "");
+          // Simpan resi di perangkat agar bisa dilacak lagi setelah sheet ditutup.
+          if (res.code) saveReceipt({ code: res.code, kind: "infaq", itemName: item.name });
           try {
             localStorage.setItem(NICKNAME_KEY, nickname.trim().slice(0, 80));
             localStorage.setItem(CONTACT_KEY, contact.trim().slice(0, 80));
@@ -127,6 +130,9 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
                   </div>
                   <p className="-mt-1 text-[12px] text-stone-400">
                     Target: {item.target_label}. Boleh patungan & sebagian sesuai kemampuan — penyerahan bisa bertahap, koordinasikan dengan panitia.
+                  </p>
+                  <p className="-mt-1 text-[12px] font-semibold text-emerald-700">
+                    Bisa ikut beberapa item sekaligus — tiap item dapat resi lacak sendiri.
                   </p>
                 </>
               )}

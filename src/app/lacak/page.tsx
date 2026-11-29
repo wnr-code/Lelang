@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { PublicFooter } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { TrackSearch } from "@/components/track-search";
+import { MyReceipts } from "@/components/my-receipts";
 
 export const metadata = { title: "Lacak Pengajuan" };
 
@@ -15,6 +16,7 @@ export default function TrackSearchPage() {
           <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke papan
         </Link>
         <TrackSearch />
+        <MyReceipts />
       </main>
       <PublicFooter />
     </div>

@@ -733,14 +733,92 @@ r = await A.submitProposalAction(null, fd({ event_id: 1, name: "Barang Tidak Per
   check("putuskan usulan tanpa login ditolak", r.ok === false);
   try { await A.loginAction(null, fd({ password: "cigatas-berbagi" })); } catch {}
 }
-// rate limit: >8 per jam per kontak ditolak
+// rate limit: batas dilonggarkan 8 → 20 per jam agar satu orang bisa bantu banyak item.
 {
+  let okCount = 0;
   let blocked = false;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 24; i++) {
     const rr = await A.submitProposalAction(null, fd({ event_id: 1, name: "Spam " + i, nickname: "Spammer", contact: "089999999999" }));
-    if (!rr.ok && /jam/.test(rr.error || "")) { blocked = true; break; }
+    if (rr.ok) okCount++;
+    else if (/jam/.test(rr.error || "")) { blocked = true; break; }
   }
-  check("rate limitmemblokir spam", blocked);
+  check("rate limit memblokir spam", blocked);
+  check("batas 20 per jam (bukan 8)", okCount === 20);
+}
+
+console.log("== Multi-item: satu orang ikut lelang banyak kebutuhan ==");
+{
+  const openItems = (await Q.getItemsWithStatus(1)).filter((i) => i.is_open && i.kind === "barang").slice(0, 6);
+  const waMulti = "081277788899";
+  const codesMulti = [];
+  for (const it of openItems) {
+    const rr = await A.submitHelpAction(null, fd({ item_id: it.id, nickname: "Ikhwan Multi", qty: 1, unit: it.unit || "Kg", contact: waMulti }));
+    check(`ikut item "${it.name}" berhasil`, rr.ok === true);
+    if (rr.ok) codesMulti.push(rr.code);
+  }
+  check("satu orang punya banyak resi berbeda", new Set(codesMulti).size === openItems.length && openItems.length >= 3);
+  const first = await Q.getSubmissionByCode(codesMulti[0]);
+  const last = await Q.getSubmissionByCode(codesMulti[codesMulti.length - 1]);
+  check("resi berbeda menunjuk item berbeda", first.item_id !== last.item_id);
+  check("semua resi memakai nama orang yang sama", first.nickname === last.nickname && first.nickname === "Ikhwan Multi");
+  check("resi tersimpan permanen di tabel submissions", !!getDb().prepare("SELECT track_code FROM submissions WHERE track_code=?").get(codesMulti[0]));
+}
+
+console.log("== Barang & Patungan: validasi koordinator dan jumlah ==");
+{
+  const itemsB = await Q.getItemsWithStatus(1);
+  const itA = itemsB[0];
+  const itB = itemsB.find((i) => i.id !== itA.id);
+  const fA = await Q.getFulfillments(itA.id);
+  const fB = await Q.getFulfillments(itB.id);
+  if (fA.length && fB.length) {
+    const pjBefore = fA.filter((f) => f.is_pic === 1).map((f) => f.id);
+    // Regresi: dulu setPic lintas item menghapus PJ lama lalu lapor sukses.
+    const rr = await A.setPicAction(itA.id, fB[0].id);
+    check("setPic lintas item ditolak", rr.ok === false);
+    const after = await Q.getFulfillments(itA.id);
+    check("koordinator lama TIDAK terhapus", after.filter((f) => f.is_pic === 1).map((f) => f.id).join(",") === pjBefore.join(","));
+    const rr2 = await A.setPicAction(itA.id, 999999);
+    check("setPic id tak ada ditolak", rr2.ok === false);
+    const rr3 = await A.setPicAction(itA.id, fA[0].id);
+    check("setPic sah berhasil & menyebut nama", rr3.ok === true && /koordinator/.test(rr3.message));
+    const after3 = await Q.getFulfillments(itA.id);
+    check("hanya satu koordinator per item", after3.filter((f) => f.is_pic === 1).length === 1);
+  }
+  const rr4 = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Nol Uji", qty: 0 }));
+  check("jumlah 0 tanpa label ditolak", rr4.ok === false);
+  const rr5 = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Label Uji", qty_label: "2 karung" }));
+  check("label tanpa angka diterima", rr5.ok === true);
+  const rr6 = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Ribuan Uji", qty: "1.000" }));
+  check("jumlah 1.000 terbaca 1000", rr6.ok === true);
+  const fuls6 = await Q.getFulfillments(itA.id);
+  check("qty tersimpan 1000 bukan 1", fuls6.find((f) => f.person_name === "Ribuan Uji")?.qty === 1000);
+}
+
+console.log("== Resi perangkat: simpan, baca, hapus ==");
+{
+  const R = await import("../src/lib/receipts.ts");
+  const store = new Map();
+  globalThis.window = { localStorage: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  } };
+  check("awal kosong", R.loadReceipts().length === 0);
+  R.saveReceipt({ code: "CGT-AAA111", kind: "infaq", itemName: "Beras" });
+  R.saveReceipt({ code: "CGU-BBB222", kind: "usulan", itemName: "Tenda" });
+  const l1 = R.loadReceipts();
+  check("dua resi tersimpan", l1.length === 2);
+  check("jenis usulan dikenali", l1.find((x) => x.code === "CGU-BBB222").kind === "usulan");
+  R.saveReceipt({ code: "CGT-AAA111", kind: "infaq", itemName: "Beras" });
+  check("kode sama tidak dobel", R.loadReceipts().length === 2);
+  R.removeReceipt("CGT-AAA111");
+  check("hapus satu resi", R.loadReceipts().length === 1 && R.loadReceipts()[0].code === "CGU-BBB222");
+  R.clearReceipts();
+  check("bersihkan semua", R.loadReceipts().length === 0);
+  store.set(R.RECEIPTS_KEY, "{bukan json");
+  check("data rusak tidak membuat crash", R.loadReceipts().length === 0);
+  delete globalThis.window;
 }
 
 console.log("== Fase 4: riwayat status pengajuan infaq ==");
@@ -952,6 +1030,37 @@ console.log("== Informasi & Narahubung: validasi nomor WhatsApp ==");
   check("Aep Saepuloh = 6282127526055", C.contactWaDigits(aep.wa) === "6282127526055");
   check("nomor lama Aep tidak dipakai lagi", !all.some((c) => C.contactWaDigits(c.wa) === "628212752055"));
   check("semua nomor 12–14 digit", digits.every((d) => d.length >= 12 && d.length <= 14));
+}
+
+console.log("== Barang ringkas, Petir Keikhlasan, dan resi donatur ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const goods = rd("src/components/panitia-goods.tsx");
+  const page = rd("src/app/panitia/barang/page.tsx");
+  const loader = rd("src/components/gavel-loader.tsx");
+  const css = rd("src/app/globals.css");
+
+  check("barang: cari + filter", goods.includes("setQuery") && goods.includes("setFilter"));
+  check("barang: rincian lengkap bisa dibuka", goods.includes("setDetail") && goods.includes("Jumlah disetujui") && goods.includes("Tanggal penerimaan"));
+  check("barang: tetap ada Terima/Batal/PJ/Hapus/WA/Tambah", ["toggleReceivedAction","setPicAction","deleteFulfillmentAction","waFollowUp","addFulfillmentAction"].every((t) => goods.includes(t)));
+  check("barang: progres ganda emas/hijau", goods.includes("CommitBar"));
+  check("barang: hint patungan bertahap", goods.includes("Penyerahan bertahap"));
+  check("barang: tombol tidak bisa dobel klik", goods.includes("useAction") && goods.includes("isBusy"));
+  check("barang: kueri massal bukan per item", page.includes("getFulfillmentsWithContactForEvent") && !page.includes("await getFulfillmentsWithContact(item.id)"));
+
+  check("loader Petir Keikhlasan ada", loader.includes("Petir Keikhlasan") && loader.includes("AnimatedGavel") && loader.includes("Zap"));
+  check("loader dipakai halaman publik", rd("src/app/loading.tsx").includes("GavelLoader"));
+  check("loader dipakai halaman panitia", rd("src/app/panitia/loading.tsx").includes("GavelLoader"));
+  check("CSS animasi petir + gelombang", css.includes("cigatasIkhlasBolt") && css.includes("cigatasIkhlasRing") && css.includes(".animate-ikhlas-bolt"));
+
+  check("resi: helper simpan/baca/hapus", rd("src/lib/receipts.ts").includes("RECEIPTS_KEY") && rd("src/lib/receipts.ts").includes("loadReceipts"));
+  check("resi: disimpan saat infaq berhasil", rd("src/components/help-form.tsx").includes("saveReceipt"));
+  check("resi: disimpan saat usulan berhasil", rd("src/components/proposal-form.tsx").includes("saveReceipt"));
+  check("resi: daftar di halaman lacak", rd("src/app/lacak/page.tsx").includes("MyReceipts"));
+  check("resi: kartu sukses memberi tahu tersimpan", rd("src/components/submission-success.tsx").includes("tersimpan otomatis"));
+  check("multi-item: hint di form lelang", rd("src/components/help-form.tsx").includes("Bisa ikut beberapa item"));
+  check("multi-item: batas 20 per jam", rd("src/lib/spam.ts").includes("MAX_PER_WINDOW = 20"));
 }
 
 console.log("== Logout ==");

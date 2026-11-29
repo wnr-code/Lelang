@@ -344,11 +344,70 @@ button,
   }
 }
 
+/* ---------- "Petir Keikhlasan": loader ketuk palu + kilat ----------
+   Diselaraskan dengan ketukan palu (siklus 2,4s, benturan di ~30%). */
+@keyframes cigatasIkhlasBolt {
+  0%,
+  26%,
+  100% {
+    opacity: 0;
+    scale: 0.5;
+  }
+  30% {
+    opacity: 1;
+    scale: 1.18;
+  }
+  36% {
+    opacity: 0.9;
+    scale: 1;
+  }
+  46% {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
+
+@keyframes cigatasIkhlasRing {
+  0%,
+  27% {
+    opacity: 0;
+    scale: 0.55;
+  }
+  32% {
+    opacity: 0.5;
+    scale: 0.9;
+  }
+  62%,
+  100% {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+@keyframes cigatasIkhlasGlow {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  32% {
+    opacity: 1;
+  }
+}
+
 @layer components {
   .animate-nav-in {
     animation: cigatasNavIn 0.5s var(--ease-emphasized) both;
   }
   .animate-spin-smooth {
     animation: cigatasSpin 0.8s linear infinite;
+  }
+  .animate-ikhlas-bolt {
+    animation: cigatasIkhlasBolt 2.4s ease-out infinite;
+  }
+  .animate-ikhlas-ring {
+    animation: cigatasIkhlasRing 2.4s ease-out infinite;
+  }
+  .animate-ikhlas-glow {
+    animation: cigatasIkhlasGlow 2.4s ease-in-out infinite;
   }
 }

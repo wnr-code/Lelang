@@ -65,6 +65,9 @@ export function SubmissionSuccess({
           <Link href={`/lacak/${code}`} className="btn-primary mt-2 w-full text-xs">
             Lacak {kind === "infaq" ? "Pengajuanku" : "Usulanku"}
           </Link>
+          <p className="mt-2 text-[11px] leading-relaxed text-emerald-700">
+            Resi ini juga tersimpan otomatis di perangkatmu — buka <b>Lacak Bantuan</b> untuk melihatnya lagi kapan saja.
+          </p>
           <button onClick={onClose} className="mt-2 w-full text-center text-xs font-semibold text-emerald-700 hover:underline">
             Tutup
           </button>

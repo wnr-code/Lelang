@@ -2,7 +2,9 @@
 // Berlaku untuk pengajuan infaq (submitHelp) dan usulan item baru (submitProposal).
 import { isSupabaseConfigured, getSupabase, loadSqliteDb, throwIfError, TABLES } from "./supabase";
 
-const MAX_PER_WINDOW = 8;
+// Satu orang boleh ikut banyak item (patungan lintas kebutuhan), jadi batasnya
+// dilonggarkan dari 8 → 20 per jam. Tetap cukup menahan bot.
+const MAX_PER_WINDOW = 20;
 const WINDOW_MS = 60 * 60 * 1000; // 1 jam
 const MIN_FILL_MS = 1200; // manusia butuh >1,2 detik mengisi form
 const MAX_FORM_AGE_MS = 3 * 60 * 60 * 1000; // form kedaluwarsa setelah 3 jam
@@ -44,7 +46,7 @@ export async function checkSpam(formData: FormData, scope: string, contact: stri
   const key = `${scope}:${digits || ip || "anon"}`;
   const count = await readWindow(key);
   if (count >= MAX_PER_WINDOW) {
-    return { ok: false, error: "Terlalu banyak pengajuan dalam waktu dekat. Coba lagi nanti (maks. 8 per jam)." };
+    return { ok: false, error: `Terlalu banyak pengajuan dalam waktu dekat. Coba lagi nanti (maks. ${MAX_PER_WINDOW} per jam).` };
   }
   return { ok: true, key };
 }

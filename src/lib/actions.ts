@@ -677,8 +677,12 @@ export async function addFulfillmentAction(_prev: unknown, formData: FormData): 
   if (!item) return fail("Item tidak ditemukan.");
   let qty: number | null = null;
   if (qtyRaw) {
-    qty = Number(qtyRaw.replace(",", "."));
-    if (!Number.isFinite(qty) || qty < 0) return fail("Jumlah tidak valid.");
+    qty = parseQty(qtyRaw);
+    if (qty == null || qty < 0) return fail("Jumlah tidak valid.");
+  }
+  // Tanpa jumlah positif DAN tanpa label, catatan jadi kosong (dulu qty 0 lolos).
+  if ((qty == null || qty <= 0) && !qtyLabel) {
+    return fail("Isi jumlah lebih dari 0, atau tulis keterangan jumlah (mis. 2 karung).");
   }
   const label = qtyLabel || (qty != null ? `${qty}${item.unit ? " " + item.unit : ""}` : "");
 
@@ -704,17 +708,36 @@ export async function toggleReceivedAction(id: number, received: boolean): Promi
 
 export async function setPicAction(itemId: number, fulfillmentId: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!Number.isFinite(itemId) || itemId <= 0 || !Number.isFinite(fulfillmentId) || fulfillmentId <= 0) {
+    return fail("Data koordinator tidak valid. Muat ulang halaman lalu coba lagi.");
+  }
+  // PENTING: dulu semua is_pic item di-reset lebih dulu, baru target dipasang
+  // dengan syarat item_id cocok. Bila catatan bukan milik item ini (atau sudah
+  // dihapus), koordinator lama hilang tanpa penggantinya — namun tetap dilaporkan
+  // "Penanggung jawab ditetapkan". Sekarang kepemilikan diperiksa lebih dulu.
+  const { getDb } = await loadSqliteDb();
   if (isSupabaseConfigured()) {
     const r = await sbSetPic(itemId, fulfillmentId);
     revalidateAll();
     return r;
   }
-  const { getDb } = await loadSqliteDb();
   const db = getDb();
-  db.prepare("UPDATE fulfillments SET is_pic=0 WHERE item_id=?").run(itemId);
-  db.prepare("UPDATE fulfillments SET is_pic=1 WHERE id=? AND item_id=?").run(fulfillmentId, itemId);
+  const target = db.prepare("SELECT id,item_id,person_name FROM fulfillments WHERE id=?").get(fulfillmentId) as
+    | { id: number; item_id: number; person_name: string }
+    | undefined;
+  if (!target) return fail("Catatan donatur sudah tidak ada. Muat ulang halaman.");
+  if (Number(target.item_id) !== itemId) return fail("Catatan donatur ini bukan milik kebutuhan tersebut. Muat ulang halaman.");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE fulfillments SET is_pic=0 WHERE item_id=?").run(itemId);
+    db.prepare("UPDATE fulfillments SET is_pic=1 WHERE id=?").run(fulfillmentId);
+    db.exec("COMMIT");
+  } catch (e) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw e;
+  }
   revalidateAll();
-  return ok("Penanggung jawab ditetapkan.");
+  return ok(`${target.person_name} ditetapkan sebagai koordinator.`);
 }
 
 export async function deleteFulfillmentAction(id: number): Promise<ActionResult> {
