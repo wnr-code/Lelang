@@ -34,9 +34,12 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   return <BrandMark size={compact ? "sm" : "md"} />;
 }
 
-/** Footer publik: satu blok ringkas (tagline · kredit · sponsor). */
-export function PublicFooter() {
-  return <SiteFooter />;
+/**
+ * Footer publik: tombol Narahubung (isi muncul dari bawah) + blok ringkas.
+ * Halaman yang sudah punya pintu Narahubung sendiri memakai `contact={false}`.
+ */
+export function PublicFooter({ contact = true }: { contact?: boolean } = {}) {
+  return <SiteFooter contact={contact} />;
 }
 
 export function ItemStatusChip({ status }: { status: ItemStatus }) {

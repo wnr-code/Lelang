@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import { FooterContact } from "@/components/footer-contact";
 
 /** Sponsor resmi: aplikasi QuranKu di Google Play. */
 export const SPONSOR_NAME = "QuranKu — Al-Quran Digital";
@@ -17,11 +18,19 @@ export const FOOTER_YEAR = 2026;
  *
  * `pb-24` menyisakan ruang untuk navigasi melayang di HP agar teks tidak
  * tertutup; di layar lebar cukup `sm:pb-8`.
+ *
+ * `contact={false}` mematikan tombol Narahubung pada halaman yang sudah punya
+ * pintunya sendiri, supaya tidak pernah ada dua pintu Narahubung sekaligus.
  */
-export function SiteFooter() {
+export function SiteFooter({ contact = true }: { contact?: boolean } = {}) {
   return (
     <footer className="mt-10 pb-24 sm:pb-8">
       <div className="mx-auto max-w-3xl px-4">
+        {contact && (
+          <div className="mb-5">
+            <FooterContact />
+          </div>
+        )}
         <div className="border-t border-emerald-900/10 pt-5 text-center">
           <p className="text-[13px] font-extrabold leading-snug text-emerald-800">
             {FOOTER_TAGLINE}

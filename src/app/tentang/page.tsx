@@ -197,7 +197,7 @@ export default function TentangPage() {
           </Link>
         </section>
       </main>
-      <PublicFooter />
+      <PublicFooter contact={false} />
     </div>
   );
 }
