@@ -138,8 +138,12 @@ export default async function HomePage() {
             </Link>
           </div>
           <Link href="/informasi" className="card flex items-center gap-3 px-3 py-3 transition hover:shadow-md">
-            <span className="flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-2xl bg-emerald-100">
-              <Megaphone className="h-8 w-8 text-emerald-700" strokeWidth={1.8} />
+            <span className="flex h-[62px] w-[62px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-100">
+              {latestInfo?.image_path ? (
+                <Image src={latestInfo.image_path} alt="" width={124} height={124} className="h-full w-full object-cover" />
+              ) : (
+                <Megaphone className="h-8 w-8 text-emerald-700" strokeWidth={1.8} />
+              )}
             </span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-[15px] font-extrabold text-ink">

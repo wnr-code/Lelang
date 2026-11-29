@@ -137,6 +137,7 @@ export function mapAnnouncement(r: Raw): AnnouncementRow {
     id: Number(r.id),
     title: String(r.title ?? ""),
     body: String(r.body ?? ""),
+    image_path: String(r.image_path ?? ""),
     created_at: normTs(r.created_at) ?? "",
     updated_at: normTs(r.updated_at) ?? normTs(r.created_at) ?? "",
   };

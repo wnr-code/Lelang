@@ -23,7 +23,7 @@ export interface RsvpRow {
 }
 
 export interface ReminderPayload {
-  type: "reminder" | "test";
+  type: "reminder" | "test" | "info";
   title: string;
   body: string;
   url: string;
@@ -230,6 +230,37 @@ export async function sendDueReminders(now = new Date()): Promise<{ checked: num
     }
   }
   return { checked: events.length, sent, failed, events: touched };
+}
+
+/**
+ * Notifikasi push ke SEMUA pelanggan saat informasi/pengumuman baru diterbitkan.
+ * Tanpa eventId → tombol "Buka" (bukan Hadir/Tidak), menuju halaman Informasi.
+ * Best-effort: pelanggan yang sudah tidak valid (gone) dibersihkan.
+ */
+export async function sendAnnouncementPush(ann: { id: number; title: string; body: string; image_path?: string }): Promise<{ sent: number; failed: number }> {
+  const subs = await listSubscriptions();
+  if (subs.length === 0) return { sent: 0, failed: 0 };
+  const keys = await getVapidKeys();
+  const payload: ReminderPayload = {
+    type: "info",
+    title: `📢 ${ann.title || "Informasi Baru Cigatas"}`,
+    body: ann.body.replace(/\s+/g, " ").trim().slice(0, 180),
+    url: "/informasi",
+    image: ann.image_path || "/images/hero-mosque.webp",
+    tag: `info-${ann.id}`,
+  };
+  let sent = 0;
+  let failed = 0;
+  for (const s of subs) {
+    const res = await sendWebPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, keys);
+    if (res.gone) {
+      await removeSubscription(s.endpoint);
+      continue;
+    }
+    if (res.ok) sent++;
+    else failed++;
+  }
+  return { sent, failed };
 }
 
 /** Uji kirim push ke satu langganan (tombol "Coba notifikasi" di pengaturan). */

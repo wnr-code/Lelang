@@ -8,6 +8,7 @@ import type { AnnouncementRow } from "@/lib/types";
 import { relativeTime } from "@/components/ui";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { reportActionError } from "@/lib/action-error";
+import { compressImageForUpload, MAX_UPLOAD_BYTES } from "@/lib/client-image";
 
 function useAction() {
   const [pending, startTransition] = useTransition();
@@ -107,14 +108,20 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
   const { pending, error, run } = useAction();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [removeImage, setRemoveImage] = useState(false);
 
   useEffect(() => {
     if (!sheet) return;
     if (sheet.mode === "edit") { setTitle(sheet.row.title); setBody(sheet.row.body); }
     else { setTitle(""); setBody(""); }
+    setImageFile(null); setImagePreview(""); setRemoveImage(false);
   }, [sheet]);
 
   const editing = sheet?.mode === "edit";
+  const currentImage = sheet?.mode === "edit" ? sheet.row.image_path : "";
+  const previewSrc = imagePreview || (!removeImage ? currentImage : "");
 
   return (
     <BottomSheet open={!!sheet} onClose={onClose} title={editing ? "Edit Informasi" : "Buat Informasi"}>
@@ -127,6 +134,16 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
             fd.set("body", body);
             if (sheet.mode === "edit") fd.set("id", String(sheet.row.id));
             run(async () => {
+              if (imageFile) {
+                const compressed = await compressImageForUpload(imageFile);
+                if (compressed.size > MAX_UPLOAD_BYTES) {
+                  return { ok: false as const, error: "Gambar masih lebih dari 5 MB setelah dikompres. Pilih gambar lebih kecil." };
+                }
+                fd.set("photo", compressed, compressed.name);
+                fd.set("client_compressed", compressed !== imageFile ? "1" : "0");
+              } else if (removeImage) {
+                fd.set("remove_image", "1");
+              }
               const r = sheet.mode === "edit"
                 ? await updateAnnouncementAction(null, fd)
                 : await createAnnouncementAction(null, fd);
@@ -143,7 +160,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
               onChange={(e) => setTitle(e.target.value)}
               maxLength={120}
               className="input py-2.5 text-sm"
-              placeholder="mis. Jadwal Pengajian Bulan Ini"
+              placeholder="mis. Rajaban & Haul Ummi"
             />
           </div>
           <div>
@@ -159,12 +176,38 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
             />
             <p className="mt-1 text-right text-[11px] text-stone-400">{body.length}/1000</p>
           </div>
+          <div>
+            <label className="label">Gambar ilustrasi (opsional)</label>
+            {previewSrc && (
+              <div className="mb-2 flex aspect-[16/9] items-center justify-center overflow-hidden rounded-xl bg-stone-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={previewSrc} alt="Pratinjau gambar informasi" className="h-full w-full object-contain" />
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                setImageFile(f);
+                setImagePreview(f ? URL.createObjectURL(f) : "");
+                setRemoveImage(false);
+              }}
+              className="block w-full text-xs text-stone-500 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-4 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-emerald-700"
+            />
+            {editing && currentImage && !imageFile && (
+              <label className="mt-1.5 flex items-center gap-2 text-[12px] text-stone-500">
+                <input type="checkbox" checked={removeImage} onChange={(e) => setRemoveImage(e.target.checked)} /> Hapus gambar saat ini
+              </label>
+            )}
+            <p className="mt-1 text-[11px] text-stone-400">Maks 5 MB, dikompres otomatis. Tampil di atas isi informasi.</p>
+          </div>
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
           <button type="submit" disabled={pending} className="btn-primary w-full py-3 text-sm">
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {pending ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Terbitkan Informasi"}
           </button>
-          <p className="text-center text-[11px] text-stone-400">Langsung terlihat oleh semua pengunjung tanpa login.</p>
+          <p className="text-center text-[11px] text-stone-400">Langsung terlihat oleh semua pengunjung + notifikasi ke pelanggan.</p>
         </form>
       )}
     </BottomSheet>

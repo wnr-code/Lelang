@@ -164,6 +164,7 @@ create table if not exists public.announcements (
   id bigint generated always as identity primary key,
   title text not null default '',
   body text not null,
+  image_path text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

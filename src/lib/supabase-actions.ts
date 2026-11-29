@@ -456,14 +456,16 @@ export async function sbSetPanitiaWa(wa: string): Promise<Res> {
   return ok("Nomor WhatsApp panitia disimpan.");
 }
 
-export async function sbCreateAnnouncement(title: string, body: string): Promise<Res> {
-  const { error } = await getSupabase().from(TABLES.announcements).insert({ title, body });
+export async function sbCreateAnnouncement(title: string, body: string, imagePath = ""): Promise<Res> {
+  const { data, error } = await getSupabase().from(TABLES.announcements).insert({ title, body, image_path: imagePath }).select("id").single();
   throwIfError(error, "createAnnouncement");
-  return ok("Informasi diterbitkan ke publik.");
+  return ok("Informasi diterbitkan ke publik.", { id: data ? Number(data.id) : undefined });
 }
 
-export async function sbUpdateAnnouncement(id: number, title: string, body: string): Promise<Res> {
-  const { error } = await getSupabase().from(TABLES.announcements).update({ title, body, updated_at: nowISO() }).eq("id", id);
+export async function sbUpdateAnnouncement(id: number, title: string, body: string, imagePath?: string): Promise<Res> {
+  const update: Record<string, unknown> = { title, body, updated_at: nowISO() };
+  if (imagePath !== undefined) update.image_path = imagePath;
+  const { error } = await getSupabase().from(TABLES.announcements).update(update).eq("id", id);
   throwIfError(error, "updateAnnouncement");
   return ok("Informasi diperbarui.");
 }

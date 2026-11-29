@@ -330,15 +330,41 @@ export async function createAnnouncementAction(_prev: unknown, formData: FormDat
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   const { title, body } = readAnnouncementFields(formData);
   if (!body) return fail("Isi informasi tidak boleh kosong.");
-  if (isSupabaseConfigured()) {
-    const r = await sbCreateAnnouncement(title, body);
-    revalidateAll();
-    return r;
+  try {
+    // Gambar ilustrasi opsional (dikompres seperti foto, disimpan prefix "info").
+    let imagePath = "";
+    const file = formData.get("photo");
+    if (file instanceof File && file.size > 0) {
+      const invalid = validatePhotoFile(file);
+      if (invalid) return fail(invalid);
+      const { bytes, mime, ext } = await processPhotoInput(file, formData.get("client_compressed") === "1");
+      imagePath = await storePhotoBytes("info", bytes, mime, ext);
+    }
+    let id = 0;
+    if (isSupabaseConfigured()) {
+      const r = await sbCreateAnnouncement(title, body, imagePath);
+      if (!r.ok) return r;
+      id = r.id ?? 0;
+      revalidateAll();
+    } else {
+      const { getDb } = await loadSqliteDb();
+      const res = getDb().prepare("INSERT INTO announcements (title, body, image_path) VALUES (?, ?, ?)").run(title, body, imagePath);
+      id = Number(res.lastInsertRowid);
+      revalidateAll();
+    }
+    // Notifikasi push ke semua pelanggan (best-effort; gagal push tidak membatalkan info).
+    let pushNote = "";
+    try {
+      const { sendAnnouncementPush } = await import("./push");
+      const pr = await sendAnnouncementPush({ id, title, body, image_path: imagePath });
+      if (pr.sent > 0) pushNote = ` Notifikasi terkirim ke ${pr.sent} perangkat.`;
+    } catch (e) {
+      console.error("push informasi", e);
+    }
+    return ok(`Informasi diterbitkan ke publik.${pushNote}`);
+  } catch (e) {
+    return photoActionError(e);
   }
-  const { getDb } = await loadSqliteDb();
-  getDb().prepare("INSERT INTO announcements (title, body) VALUES (?, ?)").run(title, body);
-  revalidateAll();
-  return ok("Informasi diterbitkan ke publik.");
 }
 
 export async function updateAnnouncementAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
@@ -346,16 +372,44 @@ export async function updateAnnouncementAction(_prev: unknown, formData: FormDat
   const id = Number(formData.get("id"));
   const { title, body } = readAnnouncementFields(formData);
   if (!body) return fail("Isi informasi tidak boleh kosong.");
-  if (isSupabaseConfigured()) {
-    const r = await sbUpdateAnnouncement(id, title, body);
+  try {
+    // Gambar: file baru → simpan; remove_image=1 → hapus; selain itu pertahankan.
+    let imagePath: string | undefined;
+    const file = formData.get("photo");
+    if (file instanceof File && file.size > 0) {
+      const invalid = validatePhotoFile(file);
+      if (invalid) return fail(invalid);
+      const { bytes, mime, ext } = await processPhotoInput(file, formData.get("client_compressed") === "1");
+      imagePath = await storePhotoBytes("info", bytes, mime, ext);
+    } else if (formData.get("remove_image") === "1") {
+      imagePath = "";
+    }
+    if (isSupabaseConfigured()) {
+      const r = await sbUpdateAnnouncement(id, title, body, imagePath);
+      revalidateAll();
+      return r;
+    }
+    const { getDb } = await loadSqliteDb();
+    const db = getDb();
+    let r;
+    if (imagePath !== undefined) {
+      const old = db.prepare("SELECT image_path FROM announcements WHERE id=?").get(id) as { image_path: string } | undefined;
+      if (old?.image_path.startsWith("/api/uploads/")) {
+        const fs = await import("node:fs");
+        const path = await import("node:path");
+        const p = path.join(process.cwd(), "data", "uploads", path.basename(old.image_path));
+        if (fs.existsSync(p)) fs.unlinkSync(p);
+      }
+      r = db.prepare("UPDATE announcements SET title=?, body=?, image_path=?, updated_at=datetime('now') WHERE id=?").run(title, body, imagePath, id);
+    } else {
+      r = db.prepare("UPDATE announcements SET title=?, body=?, updated_at=datetime('now') WHERE id=?").run(title, body, id);
+    }
+    if (r.changes === 0) return fail("Informasi tidak ditemukan.");
     revalidateAll();
-    return r;
+    return ok("Informasi diperbarui.");
+  } catch (e) {
+    return photoActionError(e);
   }
-  const { getDb } = await loadSqliteDb();
-  const r = getDb().prepare("UPDATE announcements SET title=?, body=?, updated_at=datetime('now') WHERE id=?").run(title, body, id);
-  if (r.changes === 0) return fail("Informasi tidak ditemukan.");
-  revalidateAll();
-  return ok("Informasi diperbarui.");
 }
 
 export async function deleteAnnouncementAction(id: number): Promise<ActionResult> {
@@ -769,10 +823,10 @@ async function processPhotoInput(file: File, clientCompressed: boolean): Promise
 }
 
 /** Simpan bytes foto ke R2 (produksi) atau filesystem (preview); kembalikan path. */
-async function storePhotoBytes(eventId: number, bytes: Uint8Array, mime: string, ext: string): Promise<string> {
+async function storePhotoBytes(prefix: string, bytes: Uint8Array, mime: string, ext: string): Promise<string> {
   if (isWorkerd()) {
     const { putPhoto } = await import("./storage");
-    const key = `${eventId}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+    const key = `${prefix}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
     await putPhoto(key, bytes, mime);
     return `/api/foto/${key}`;
   }
@@ -811,7 +865,7 @@ export async function uploadPhotoAction(_prev: unknown, formData: FormData): Pro
 
   try {
     const { bytes, mime, ext, note } = await processPhotoInput(file, formData.get("client_compressed") === "1");
-    const filePath = await storePhotoBytes(eventId, bytes, mime, ext);
+    const filePath = await storePhotoBytes(String(eventId), bytes, mime, ext);
     if (isSupabaseConfigured()) {
       const r = await sbInsertPhoto(eventId, caption, filePath);
       revalidateAll();
@@ -852,7 +906,7 @@ export async function updatePhotoAction(_prev: unknown, formData: FormData): Pro
     let newPath: string | undefined;
     if (hasNewFile) {
       const { bytes, mime, ext } = await processPhotoInput(file, formData.get("client_compressed") === "1");
-      newPath = await storePhotoBytes(existing.event_id, bytes, mime, ext);
+      newPath = await storePhotoBytes(String(existing.event_id), bytes, mime, ext);
     }
 
     if (isSupabaseConfigured()) {
