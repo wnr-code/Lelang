@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, ChevronDown, Archive, AlertTriangle } from "lucide-react";
 import { SubmissionStatusChip } from "@/components/ui";
 import { SubmissionCard } from "@/components/panitia-submissions";
+import { ArsipStamp } from "@/components/arsip-stamp";
 import type { SubmissionRow } from "@/lib/types";
 
 type SubWithMeta = SubmissionRow & {
@@ -46,29 +47,39 @@ export function ArchiveNoticeCard({ total, waiting }: { total: number; waiting: 
   );
 }
 
-/** Label besar penanda bagian Arsip, supaya jelas sedang tidak di dasbor aktif. */
+/**
+ * Label besar bagian Arsip: stempel cap karet merah di atas kartu warna kertas.
+ * Stempelnya transparan, jadi menyatu dengan kartu tanpa kotak putih.
+ */
 export function ArchiveBanner({ total, waiting }: { total: number; waiting: number }) {
   return (
-    <div className="mb-4 overflow-hidden rounded-[22px] bg-stone-800 px-4 py-4 text-white">
-      <p className="flex items-center gap-2 text-[26px] font-black leading-none tracking-tight">
-        <span aria-hidden="true">🚫</span> ARSIP
-      </p>
-      <p className="mt-2 text-[12px] leading-relaxed text-stone-300">
+    <div className="mb-5 rounded-[22px] bg-cream px-4 pb-4 pt-6 ring-1 ring-stone-200">
+      <div className="flex justify-center">
+        <ArsipStamp width={206} rotate={-6} />
+      </div>
+      <p className="mt-5 text-center text-[12px] leading-relaxed text-stone-600">
         Kegiatan sudah lewat atau diarsipkan. {total} pengajuan dipisah ke sini supaya dasbor aktif tidak campur aduk.
       </p>
       {waiting > 0 && (
-        <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-2.5 py-1 text-[11.5px] font-extrabold text-stone-900">
+        <p className="mt-2.5 flex items-center justify-center gap-1.5 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[11.5px] font-extrabold text-amber-900">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {waiting} masih menunggu — buka detail untuk menindak
         </p>
       )}
-      <Link
-        href="/panitia/pengajuan"
-        className="press mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[11.5px] font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20"
-      >
-        Kembali ke dasbor aktif <ChevronRight className="h-3.5 w-3.5" />
-      </Link>
+      <div className="mt-3 flex justify-center">
+        <Link
+          href="/panitia/pengajuan"
+          className="press inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11.5px] font-bold text-stone-600 ring-1 ring-stone-200 transition hover:bg-stone-50"
+        >
+          Kembali ke dasbor aktif <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
     </div>
   );
+}
+
+/** Cap kecil untuk kepala tiap kegiatan di daftar arsip. */
+export function ArsipGroupBadge() {
+  return <ArsipStamp width={92} rotate={-5} grunge={false} className="mt-0.5" />;
 }
 
 /**

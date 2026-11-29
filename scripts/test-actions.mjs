@@ -1228,7 +1228,7 @@ console.log("== Footer ringkas: tagline, kredit, tagar + sponsor ==");
   check("judul Lelang Kebaikan Bersama", src.includes('FOOTER_TITLE = "Lelang Kebaikan Bersama"'));
   check("kredit Powered by Cigatas", src.includes("Powered by Cigatas"));
   check("tahun 2026", src.includes("FOOTER_YEAR = 2026"));
-  check("tagar #TongEurunNgaji", src.includes('FOOTER_HASHTAG = "#TongEurunNgaji"') && src.includes("{FOOTER_HASHTAG}"));
+  check("tagar #TongEureunNgaji", src.includes('FOOTER_HASHTAG = "#TongEureunNgaji"') && src.includes("{FOOTER_HASHTAG}"));
   check("label lama Sponsored by sudah diganti", !src.includes("Sponsored by"));
   check("tagar di baris terakhir, setelah kredit", src.indexOf("Powered by Cigatas") < src.indexOf("{FOOTER_HASHTAG}"));
   check("tautan sponsor tetap ada setelah ganti label", src.indexOf("{FOOTER_HASHTAG}") < src.indexOf("{SPONSOR_NAME}"));
@@ -1350,6 +1350,40 @@ console.log("== Narahubung: satu pintu per halaman, isi dari bawah ==");
   check("ContactSheet hanya di /tentang", pemakaiSheet.length === 1 && pemakaiSheet[0].includes("tentang"));
 }
 
+console.log("== Stempel ARSIP & tagar footer ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const st = rd("src/components/arsip-stamp.tsx");
+
+  check("stempel berupa SVG (tajam di semua ukuran)", st.includes("<svg") && st.includes('viewBox="0 0 440 160"'));
+  // Semua rect seluas kanvas harus berada di dalam <mask>, bukan latar terlihat.
+  const blokMask = [...st.matchAll(/<mask[\s\S]*?<\/mask>/g)].map((m) => m[0]).join("");
+  const rectKanvas = (s) => (s.match(/<rect[^>]*width="440" height="160"/g) || []).length;
+  check("latar transparan: rect kanvas hanya di dalam mask", rectKanvas(st) === rectKanvas(blokMask) && rectKanvas(st) > 0);
+  check("tidak ada warna latar pada svg", !st.includes("background"));
+  check("tulisan berupa path, bukan bergantung font", st.includes("ARSIP_PATH") && !st.includes("<text"));
+  check("tidak ada fontFamily pada cap", !st.includes("fontFamily"));
+  check("bentuk huruf tertanam sebagai path", /const ARSIP_PATH =\s*\n?\s*"M/.test(st));
+  check("bintik usang tetap (bukan acak saat render)", st.includes("WEAR_PATH") && !st.includes("Math.random"));
+  check("bingkai ganda cap", (st.match(/<rect /g) || []).length >= 3);
+  check("ikon folder + centang", st.includes("mask") && st.includes("M68 89.5"));
+  check("tekstur usang: noise + lubang", st.includes("feTurbulence") && st.includes("feComposite") && st.includes('operator="out"'));
+  check("tepi kasar seperti karet", st.includes("feDisplacementMap"));
+  check("cap dimiringkan", st.includes("rotate(${rotate}deg)"));
+  check("id filter unik per stempel (anti tabrakan)", st.includes("useId") && st.includes("arsip-worn-${uid}"));
+  check("filter bisa dimatikan untuk cap kecil", st.includes("grunge = true") && st.includes("grunge ? `url(#${filterId})` : undefined"));
+  check("cap kecil memang mematikan filter", rd("src/components/pengajuan-arsip.tsx").includes("grunge={false}"));
+  check("aksesibel: role img + label", st.includes('role="img"') && st.includes('aria-label="Arsip"'));
+
+  const fl = rd("src/components/submission-filters.tsx");
+  check("saklar arsip pakai ikon, bukan emoji", fl.includes('label: "Arsip"') && fl.includes("Icon: Archive") && !fl.includes("🚫"));
+
+  const sf = rd("src/components/site-footer.tsx");
+  check("tagar benar: #TongEureunNgaji", sf.includes('FOOTER_HASHTAG = "#TongEureunNgaji"'));
+  check("typo lama #TongEurunNgaji hilang", !sf.includes("TongEurunNgaji"));
+}
+
 console.log("== Pengajuan: arsip dipisah dari dasbor aktif ==");
 {
   const fs = await import("node:fs");
@@ -1383,11 +1417,13 @@ console.log("== Pengajuan: arsip dipisah dari dasbor aktif ==");
   check("kartu arsip simple dipakai", page.includes("<ArchivedSubmissionCard"));
   check("kartu pintu arsip di dasbor aktif", page.includes("{!wantArchive && <ArchiveNoticeCard"));
   check("satu kueri saja (jumlah tab & daftar cocok)", (page.match(/await getSubmissions\(/g) || []).length === 1);
-  check("grup arsip per kegiatan + sebab", page.includes("archiveReasonLabel") && page.includes("🚫 ARSIP"));
+  check("grup arsip per kegiatan + sebab", page.includes("archiveReasonLabel") && page.includes("<ArsipGroupBadge />"));
 
   const ars = rd("src/components/pengajuan-arsip.tsx");
   check("kartu arsip menuju ?arsip=1", ars.includes('href="/panitia/pengajuan?arsip=1"'));
-  check("label besar ARSIP + emoji", ars.includes("ARSIP") && ars.includes("🚫"));
+  check("label besar berupa stempel grafis", ars.includes("<ArsipStamp") && ars.includes("ArsipStamp width={206}"));
+  check("cap kecil per kegiatan", ars.includes("export function ArsipGroupBadge") && ars.includes("width={92}"));
+  check("emoji larangan tidak dipakai lagi sebagai label", !ars.includes("🚫"));
   check("jumlah menunggu tetap disebut di arsip", ars.includes("masih menunggu"));
   check("fungsi tidak hilang: detail buka kartu penuh", ars.includes("<SubmissionCard sub={sub}") && ars.includes("aria-expanded"));
   check("kartu arsip ringkas (nama + kebutuhan + status)", ars.includes("sub.nickname") && ars.includes("sub.item_name") && ars.includes("<SubmissionStatusChip"));
