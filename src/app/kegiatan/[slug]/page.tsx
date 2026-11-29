@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, ArrowLeft, Clock3 } from "lucide-react";
+import { CalendarDays, MapPin, ArrowLeft, Clock3, ClipboardList } from "lucide-react";
 import { PublicFooter, ProgressBar, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { AuctionBoard } from "@/components/auction-board";
@@ -62,6 +62,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </div>
               <ProgressBar value={progress.fulfilled} max={progress.total} />
             </div>
+            <Link href={`/rekap/${event.slug}`} className="btn-secondary mt-4 w-full py-2.5 text-xs">
+              <ClipboardList className="h-4 w-4" /> Lihat Rekap Pemenuhan
+            </Link>
           </div>
         </section>
 

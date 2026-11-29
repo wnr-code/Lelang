@@ -69,7 +69,7 @@ export default async function PanitiaPengaturanPage() {
           <li>• Status pengajuan: Menunggu konfirmasi → Disetujui / Perlu konfirmasi / Ditolak → Selesai. Setiap perubahan tercatat di riwayat status.</li>
           <li>• Form publik dilindungi anti-spam (honeypot, jebakan waktu, batas 8 pengajuan/jam) tanpa memaksa akun.</li>
           <li>• Sisa barang: Disimpan, Digunakan untuk kegiatan berikutnya, Ditukar, Dijual kembali, Disalurkan.</li>
-          <li>• Foto dokumentasi maksimal <b>2 MB</b>, dikompres otomatis ke WebP.</li>
+          <li>• Foto dokumentasi maksimal <b>5 MB</b>, dikompres otomatis ke WebP.</li>
           <li>• Tidak ada nominal uang yang ditampilkan ke publik.</li>
           <li>• Sisa barang dicatat permanen dan tidak hilang dari riwayat.</li>
         </ul>

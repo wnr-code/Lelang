@@ -9,8 +9,9 @@ import {
 import { isPanitia } from "@/lib/auth";
 import {
   getDashboardCounts, getActiveEvents, getAllEvents, getSubmissions, getProposals,
-  getItemsWithStatus, getFulfillmentsForEvent,
+  getItemsWithStatus, getFulfillmentsForEvent, getLatestInfo,
 } from "@/lib/queries";
+import { LatestInfoForm } from "@/components/latest-info-form";
 import { Avatar, SubmissionStatusChip, ProposalStatusChip, relativeTime, formatDate } from "@/components/ui";
 import { ProgressStepper } from "@/components/progress-stepper";
 import { DashboardEventActions } from "@/components/dashboard-event-actions";
@@ -38,6 +39,7 @@ export default async function PanitiaDashboard() {
   if (!(await isPanitia())) redirect("/panitia/login");
 
   const counts = await getDashboardCounts();
+  const latestInfo = await getLatestInfo();
   const active = await getActiveEvents();
   const event = active[0] ?? (await getAllEvents())[0];
 
@@ -125,6 +127,20 @@ export default async function PanitiaDashboard() {
         <Stat icon={TrendingUp} label="Terpenuhi" value={`${percent}%`} caption={`${fulfilled}/${totalItems} item`} tile="bg-emerald-50" ic="text-emerald-700" />
         <Stat icon={PackageCheck} label="Diterima Fisik" value={receivedCount} caption="sudah diterima" tile="bg-amber-50" ic="text-amber-500" />
       </div>
+
+      {/* Informasi terbaru untuk publik (beranda & halaman Informasi) */}
+      <section className="card px-5 py-5">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-extrabold text-ink">
+          <Megaphone className="h-4 w-4 text-emerald-700" /> Informasi Terbaru
+        </h2>
+        <p className="mb-3 text-[12px] leading-relaxed text-stone-500">
+          Tulis pengumuman singkat yang langsung tampil di beranda & halaman Informasi publik — tanpa perlu login anggota.
+        </p>
+        <LatestInfoForm initial={latestInfo.text} />
+        {latestInfo.updatedAt && (
+          <p className="mt-2 text-[11px] text-stone-400">Terakhir diperbarui {relativeTime(latestInfo.updatedAt)}.</p>
+        )}
+      </section>
 
       {/* Usulan menunggu persetujuan */}
       {counts.proposalsPending > 0 && (

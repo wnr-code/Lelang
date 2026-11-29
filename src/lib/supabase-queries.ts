@@ -12,6 +12,7 @@ import {
   normTs,
 } from "./mappers";
 import { computeItemsWithStatus } from "./item-status";
+import { parseLatestInfo, LATEST_INFO_KEY, type LatestInfo } from "./latest-info";
 import type {
   EventRow,
   ItemRow,
@@ -357,4 +358,10 @@ export async function sbGetPanitiaWa(): Promise<string> {
   const { data, error } = await getSupabase().from(TABLES.app_settings).select("value").eq("key", "panitia_wa").maybeSingle();
   throwIfError(error, "getPanitiaWa");
   return data?.value ? String(data.value) : "";
+}
+
+export async function sbGetLatestInfo(): Promise<LatestInfo> {
+  const { data, error } = await getSupabase().from(TABLES.app_settings).select("value").eq("key", LATEST_INFO_KEY).maybeSingle();
+  throwIfError(error, "getLatestInfo");
+  return parseLatestInfo(data?.value ? String(data.value) : null);
 }
