@@ -928,7 +928,7 @@ console.log("== Informasi & Narahubung: validasi nomor WhatsApp ==");
     "Jono Sujono": "6285320199545",
     "Zainal Arifin": "6282321911113",
     "Ust. Asep Hidayat": "6282295184841",
-    "Aep Saepuloh": "628212752055",
+    "Aep Saepuloh": "6282127526055",
     "Ust. Dedi / Adi": "6289602851888",
     "Enur & Pian": "6285322068937",
     "Ade Nurman": "6285220512080",
@@ -947,6 +947,11 @@ console.log("== Informasi & Narahubung: validasi nomor WhatsApp ==");
   check("validasi tolak nomor pendek", C.isValidWa("62812") === false && C.contactWaLink("0812") === "");
   check("validasi terima nomor benar", C.isValidWa("6281321772790") === true);
   check("pesan awal sopan", C.CONTACT_MESSAGE.startsWith("Assalamu'alaikum"));
+  // Koreksi nomor Aep Saepuloh: dulu 628212752055 (kurang satu digit), kini 6282127526055.
+  const aep = all.find((c) => c.name === "Aep Saepuloh");
+  check("Aep Saepuloh = 6282127526055", C.contactWaDigits(aep.wa) === "6282127526055");
+  check("nomor lama Aep tidak dipakai lagi", !all.some((c) => C.contactWaDigits(c.wa) === "628212752055"));
+  check("semua nomor 12–14 digit", digits.every((d) => d.length >= 12 && d.length <= 14));
 }
 
 console.log("== Logout ==");

@@ -59,10 +59,12 @@ function SubHeading({ children }: { children: React.ReactNode }) {
  * Informasi & Narahubung — direktori kontak pengurus & penghubung wilayah.
  * Statis (tanpa database); tiap tombol WhatsApp menuju nomor orangnya sendiri.
  */
-export function ContactDirectory() {
+export function ContactDirectory({ embedded = false }: { embedded?: boolean } = {}) {
   return (
-    <section className="mb-8">
-      <h2 className="text-xs font-extrabold uppercase tracking-widest text-stone-400">Informasi &amp; Narahubung</h2>
+    <section className={embedded ? "" : "mb-8"}>
+      {!embedded && (
+        <h2 className="text-xs font-extrabold uppercase tracking-widest text-stone-400">Informasi &amp; Narahubung</h2>
+      )}
       <p className="mt-2 text-xs leading-relaxed text-stone-500">
         Untuk pertanyaan, informasi, maupun koordinasi terkait kegiatan dan bantuan Lelang Kebaikan Cigatas,
         silakan menghubungi narahubung berikut sesuai kebutuhan dan wilayah masing-masing.

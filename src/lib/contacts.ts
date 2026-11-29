@@ -32,7 +32,7 @@ export const PENGHUBUNG_WILAYAH: RegionGroup[] = [
     region: "Ciamis",
     contacts: [
       { name: "Ust. Asep Hidayat", wa: "+62 822-9518-4841" },
-      { name: "Aep Saepuloh", wa: "08212752055" },
+      { name: "Aep Saepuloh", wa: "+62 821-2752-6055" },
     ],
   },
   {

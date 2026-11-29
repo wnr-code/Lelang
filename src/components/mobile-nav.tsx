@@ -11,13 +11,17 @@ const ITEMS = [
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
-/** Navigasi bawah anggota (Android). Sembunyi di area panitia. */
+/**
+ * Navigasi bawah anggota — pil melayang ala Android terbaru.
+ * Pil aktif tumbuh dari tengah, ikon terangkat halus, ketukan langsung merespons.
+ * Sembunyi di area panitia (panitia punya navigasi sendiri).
+ */
 export function MobileNav() {
   const pathname = usePathname();
   if (pathname.startsWith("/panitia")) return null;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-900/10 bg-white/95 backdrop-blur sm:hidden">
-      <div className="mx-auto flex max-w-3xl items-stretch justify-around px-1">
+    <nav className="nav-float sm:hidden" aria-label="Navigasi utama">
+      <div className="nav-shell">
         {ITEMS.map(({ href, label, icon: Icon }) => {
           const active =
             href === "/"
@@ -29,11 +33,15 @@ export function MobileNav() {
             <Link
               key={href}
               href={href}
-              className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-bold transition ${active ? "text-emerald-700" : "text-stone-400"}`}
+              aria-current={active ? "page" : undefined}
+              className={`nav-item ${active ? "text-emerald-800" : "text-stone-400"}`}
             >
-              <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.9} />
-              {label}
-              <span className={`h-[3px] w-7 rounded-full ${active ? "bg-emerald-600" : "bg-transparent"}`} />
+              <span className={`nav-pill ${active ? "opacity-100 scale-100" : "opacity-0 scale-50"}`} aria-hidden="true" />
+              <Icon
+                className={`nav-icon h-[21px] w-[21px] ${active ? "scale-110 -translate-y-px" : "scale-100"}`}
+                strokeWidth={active ? 2.4 : 1.9}
+              />
+              <span className="relative leading-none">{label}</span>
             </Link>
           );
         })}
