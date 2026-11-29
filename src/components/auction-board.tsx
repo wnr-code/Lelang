@@ -52,7 +52,7 @@ export function AuctionBoard({
 
   // Kebutuhan tanpa PJ & belum terpenuhi → sorotan paling atas.
   const needCoordinator = useMemo(
-    () => auctionSort(items.filter((i) => !i.pic_name && i.status !== "fulfilled")),
+    () => auctionSort(items.filter((i) => !i.pic_name && i.status !== "fulfilled" && i.status !== "closed")),
     [items]
   );
 

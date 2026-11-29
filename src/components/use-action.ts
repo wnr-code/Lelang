@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { reportActionError } from "@/lib/action-error";
 
@@ -16,14 +16,20 @@ type Res = { ok: boolean; error?: string; message?: string };
  */
 export function useAction() {
   const [pending, startTransition] = useTransition();
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  // Kumpulan key yang sedang sibuk, bukan satu key. Dulu aksi kedua menimpa key
+  // aksi pertama, lalu selesainya aksi pertama menghapus spinner aksi kedua —
+  // tombol terlihat "diam" padahal masih memproses (dan bisa ditekan lagi).
+  const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const busyRef = useRef<Set<string>>(new Set());
   const [error, setError] = useState("");
   const router = useRouter();
 
   function run(fn: () => Promise<Res>, onOk?: () => void, key = "default") {
-    if (busyKey === key) return; // cegah ketuk ganda pada tombol yang sama
+    // ref diperiksa lebih dulu: ketuk ganda dalam satu frame belum sempat re-render.
+    if (busyRef.current.has(key)) return;
+    busyRef.current.add(key);
     setError("");
-    setBusyKey(key);
+    setBusyKeys(new Set(busyRef.current));
     startTransition(async () => {
       try {
         const res = await fn();
@@ -35,11 +41,12 @@ export function useAction() {
       } catch (e) {
         setError(reportActionError(e));
       } finally {
-        setBusyKey(null);
+        busyRef.current.delete(key);
+        setBusyKeys(new Set(busyRef.current));
       }
     });
   }
 
-  const isBusy = (key = "default") => busyKey === key;
-  return { pending, error, run, setError, isBusy, busyKey };
+  const isBusy = (key = "default") => busyKeys.has(key);
+  return { pending, error, run, setError, isBusy, busyKey: busyKeys.values().next().value ?? null };
 }

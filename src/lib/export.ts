@@ -26,7 +26,7 @@ export interface ExportData {
   scope: ExportScope;
   scopeLabel: string;
   rows: ExportRow[];
-  summary: { total: number; fulfilled: number; process: number; open: number };
+  summary: { total: number; fulfilled: number; process: number; open: number; closed: number };
   generatedAt: string;
   /** "public" = rekap untuk anggota (tanpa login), "admin" = laporan panitia. */
   variant?: "admin" | "public";
@@ -89,6 +89,7 @@ export async function buildExportData(eventId: number, scope: ExportScope): Prom
     fulfilled: items.filter((i) => i.status === "fulfilled").length,
     process: items.filter((i) => i.status === "process").length,
     open: items.filter((i) => i.status === "open").length,
+    closed: items.filter((i) => i.status === "closed").length,
   };
 
   let filtered: ItemWithStatus[] = items;
@@ -202,7 +203,7 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
   ws.getCell("C4").alignment = { vertical: "middle", horizontal: "left" };
 
   ws.mergeCells("A5:K5");
-  ws.getCell("A5").value = `Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka (dari ${data.summary.total} item)  ·  PJ = Penanggung Jawab`;
+  ws.getCell("A5").value = `Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka${data.summary.closed ? ` · ${data.summary.closed} ditutup` : ""} (dari ${data.summary.total} item)  ·  PJ = Penanggung Jawab`;
   ws.getCell("A5").font = { size: 10, color: { argb: "FF78716C" } };
   ws.getCell("A5").alignment = { vertical: "middle", horizontal: "left" };
 
@@ -227,7 +228,7 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
     });
     row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
     const statusCell = row.getCell(9);
-    const color = r.status === "Terpenuhi" ? "FF047857" : r.status === "Dalam proses" ? "FFB45309" : "FF0369A1";
+    const color = r.status === "Terpenuhi" ? "FF047857" : r.status === "Dalam proses" ? "FFB45309" : r.status === "Ditutup" ? "FF78716C" : "FF0369A1";
     statusCell.font = { bold: true, color: { argb: color } };
     // Tinggi baris dibiarkan otomatis agar teks wrap tidak terpotong (Excel auto-fit saat dibuka).
   });
@@ -357,7 +358,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
   drawText("Korwil Cigatas · Bersama dalam Kebaikan", tx, 58, { f: oblique, size: 9, color: muted, maxW: tw });
   drawText(`${data.event.title} — ${data.scopeLabel}`, tx, 74, { f: bold, size: 12, color: ink, maxW: tw });
   drawText(`Tanggal kegiatan: ${fmtDate(data.event.event_date)}${data.event.location ? "  ·  " + data.event.location : ""}`, M, 104, { size: 9, color: muted, maxW: pageW });
-  drawText(`${isPublic ? "Rekap publik · " : ""}Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka (dari ${data.summary.total} item)`, M, 117, { size: 9, color: muted, maxW: pageW });
+  drawText(`${isPublic ? "Rekap publik · " : ""}Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka${data.summary.closed ? ` · ${data.summary.closed} ditutup` : ""} (dari ${data.summary.total} item)`, M, 117, { size: 9, color: muted, maxW: pageW });
   // Keterangan singkatan supaya kolom "PJ" tetap jelas di dokumen cetak.
   drawText("PJ = Penanggung Jawab", M, 129, { f: oblique, size: 8, color: muted, maxW: pageW });
 
@@ -400,7 +401,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
     cols.forEach((c, ci) => {
       const isStatus = ci === 8;
       const color = isStatus
-        ? r.status === "Terpenuhi" ? rgb(0.016, 0.47, 0.34) : r.status === "Dalam proses" ? rgb(0.706, 0.325, 0.035) : rgb(0.012, 0.41, 0.63)
+        ? r.status === "Terpenuhi" ? rgb(0.016, 0.47, 0.34) : r.status === "Dalam proses" ? rgb(0.706, 0.325, 0.035) : r.status === "Ditutup" ? rgb(0.47, 0.44, 0.42) : rgb(0.012, 0.41, 0.63)
         : ink;
       drawCellLines(lines[ci], x, y, c.w, { f: cellFont(ci), color, align: c.align });
       x += c.w;

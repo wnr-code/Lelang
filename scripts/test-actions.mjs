@@ -1113,6 +1113,110 @@ console.log("== Label PJ: singkat, keterangan tersembunyi, tanpa kata Koordinato
   check("node:sqlite tidak dimuat di jalur Supabase", /if \(isSupabaseConfigured\(\)\)[\s\S]{0,220}const \{ getDb \} = await loadSqliteDb\(\)/.test(rd("src/lib/actions.ts")));
 }
 
+console.log("== Audit menyeluruh: parser, id hantu, FK, dan logika status ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const items = await Q.getItemsWithStatus(1);
+  const itB = items.find((i) => i.kind === "barang" && i.is_open) || items[0];
+
+  // --- Parser jumlah harus sama dengan target/rekap di SEMUA form ---
+  for (const [raw, want] of [["1.000", 1000], ["1.234,5", 1234.5], ["2,5", 2.5], ["1000", 1000]]) {
+    const rr = await A.submitHelpAction(null, fd({ item_id: itB.id, nickname: "Parse " + raw, qty: raw, unit: "Pcs", contact: "0812" + String(Math.floor(Math.random() * 90000000) + 10000000) }));
+    check(`submitHelp "${raw}" terbaca ${want}`, rr.ok === true && (await Q.getSubmissionByCode(rr.code)).qty === want);
+  }
+  const rp = await A.submitProposalAction(null, fd({ event_id: 1, name: "Parse Usulan", nickname: "Penguji", qty: "1.000", unit: "Pcs", contact: "0813" + String(Math.floor(Math.random() * 90000000) + 10000000) }));
+  check("submitProposal 1.000 = 1000", rp.ok === true && getDb().prepare("SELECT qty FROM item_proposals WHERE track_code=?").get(rp.code).qty === 1000);
+  const rs = await A.addSurplusAction(null, fd({ event_id: 1, item_name: "Sisa Parse", qty: "1.000", decision: "disimpan" }));
+  check("addSurplus 1.000 = 1000", rs.ok === true && getDb().prepare("SELECT qty FROM surplus WHERE item_name='Sisa Parse'").get().qty === 1000);
+
+  // --- Id hantu / NaN tidak boleh lapor sukses ---
+  const ghost = [
+    ["updateEvent", () => A.updateEventAction(null, fd({ id: 999999, title: "Hantu" }))],
+    ["setEventStatus", () => A.setEventStatusAction(999999, "active")],
+    ["deleteEvent", () => A.deleteEventAction(999999)],
+    ["updateProposal", () => A.updateProposalAction(null, fd({ id: 999999, name: "Hantu" }))],
+    ["deleteAnnouncement", () => A.deleteAnnouncementAction(999999)],
+    ["updateSurplus", () => A.updateSurplusAction(null, fd({ id: 999999, decision: "disimpan" }))],
+    ["deleteSurplus", () => A.deleteSurplusAction(999999)],
+    ["deletePhoto", () => A.deletePhotoAction(999999)],
+  ];
+  for (const [n, fn] of ghost) check(`${n} id hantu ditolak`, (await fn()).ok === false);
+  const nans = [
+    ["deleteSurplus", () => A.deleteSurplusAction(NaN)],
+    ["deletePhoto", () => A.deletePhotoAction(NaN)],
+    ["deleteAnnouncement", () => A.deleteAnnouncementAction(NaN)],
+    ["setEventStatus", () => A.setEventStatusAction(NaN, "active")],
+    ["deleteEvent", () => A.deleteEventAction(NaN)],
+  ];
+  for (const [n, fn] of nans) check(`${n} NaN ditolak`, (await fn()).ok === false);
+
+  // --- addSurplus: dulu FOREIGN KEY / CHECK mentah (aplikasi tampak crash) ---
+  check("addSurplus event hantu ditolak ramah", (await A.addSurplusAction(null, fd({ event_id: 999999, item_name: "X", decision: "disimpan" }))).ok === false);
+  check("addSurplus item hantu ditolak ramah", (await A.addSurplusAction(null, fd({ event_id: 1, item_id: 999999, item_name: "X", decision: "disimpan" }))).ok === false);
+  check("addSurplus kondisi ngawur ditolak", (await A.addSurplusAction(null, fd({ event_id: 1, item_name: "X", condition: "ngawur", decision: "disimpan" }))).ok === false);
+  const otherEvItem = getDb().prepare("SELECT id FROM items WHERE event_id<>1 LIMIT 1").get();
+  if (otherEvItem) check("addSurplus item beda kegiatan ditolak", (await A.addSurplusAction(null, fd({ event_id: 1, item_id: otherEvItem.id, item_name: "X", decision: "disimpan" }))).ok === false);
+
+  // --- donor_count = orang unik, bukan jumlah catatan penyerahan ---
+  const itD = items[0];
+  const before = (await Q.getItemsWithStatus(1)).find((i) => i.id === itD.id);
+  for (let i = 0; i < 3; i++) await A.addFulfillmentAction(null, fd({ item_id: itD.id, person_name: "Bertahap Uji", qty: 2 }));
+  const after = (await Q.getItemsWithStatus(1)).find((i) => i.id === itD.id);
+  const rows = await Q.getFulfillments(itD.id);
+  const uniq = new Set(rows.map((f) => f.person_name.trim().toLowerCase())).size;
+  check("donor_count = orang unik", after.donor_count === uniq);
+  check("delivery_count = jumlah catatan", after.delivery_count === rows.length);
+  check("penyerahan bertahap tidak menambah jumlah orang", after.donor_count === before.donor_count + 1 && after.delivery_count === before.delivery_count + 3);
+  {
+    const IS = await import("../src/lib/item-status.ts");
+    const row = { id: 1, event_id: 1, kind: "barang", category: "sembako", name: "Uji", target_qty: 10, target_label: "10 Kg", unit: "Kg", note: "", sort_order: 1, is_open: 1, created_at: "" };
+    const ful = (id, nama) => ({ id, item_id: 1, submission_id: null, person_name: nama, qty: 1, qty_label: "", note: "", received: 0, received_at: null, is_pic: 0, created_at: "2026-01-01 00:00:00" });
+    const r = IS.computeItemsWithStatus([row], [ful(1, "Budi"), ful(2, "budi "), ful(3, "BUDI"), ful(4, "Sari")], [])[0];
+    check("nama sama beda huruf besar/spasi = satu orang", r.donor_count === 2);
+    check("catatan tetap 4 penyerahan", r.delivery_count === 4);
+    check("target 0 tidak otomatis terpenuhi", IS.deriveItemStatus({ is_open: 1, target_qty: 0 }, 0, 0) === "open");
+    check("tanpa target & tanpa donatur = open", IS.deriveItemStatus({ is_open: 1, target_qty: null }, 0, 0) === "open");
+    check("closed dengan penerimaan = fulfilled", IS.deriveItemStatus({ is_open: 0, target_qty: 10 }, 4, 1) === "fulfilled");
+    check("closed tanpa penerimaan = closed", IS.deriveItemStatus({ is_open: 0, target_qty: 10 }, 0, 3) === "closed");
+  }
+
+  // --- Item ditutup tanpa penerimaan tidak boleh mengaku terpenuhi ---
+  const zero = (await Q.getItemsWithStatus(1)).find((i) => i.received_qty === 0 && i.is_open);
+  if (zero) {
+    await A.toggleItemOpenAction(zero.id, false);
+    const closed = (await Q.getItemsWithStatus(1)).find((i) => i.id === zero.id);
+    check("ditutup tanpa penerimaan = closed", closed.status === "closed");
+    check("closed tidak dihitung terpenuhi", (await Q.getEventProgress(1)).fulfilled === (await Q.getItemsWithStatus(1)).filter((i) => i.status === "fulfilled").length);
+    await A.toggleItemOpenAction(zero.id, true);
+    check("dibuka lagi kembali bukan closed", (await Q.getItemsWithStatus(1)).find((i) => i.id === zero.id).status !== "closed");
+  }
+
+  // --- Usulan yang sudah diputuskan tidak boleh diubah (riwayat) ---
+  const decided = getDb().prepare("SELECT id,name FROM item_proposals WHERE status!='pending' LIMIT 1").get();
+  if (decided) {
+    const rr = await A.updateProposalAction(null, fd({ id: decided.id, name: "DIUBAH SETELAH PUTUS" }));
+    check("usulan sudah diputuskan tidak bisa diubah", rr.ok === false);
+    check("nama usulan riwayat tetap", getDb().prepare("SELECT name FROM item_proposals WHERE id=?").get(decided.id).name === decided.name);
+  }
+
+  // --- Kode: transaksi & parity Supabase ---
+  const act = rd("src/lib/actions.ts");
+  const sbAct = rd("src/lib/supabase-actions.ts");
+  check("decideProposal SQLite pakai transaksi", /decideProposalAction[\s\S]{0,4000}BEGIN IMMEDIATE/.test(act));
+  check("sbDecideProposal syarat status pending", sbAct.includes('.eq("status", "pending")'));
+  check("sbDecideProposal menarik item bila kalah race", sbAct.includes("batalkan item ganda"));
+  check("Supabase delete pakai select id (deteksi 0 baris)", (sbAct.match(/\.delete\(\)\.eq\("id", [^)]*\)\.select\("id"\)/g) || []).length >= 3);
+  check("node:sqlite tidak dimuat sebelum cabang Supabase", !/const \{ getDb \} = await loadSqliteDb\(\);\s*\n\s*if \(isSupabaseConfigured\(\)\)/.test(act));
+  check("push/test dibatasi rate", rd("src/app/api/push/test/route.ts").includes('checkPublicDownload("push-test"'));
+  check("uploads tolak nama tanpa alfanumerik", rd("src/app/api/uploads/[name]/route.ts").includes('!/[a-zA-Z0-9]/.test(name)'));
+  check("foto tolak segmen ..", rd("src/app/api/foto/[...key]/route.ts").includes('seg === ".."'));
+  check("useAction pakai kumpulan key sibuk", rd("src/components/use-action.ts").includes("busyRef") && rd("src/components/use-action.ts").includes("busyKeys"));
+  check("dashboard members SQLite trim+lower", rd("src/lib/queries.ts").includes("COUNT(DISTINCT LOWER(TRIM(nickname)))"));
+  check("normalizeWa tangani nomor tanpa 0", rd("src/lib/wa.ts").includes('d.startsWith("8")'));
+  check("export summary memuat closed", rd("src/lib/export.ts").includes("closed: items.filter"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));

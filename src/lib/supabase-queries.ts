@@ -348,6 +348,25 @@ export async function sbGetDashboardCounts(): Promise<{
   return { pending, active, archived, unresolvedSurplus, members, items, proposalsPending };
 }
 
+/** Keberadaan baris — dipakai agar aksi tidak melapor sukses palsu saat id keliru. */
+export async function sbSurplusExists(id: number): Promise<boolean> {
+  const { data, error } = await getSupabase().from(TABLES.surplus).select("id").eq("id", id).maybeSingle();
+  throwIfError(error, "surplusExists");
+  return !!data;
+}
+
+export async function sbAnnouncementExists(id: number): Promise<boolean> {
+  const { data, error } = await getSupabase().from(TABLES.announcements).select("id").eq("id", id).maybeSingle();
+  throwIfError(error, "announcementExists");
+  return !!data;
+}
+
+export async function sbGetProposalById(id: number): Promise<ItemProposalRow | undefined> {
+  const { data, error } = await getSupabase().from(TABLES.item_proposals).select("*").eq("id", id).maybeSingle();
+  throwIfError(error, "getProposalById");
+  return data ? mapProposal(data) : undefined;
+}
+
 // ---------- Usulan item baru (proposal) ----------
 
 export type ProposalJoined = ItemProposalRow & { event_title: string; event_slug: string };

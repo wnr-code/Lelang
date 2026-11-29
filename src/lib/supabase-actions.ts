@@ -98,11 +98,13 @@ export async function sbUpdateEvent(p: {
   location: string;
   eventTime: string | null;
 }): Promise<Res> {
-  const { error } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from(TABLES.events)
     .update({ title: p.title, description: p.description, event_date: p.eventDate || null, location: p.location, event_time: p.eventTime })
-    .eq("id", p.id);
+    .eq("id", p.id)
+    .select("id");
   throwIfError(error, "updateEvent");
+  if (!data || data.length === 0) return fail("Kegiatan sudah tidak ada. Muat ulang halaman.");
   return ok("Kegiatan diperbarui.");
 }
 
@@ -122,8 +124,9 @@ export async function sbSetEventStatus(id: number, status: string): Promise<Res>
 }
 
 export async function sbDeleteEvent(id: number): Promise<Res> {
-  const { error } = await getSupabase().from(TABLES.events).delete().eq("id", id);
+  const { data, error } = await getSupabase().from(TABLES.events).delete().eq("id", id).select("id");
   throwIfError(error, "deleteEvent");
+  if (!data || data.length === 0) return fail("Kegiatan sudah tidak ada. Muat ulang halaman.");
   return ok("Kegiatan dihapus.");
 }
 
@@ -276,7 +279,7 @@ export async function sbUpdateSurplus(p: {
   picName: string;
   outcome: string;
 }): Promise<Res> {
-  const { error } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from(TABLES.surplus)
     .update({
       decision: p.decision,
@@ -285,14 +288,17 @@ export async function sbUpdateSurplus(p: {
       outcome: p.outcome,
       resolved_at: p.outcome ? nowISO() : null,
     })
-    .eq("id", p.id);
+    .eq("id", p.id)
+    .select("id");
   throwIfError(error, "updateSurplus");
+  if (!data || data.length === 0) return fail("Catatan sisa sudah tidak ada. Muat ulang halaman.");
   return ok("Keputusan sisa barang diperbarui.");
 }
 
 export async function sbDeleteSurplus(id: number): Promise<Res> {
-  const { error } = await getSupabase().from(TABLES.surplus).delete().eq("id", id);
+  const { data, error } = await getSupabase().from(TABLES.surplus).delete().eq("id", id).select("id");
   throwIfError(error, "deleteSurplus");
+  if (!data || data.length === 0) return fail("Catatan sisa sudah tidak ada. Muat ulang halaman.");
   return ok("Catatan dihapus.");
 }
 
@@ -345,6 +351,7 @@ export async function sbDeletePhoto(id: number): Promise<Res> {
   const { data, error } = await sb.from(TABLES.photos).select("*").eq("id", id).maybeSingle();
   throwIfError(error, "deletePhoto(baca)");
   if (data) await removeStoredPhotoObject(mapPhoto(data).file_path);
+  if (!data) return fail("Foto sudah tidak ada. Muat ulang halaman.");
   const { error: delErr } = await sb.from(TABLES.photos).delete().eq("id", id);
   throwIfError(delErr, "deletePhoto");
   return ok("Foto dihapus.");
@@ -401,11 +408,13 @@ export async function sbUpdateProposal(p: {
   category: "sembako" | "barang" | "tenaga" | "lainnya";
   note: string;
 }): Promise<Res> {
-  const { error } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from(TABLES.item_proposals)
     .update({ name: p.name, qty: p.qty, qty_label: p.qtyLabel, unit: p.unit, category: p.category, note: p.note })
-    .eq("id", p.id);
+    .eq("id", p.id)
+    .select("id");
   throwIfError(error, "updateProposal");
+  if (!data || data.length === 0) return fail("Usulan sudah tidak ada. Muat ulang halaman.");
   return ok("Usulan diperbarui.");
 }
 
@@ -449,11 +458,22 @@ export async function sbDecideProposal(p: {
     if (!itemRes.ok) return itemRes;
     approvedItemId = itemRes.id ?? null;
   }
-  const { error: upErr } = await sb
+  // Syarat status masih pending: dua panitia yang menekan bersamaan tidak boleh
+  // sama-sama membuat item. Yang kalah harus menarik kembali item buatannya.
+  const { data: decided, error: upErr } = await sb
     .from(TABLES.item_proposals)
     .update({ status: p.decision, decided_at: nowISO(), decision_note: p.note.slice(0, 300), approved_item_id: approvedItemId })
-    .eq("id", p.id);
+    .eq("id", p.id)
+    .eq("status", "pending")
+    .select("id");
   throwIfError(upErr, "decideProposal");
+  if (!decided || decided.length === 0) {
+    if (approvedItemId != null) {
+      const { error: undoErr } = await sb.from(TABLES.items).delete().eq("id", approvedItemId);
+      throwIfError(undoErr, "decideProposal(batalkan item ganda)");
+    }
+    return fail("Usulan ini sudah diputuskan sebelumnya.");
+  }
   return ok(p.decision === "approved" ? "Usulan disetujui & menjadi kebutuhan resmi." : "Usulan ditolak.", { id: approvedItemId ?? undefined });
 }
 
@@ -482,7 +502,8 @@ export async function sbUpdateAnnouncement(id: number, title: string, body: stri
 }
 
 export async function sbDeleteAnnouncement(id: number): Promise<Res> {
-  const { error } = await getSupabase().from(TABLES.announcements).delete().eq("id", id);
+  const { data, error } = await getSupabase().from(TABLES.announcements).delete().eq("id", id).select("id");
   throwIfError(error, "deleteAnnouncement");
+  if (!data || data.length === 0) return fail("Informasi sudah tidak ada. Muat ulang halaman.");
   return ok("Informasi dihapus.");
 }
