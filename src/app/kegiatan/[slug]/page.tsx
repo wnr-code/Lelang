@@ -110,7 +110,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </section>
         )}
 
-        {/* Papan lelang:carousel butuh koordinator + grid kartu per kategori */}
+        {/* Papan lelang:carousel butuh PJ + grid kartu per kategori */}
         <section className="mt-7">
           <LelangTitle />
           <div className="mt-4">

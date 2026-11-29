@@ -220,7 +220,7 @@ export async function sbAddFulfillment(p: {
 
 export async function sbSetPic(itemId: number, fulfillmentId: number): Promise<Res> {
   const sb = getSupabase();
-  // Periksa kepemilikan dulu: jangan menghapus koordinator lama bila target keliru.
+  // Periksa kepemilikan dulu: jangan menghapus PJ lama bila target keliru.
   const { data: target, error: readErr } = await sb
     .from(TABLES.fulfillments)
     .select("id, item_id, person_name")
@@ -235,7 +235,7 @@ export async function sbSetPic(itemId: number, fulfillmentId: number): Promise<R
   throwIfError(e1, "setPic(reset)");
   const { error: e2 } = await sb.from(TABLES.fulfillments).update({ is_pic: true }).eq("id", fulfillmentId).eq("item_id", itemId);
   throwIfError(e2, "setPic");
-  return ok(`${String((target as { person_name?: string }).person_name ?? "Donatur")} ditetapkan sebagai koordinator.`);
+  return ok(`${String((target as { person_name?: string }).person_name ?? "Donatur")} ditetapkan sebagai PJ (Penanggung Jawab).`);
 }
 
 // ---------- Surplus ----------

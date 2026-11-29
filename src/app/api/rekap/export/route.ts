@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Unduh rekap pemenuhan untuk publik — TANPA login, PDF saja.
- * Hanya data publik (target, terkumpul, kekurangan, status, koordinator).
+ * Hanya data publik (target, terkumpul, kekurangan, status, PJ).
  * Tidak pernah memuat nomor WhatsApp anggota maupun nominal uang.
  * Kegiatan draft ditolak agar tidak bocor sebelum dipublikasikan.
  */

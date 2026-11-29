@@ -781,7 +781,7 @@ console.log("== Barang & Patungan: validasi koordinator dan jumlah ==");
     const rr2 = await A.setPicAction(itA.id, 999999);
     check("setPic id tak ada ditolak", rr2.ok === false);
     const rr3 = await A.setPicAction(itA.id, fA[0].id);
-    check("setPic sah berhasil & menyebut nama", rr3.ok === true && /koordinator/.test(rr3.message));
+    check("setPic sah berhasil & menyebut nama", rr3.ok === true && /PJ \(Penanggung Jawab\)/.test(rr3.message));
     const after3 = await Q.getFulfillments(itA.id);
     check("hanya satu koordinator per item", after3.filter((f) => f.is_pic === 1).length === 1);
   }
@@ -1061,6 +1061,56 @@ console.log("== Barang ringkas, Petir Keikhlasan, dan resi donatur ==");
   check("resi: kartu sukses memberi tahu tersimpan", rd("src/components/submission-success.tsx").includes("tersimpan otomatis"));
   check("multi-item: hint di form lelang", rd("src/components/help-form.tsx").includes("Bisa ikut beberapa item"));
   check("multi-item: batas 20 per jam", rd("src/lib/spam.ts").includes("MAX_PER_WINDOW = 20"));
+}
+
+console.log("== Label PJ: singkat, keterangan tersembunyi, tanpa kata Koordinator ==");
+{
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const pj = rd("src/components/pj-label.tsx");
+
+  check("komponen PjLabel ada", pj.includes("export function PjLabel"));
+  check("label ditulis PJ", pj.includes(">\n        PJ\n      </button>") || />\s*PJ\s*</.test(pj));
+  check("keterangan Penanggung Jawab tersembunyi", pj.includes("(Penanggung Jawab)") && pj.includes("useState(false)"));
+  check("keterangan muncul saat diketuk", pj.includes("setOpen((v) => !v)") && pj.includes("aria-expanded"));
+  check("keterangan juga lewat title (desktop)", pj.includes('title="Penanggung Jawab"'));
+  check("ada legenda untuk dokumen cetak", pj.includes('PJ_LEGEND = "PJ = Penanggung Jawab"'));
+
+  // Semua tampilan yang dulu menulis "Koordinator" kini memakai PjLabel.
+  const pakai = [
+    "src/components/event-recap.tsx",
+    "src/components/auction-card.tsx",
+    "src/components/auction-board.tsx",
+    "src/components/panitia-goods.tsx",
+    "src/components/panitia-items.tsx",
+    "src/components/panitia-surplus.tsx",
+    "src/app/panitia/laporan/page.tsx",
+  ];
+  for (const f of pakai) check(`${path.basename(f)} memakai PjLabel`, rd(f).includes("PjLabel"));
+
+  // Tidak boleh ada lagi kata "Koordinator" di seluruh src (kecuali catatan sejarah komponen).
+  const files = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const fp = path.join(d, e.name);
+      if (e.isDirectory()) walk(fp);
+      else if (/\.(ts|tsx)$/.test(e.name)) files.push(fp);
+    }
+  };
+  walk("src");
+  const sisa = files.filter((f) => f !== "src/components/pj-label.tsx" && /koordinator/i.test(rd(f)));
+  check("tidak ada kata Koordinator tersisa di src", sisa.length === 0);
+
+  const ex = rd("src/lib/export.ts");
+  check("XLSX header pakai PJ", ex.includes('"Tgl Penerimaan", "PJ"'));
+  check("PDF kolom pakai PJ", ex.includes('{ label: "PJ", w: pageW'));
+  check("PDF punya legenda PJ", ex.includes('drawText("PJ = Penanggung Jawab"'));
+  check("XLSX punya legenda PJ", ex.includes("PJ = Penanggung Jawab`;"));
+  check("pesan aksi menyebut PJ", rd("src/lib/actions.ts").includes("ditetapkan sebagai PJ (Penanggung Jawab)"));
+  check("pesan aksi Supabase menyebut PJ", rd("src/lib/supabase-actions.ts").includes("ditetapkan sebagai PJ (Penanggung Jawab)"));
+  check("lacak menyebut PJ", rd("src/app/lacak/[code]/page.tsx").includes("PJ (Penanggung Jawab)"));
+  check("node:sqlite tidak dimuat di jalur Supabase", /if \(isSupabaseConfigured\(\)\)[\s\S]{0,220}const \{ getDb \} = await loadSqliteDb\(\)/.test(rd("src/lib/actions.ts")));
 }
 
 console.log("== Logout ==");

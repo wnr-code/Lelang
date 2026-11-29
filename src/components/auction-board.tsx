@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Package, ShoppingBasket, HandHelping, Sparkles, UserRound, ChevronRight } from "lucide-react";
 import { AuctionCard } from "./auction-card";
 import { EmptyState } from "./ui";
+import { PjLabel } from "./pj-label";
 import { auctionSort } from "@/lib/item-status";
 import { ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER, type ItemCategory, type ItemWithStatus } from "@/lib/types";
 
@@ -22,7 +23,7 @@ const DESC: Record<ItemCategory, string> = {
 };
 
 /**
- * Papan lelang publik: carousel "Butuh Koordinator" di atas (kebutuhan tanpa
+ * Papan lelang publik: carousel "Butuh PJ" di atas (kebutuhan tanpa
  * penanggung jawab tampil paling depan), lalu tab kategori dengan grid kartu
  * ringkas 2 kolom — bukan sekadar list panjang ke bawah.
  */
@@ -49,7 +50,7 @@ export function AuctionBoard({
   const [active, setActive] = useState<ItemCategory>(available[0] ?? "barang");
   const shown = groups.get(active) ?? [];
 
-  // Kebutuhan tanpa koordinator & belum terpenuhi → sorotan paling atas.
+  // Kebutuhan tanpa PJ & belum terpenuhi → sorotan paling atas.
   const needCoordinator = useMemo(
     () => auctionSort(items.filter((i) => !i.pic_name && i.status !== "fulfilled")),
     [items]
@@ -61,7 +62,7 @@ export function AuctionBoard({
 
   return (
     <div>
-      {/* Carousel sorotan: belum ada penanggung jawab */}
+      {/* Carousel sorotan: belum ada PJ (Penanggung Jawab) */}
       {isActive && needCoordinator.length > 0 && (
         <section className="mb-5">
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -69,12 +70,12 @@ export function AuctionBoard({
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
                 <UserRound className="h-3.5 w-3.5" />
               </span>
-              Butuh Koordinator
+              <PjLabel prefix="Butuh" icon={false} />
             </h3>
             <span className="chip bg-amber-100 text-amber-800">{needCoordinator.length} item</span>
           </div>
           <p className="mb-2.5 flex items-center gap-1 text-[12px] font-semibold text-stone-400">
-            Geser ke samping <ChevronRight className="h-3.5 w-3.5" /> bantu jadi koordinator pertama.
+            Geser ke samping <ChevronRight className="h-3.5 w-3.5" /> bantu jadi PJ pertama.
           </p>
           <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
             {needCoordinator.map((it) => (

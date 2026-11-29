@@ -62,7 +62,7 @@ export function RecapDownload({ slug, eventTitle }: { slug: string; eventTitle: 
       </div>
       <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
         Simpan atau bagikan rekap <b>{eventTitle}</b> sebagai PDF — berisi target, terkumpul, kekurangan, status,
-        dan koordinator tiap kebutuhan.
+        dan PJ (Penanggung Jawab) tiap kebutuhan.
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5">

@@ -41,7 +41,7 @@ export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
 }
 
 /**
- * Urutan tampil papan lelang publik: kebutuhan yang BELUM punya koordinator
+ * Urutan tampil papan lelang publik: kebutuhan yang BELUM punya PJ
  * (penanggung jawab) ditaruh paling atas agar segera terlihat & dibantu,
  * lalu yang masih terbuka, lalu urutan panitia. Tidak mengubah data.
  */
@@ -49,7 +49,7 @@ export function auctionSort(items: ItemWithStatus[]): ItemWithStatus[] {
   const rank = (i: ItemWithStatus) => (i.status === "fulfilled" ? 2 : i.status === "open" ? 0 : 1);
   return [...items].sort(
     (a, b) =>
-      (a.pic_name ? 1 : 0) - (b.pic_name ? 1 : 0) || // tanpa koordinator dulu
+      (a.pic_name ? 1 : 0) - (b.pic_name ? 1 : 0) || // tanpa PJ dulu
       rank(a) - rank(b) || // terbuka -> proses -> terpenuhi
       a.sort_order - b.sort_order ||
       a.id - b.id
