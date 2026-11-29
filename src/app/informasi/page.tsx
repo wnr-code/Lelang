@@ -45,6 +45,11 @@ export default async function InformasiPage() {
                     <span className="min-w-0 truncate text-sm font-extrabold">{a.title || "Informasi"}</span>
                     <span className="ml-auto shrink-0 text-[11px] font-semibold text-emerald-100">{relativeTime(a.updated_at || a.created_at)}</span>
                   </div>
+                  {a.image_path && (
+                    <div className="flex aspect-[16/9] items-center justify-center bg-stone-100">
+                      <Image src={a.image_path} alt={a.title || "Ilustrasi informasi"} width={1200} height={675} className="h-full w-full object-contain" />
+                    </div>
+                  )}
                   <p className="whitespace-pre-line px-5 py-3.5 text-sm leading-relaxed text-stone-700">{a.body}</p>
                 </article>
               ))}

@@ -379,6 +379,24 @@ fdAnnNone.set("id", "999999");
 fdAnnNone.set("body", "x");
 r = await A.updateAnnouncementAction(null, fdAnnNone);
 check("edit informasi tak ditemukan ditolak", r.ok === false);
+// Gambar ilustrasi pada informasi (buat bergambar + hapus gambar via edit).
+const annImg = await sharp({ create: { width: 900, height: 500, channels: 3, background: { r: 7, g: 91, b: 53 } } }).jpeg().toBuffer();
+const fdAnnImg = new FormData();
+fdAnnImg.set("title", "Rajaban & Haul");
+fdAnnImg.set("body", "Acara Rajaban & Haul Ummi, Minggu 27 Desember 2026.");
+fdAnnImg.set("photo", new File([annImg], "rajaban.jpg", { type: "image/jpeg" }));
+r = await A.createAnnouncementAction(null, fdAnnImg);
+check("buat informasi bergambar berhasil", r.ok === true);
+const withImg = (await Q.getAnnouncements()).find((a) => a.title === "Rajaban & Haul");
+check("gambar informasi tersimpan", !!withImg && withImg.image_path.startsWith("/api/uploads/"));
+const fdRmImg = new FormData();
+fdRmImg.set("id", String(withImg.id));
+fdRmImg.set("title", withImg.title);
+fdRmImg.set("body", withImg.body);
+fdRmImg.set("remove_image", "1");
+r = await A.updateAnnouncementAction(null, fdRmImg);
+check("hapus gambar informasi berhasil", r.ok === true);
+check("gambar informasi dikosongkan", (await Q.getAnnouncements()).find((a) => a.id === withImg.id).image_path === "");
 
 console.log("== Validasi input ==");
 r = await A.submitHelpAction(null, fd({ item_id: 6, nickname: "", qty: 5, contact: "081234567890" }));

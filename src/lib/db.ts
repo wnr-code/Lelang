@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 function submissionsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -103,6 +103,7 @@ function rebuild(db: DatabaseSync, table: string, ddl: (n: string) => string, ma
 function upgrade(db: DatabaseSync) {
   const v = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   if (v >= SCHEMA_VERSION) return;
+  addColumn(db, "announcements", "image_path", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "events", "event_time", "TEXT");
   addColumn(db, "items", "kind", "TEXT NOT NULL DEFAULT 'barang'");
   addColumn(db, "items", "category", "TEXT NOT NULL DEFAULT 'barang'");
@@ -244,6 +245,7 @@ function migrate(db: DatabaseSync) {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL DEFAULT '',
     body TEXT NOT NULL,
+    image_path TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );

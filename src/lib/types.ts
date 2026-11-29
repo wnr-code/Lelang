@@ -144,6 +144,7 @@ export interface AnnouncementRow {
   id: number;
   title: string;
   body: string;
+  image_path: string;
   created_at: string;
   updated_at: string;
 }
