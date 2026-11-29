@@ -408,6 +408,72 @@ check("nomor WA tidak valid ditolak", r.ok === false);
 r = await A.addItemAction(null, fd({ event_id: 1, name: "", target_label: "5 Kg" }));
 check("nama item kosong ditolak", r.ok === false);
 
+console.log("== Kelola Kebutuhan: parsing target & validasi (audit bug) ==");
+const QTY = await import("../src/lib/qty.ts");
+check("1.000 Pcs → 1000 (bukan 1)", QTY.parseTargetQty("1.000 Pcs") === 1000);
+check("2.500 Dus → 2500 (bukan 2.5)", QTY.parseTargetQty("2.500 Dus") === 2500);
+check("1.234.567 → 1234567", QTY.parseTargetQty("1.234.567") === 1234567);
+check("1,5 Kg → 1.5", QTY.parseTargetQty("1,5 Kg") === 1.5);
+check("0,5 Kg → 0.5", QTY.parseTargetQty("0,5 Kg") === 0.5);
+check("1.234,5 Kg → 1234.5", QTY.parseTargetQty("1.234,5 Kg") === 1234.5);
+check("1.5 Kg → 1.5 (desimal, bukan ribuan)", QTY.parseTargetQty("1.5 Kg") === 1.5);
+check("40 Kg → 40", QTY.parseTargetQty("40 Kg") === 40);
+check("12 → 12", QTY.parseTargetQty("12") === 12);
+check("Secukupnya → null", QTY.parseTargetQty("Secukupnya") === null);
+check("kosong → null", QTY.parseTargetQty("") === null && QTY.parseTargetQty(null) === null);
+check("pemisah menggantung 40. → 40", QTY.parseTargetQty("40.") === 40);
+check("1,000 → 1000", QTY.parseTargetQty("1,000") === 1000);
+check("guessUnit '40 Kg' → Kg", QTY.guessUnit("40 Kg") === "Kg");
+check("guessUnit 'Secukupnya' → kosong", QTY.guessUnit("Secukupnya") === "");
+{
+  r = await A.createEventAction(null, fd({ title: "Audit Kelola", description: "x", event_date: "2026-12-23", event_time: "19:00", location: "Masjid" }));
+  const ev = (await Q.getAllEvents()).find((e) => e.title === "Audit Kelola");
+  check("kegiatan audit dibuat", r.ok === true && !!ev);
+
+  r = await A.addItemAction(null, fd({ event_id: ev.id, name: "Kopi Audit", target_label: "1.000 Pcs" }));
+  check("tambah item target 1.000 Pcs", r.ok === true);
+  let kopi = (await Q.getItemsWithStatus(ev.id)).find((i) => i.name === "Kopi Audit");
+  check("target_qty tersimpan 1000", kopi.target_qty === 1000);
+  check("satuan otomatis dari target (Pcs)", kopi.unit === "Pcs");
+
+  r = await A.addItemAction(null, fd({ event_id: ev.id, name: "Kopi Audit", target_label: "5 Pcs" }));
+  check("nama kembar satu kegiatan ditolak", r.ok === false && /sudah ada/.test(r.error));
+  r = await A.addItemAction(null, fd({ event_id: ev.id, name: "  kopi audit  ", target_label: "5 Pcs" }));
+  check("nama kembar beda kapital/spasi ditolak", r.ok === false);
+
+  r = await A.addItemAction(null, fd({ event_id: 999999, name: "Yatim", target_label: "1 Kg" }));
+  check("event tidak ada → error ramah, bukan crash", r.ok === false && /Kegiatan tidak ditemukan/.test(r.error));
+  r = await A.addItemAction(null, fd({ event_id: 0, name: "Nol", target_label: "1 Kg" }));
+  check("event_id 0 → error ramah", r.ok === false);
+  r = await A.addItemAction(null, fd({ name: "Tanpa Event", target_label: "1 Kg" }));
+  check("event_id kosong → error ramah", r.ok === false);
+
+  r = await A.updateItemAction(null, fd({ id: 999999, name: "Hantu", target_label: "1 Kg" }));
+  check("update id tidak ada → gagal (bukan sukses palsu)", r.ok === false);
+  r = await A.toggleItemOpenAction(999999, false);
+  check("tutup id tidak ada → gagal", r.ok === false);
+  r = await A.deleteItemAction(999999);
+  check("hapus id tidak ada → gagal", r.ok === false);
+
+  r = await A.updateItemAction(null, fd({ id: kopi.id, name: "Kopi Audit", target_label: "2.500 Pcs", unit: "Pcs", category: "sembako" }));
+  check("update target ke 2.500 Pcs", r.ok === true);
+  kopi = (await Q.getItemsWithStatus(ev.id)).find((i) => i.id === kopi.id);
+  check("target_qty ter-update 2500", kopi.target_qty === 2500);
+  check("kategori berubah ke sembako", kopi.category === "sembako");
+
+  r = await A.addItemAction(null, fd({ event_id: ev.id, name: "Gula Audit", target_label: "10 Kg" }));
+  check("item kedua dibuat", r.ok === true);
+  r = await A.updateItemAction(null, fd({ id: kopi.id, name: "Gula Audit", target_label: "1 Kg" }));
+  check("rename ke nama kembar ditolak", r.ok === false);
+  r = await A.updateItemAction(null, fd({ id: kopi.id, name: "Kopi Audit", target_label: "1 Kg" }));
+  check("rename ke nama sendiri diperbolehkan", r.ok === true);
+
+  r = await A.deleteItemAction(kopi.id);
+  check("hapus item nyata berhasil & menyebut nama", r.ok === true && /Kopi Audit/.test(r.message));
+  await A.deleteEventAction(ev.id);
+  check("kegiatan audit dibersihkan", !(await Q.getAllEvents()).some((e) => e.id === ev.id));
+}
+
 console.log("== Ekspor PDF/Excel ==");
 const E = await import("../src/lib/export.ts");
 for (const scope of ["all", "collected", "pending"]) {
@@ -453,6 +519,39 @@ for (const scope of ["all", "collected", "pending"]) {
   const { PDFDocument } = await import("pdf-lib");
   const doc = await PDFDocument.load(await E.generatePdf(all));
   check("PDF bisa dibaca ulang", doc.getPageCount() >= 1);
+}
+
+console.log("== Rekap publik: unduh PDF tanpa login ==");
+{
+  const ev1 = await Q.getEventById(1);
+  const pub = await E.buildPublicExportData(ev1.slug, "all");
+  check("rekap publik tersedia untuk kegiatan aktif", pub != null && pub.variant === "public");
+  check("baris rekap publik tanpa kolom kontak/WA", pub.rows.every((row) => !("contact" in row) && !("wa" in row) && !("nickname" in row)));
+  const pdf = await E.generatePdf(pub);
+  check("PDF rekap publik valid (%PDF)", pdf.subarray(0, 4).toString() === "%PDF");
+  check("PDF rekap publik menyertakan logo", /\/Subtype\s*\/Image/.test(pdf.toString("latin1")));
+  check("nama file publik memakai prefix rekap", E.exportFileName(pub, "pdf").startsWith("rekap-"));
+  const adm = await E.buildExportData(1, "all");
+  check("nama file panitia tetap prefix laporan", E.exportFileName(adm, "pdf").startsWith("laporan-"));
+  const pc = await E.buildPublicExportData(ev1.slug, "collected");
+  check("scope collected publik hanya terpenuhi", pc.rows.every((row) => row.status === "Terpenuhi"));
+  const pp = await E.buildPublicExportData(ev1.slug, "pending");
+  check("scope pending publik tanpa terpenuhi", pp.rows.every((row) => row.status !== "Terpenuhi"));
+  check("slug tidak dikenal → null", (await E.buildPublicExportData("slug-tidak-ada-xyz", "all")) === null);
+
+  await A.createEventAction(null, fd({ title: "Draft Rekap Uji", description: "x" }));
+  const dev = (await Q.getAllEvents()).find((e) => e.title === "Draft Rekap Uji");
+  check("kegiatan draft dibuat", !!dev && dev.status === "draft");
+  check("rekap kegiatan draft ditolak (tidak bocor)", (await E.buildPublicExportData(dev.slug, "all")) === null);
+  await A.deleteEventAction(dev.id);
+
+  const RL = await import("../src/lib/spam.ts");
+  const lim = await RL.checkPublicDownload("uji-rekap-pdf", 2);
+  check("rate limit unduhan mengizinkan awal", lim.ok === true);
+  await RL.bumpRate(lim.key);
+  await RL.bumpRate(lim.key);
+  const blocked = await RL.checkPublicDownload("uji-rekap-pdf", 2);
+  check("rate limit unduhan memblokir setelah batas", blocked.ok === false);
 }
 
 

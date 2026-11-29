@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { EventRecapBody } from "@/components/event-recap";
+import { RecapDownload } from "@/components/recap-download";
 import { getEventBySlug, getItemsWithStatus, getSurplus, getPhotos } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,8 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
             <p className="text-sm leading-relaxed text-stone-600">{event.description}</p>
           </div>
         </section>
+
+        <RecapDownload slug={event.slug} eventTitle={event.title} />
 
         <EventRecapBody items={items} surplus={surplus} photos={photos} />
       </main>

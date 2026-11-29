@@ -2,14 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Globe, EyeOff, Archive, RotateCcw, Link2 } from "lucide-react";
-import {
-  createEventAction, updateEventAction, setEventStatusAction,
-  addItemAction, updateItemAction, deleteItemAction, toggleItemOpenAction,
-} from "@/lib/actions";
-import { ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER, TENAGA_EXAMPLES, type EventRow, type ItemWithStatus } from "@/lib/types";
+import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Globe, EyeOff, Archive, RotateCcw, Link2, ClipboardList } from "lucide-react";
+import { createEventAction, updateEventAction, setEventStatusAction } from "@/lib/actions";
+import type { EventRow, ItemWithStatus } from "@/lib/types";
 import { formatEventTime } from "@/lib/event-time";
-import { ItemStatusChip, formatDate } from "@/components/ui";
+import { formatDate } from "@/components/ui";
 import { EventDangerZone } from "@/components/event-danger-zone";
 import { reportActionError } from "@/lib/action-error";
 
@@ -115,7 +112,7 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
         </div>
-        <p className="mt-2 text-xs font-bold text-stone-500">{fulfilled}/{items.length} item terpenuhi · /kegiatan/{event.slug}</p>
+        <p className="mt-2 text-xs font-bold text-stone-500">{fulfilled}/{items.length} item terpenuhi{event.status === "draft" ? " · belum dipublikasikan" : ` · /kegiatan/${event.slug}`}</p>
 
         <div className="mt-3 flex flex-wrap gap-2">
           {event.status === "draft" && (
@@ -136,9 +133,23 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
           <button onClick={() => setEditing(!editing)} className="btn-ghost px-3 py-1.5 text-xs">
             <Pencil className="h-3.5 w-3.5" /> Edit
           </button>
-          <a href={`/kegiatan/${event.slug}`} target="_blank" className="btn-ghost px-3 py-1.5 text-xs">
-            <Link2 className="h-3.5 w-3.5" /> Link Publik
-          </a>
+          {event.status === "draft" ? (
+            <span
+              className="btn-ghost cursor-not-allowed px-3 py-1.5 text-xs opacity-50"
+              title="Kegiatan masih draft — aktifkan dulu agar link publik bisa dibuka."
+            >
+              <Link2 className="h-3.5 w-3.5" /> Link Publik (draft)
+            </span>
+          ) : (
+            <>
+              <a href={`/kegiatan/${event.slug}`} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">
+                <Link2 className="h-3.5 w-3.5" /> Link Publik
+              </a>
+              <a href={`/rekap/${event.slug}`} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">
+                <ClipboardList className="h-3.5 w-3.5" /> Rekap
+              </a>
+            </>
+          )}
           <button
             disabled={pending}
             onClick={() => setDeleting((v) => !v)}
@@ -216,133 +227,5 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
         </div>
       )}
     </div>
-  );
-}
-
-/** Panel daftar kebutuhan satu kegiatan — dipakai halaman Kelola Kebutuhan. */
-export function EventItemsPanel({ eventId, items }: { eventId: number; items: ItemWithStatus[] }) {
-  return (
-    <div className="card px-5 py-4">
-      <p className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">
-        Daftar Kebutuhan ({items.length})
-      </p>
-      <div className="space-y-2">
-        {items.map((item) => <ItemRow key={item.id} item={item} />)}
-        {items.length === 0 && (
-          <p className="rounded-xl bg-stone-50 px-4 py-3 text-xs text-stone-400">
-            Belum ada kebutuhan. Tambahkan barang/sembako atau kebutuhan tenaga di bawah.
-          </p>
-        )}
-      </div>
-      <AddItemForm eventId={eventId} />
-    </div>
-  );
-}
-
-function ItemRow({ item }: { item: ItemWithStatus }) {
-  const [editing, setEditing] = useState(false);
-  const { pending, error, run } = useAction();
-
-  return (
-    <div className="rounded-xl bg-stone-50 px-4 py-3 ring-1 ring-stone-100">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-ink">{item.name} <span className="font-semibold text-stone-400">· {item.target_label}</span></p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-stone-400">
-            <span className={`chip ${item.kind === "tenaga" ? "bg-violet-100 text-violet-700" : "bg-emerald-100 text-emerald-800"}`}>
-              {item.kind === "tenaga" ? "Tenaga" : "Barang"}
-            </span>
-            {item.unit && <span>Satuan: {item.unit}</span>}
-            <span>Pengajuan: {item.submitted_count}</span>
-            <span>Disetujui: {item.approved_count}</span>
-            <span>Diterima: {item.received_label || "0"}</span>
-            {item.pic_name && <span>PJ: {item.pic_name}</span>}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-          <ItemStatusChip status={item.status} />
-          <button onClick={() => setEditing(!editing)} className="btn-ghost px-1.5 py-1" aria-label="Edit item"><Pencil className="h-3.5 w-3.5" /></button>
-          <button
-            disabled={pending}
-            onClick={() => run(() => toggleItemOpenAction(item.id, !item.is_open))}
-            className="btn-ghost px-1.5 py-1"
-            title={item.is_open ? "Tandai terpenuhi / tutup" : "Buka kembali"}
-          >
-            {item.is_open ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <RotateCcw className="h-3.5 w-3.5" />}
-          </button>
-          <button
-            disabled={pending}
-            onClick={() => { if (confirm(`Hapus item "${item.name}"?`)) run(() => deleteItemAction(item.id)); }}
-            className="btn-ghost px-2 py-1 text-rose-500"
-            aria-label={`Hapus item ${item.name}`}
-            title="Hapus item"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> <span className="text-[11px] font-bold">Hapus</span>
-          </button>
-        </div>
-      </div>
-      {error && <p className="mt-1 text-[12px] font-semibold text-rose-600">{error}</p>}
-      {editing && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            fd.set("id", String(item.id));
-            run(() => updateItemAction(null, fd).then((r) => { if (r.ok) setEditing(false); return r; }));
-          }}
-          className="mt-3 grid grid-cols-2 gap-2"
-        >
-          <input name="name" defaultValue={item.name} required maxLength={100} className="input col-span-2 py-2 text-xs" placeholder="Nama item" />
-          <select name="category" defaultValue={item.category} className="input col-span-2 py-2 text-xs">
-            {ITEM_CATEGORY_ORDER.map((c) => <option key={c} value={c}>{ITEM_CATEGORY_LABEL[c]}</option>)}
-          </select>
-          <input name="target_label" defaultValue={item.target_label} required maxLength={80} className="input py-2 text-xs" placeholder="Target (mis. 40 Kg)" />
-          <input name="unit" defaultValue={item.unit} maxLength={30} className="input py-2 text-xs" placeholder="Satuan (Kg/Dus/Orang)" />
-          <input name="note" defaultValue={item.note} maxLength={1000} className="input col-span-2 py-2 text-xs" placeholder="Catatan (opsional)" />
-          <button type="submit" disabled={pending} className="btn-primary col-span-2 py-2 text-xs">Simpan Item</button>
-        </form>
-      )}
-    </div>
-  );
-}
-
-function AddItemForm({ eventId }: { eventId: number }) {
-  const [open, setOpen] = useState(false);
-  const { pending, error, run } = useAction();
-
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="btn-secondary mt-3 w-full py-2 text-xs">
-        <Plus className="h-3.5 w-3.5" /> Tambah Kebutuhan (Barang / Tenaga)
-      </button>
-    );
-  }
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        const fd = new FormData(e.currentTarget);
-        fd.set("event_id", String(eventId));
-        run(() => addItemAction(null, fd).then((r) => { if (r.ok) { setOpen(false); } return r; }));
-      }}
-      className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-100"
-    >
-      <select name="category" defaultValue="barang" className="input col-span-2 py-2 text-xs">
-        {ITEM_CATEGORY_ORDER.map((c) => <option key={c} value={c}>{ITEM_CATEGORY_LABEL[c]}</option>)}
-      </select>
-      <input name="name" required maxLength={100} list="contoh-kebutuhan" className="input col-span-2 py-2 text-xs" placeholder="Nama kebutuhan (mis. Beras / Juru Parkir)" />
-      <datalist id="contoh-kebutuhan">
-        {TENAGA_EXAMPLES.map((t) => <option key={t} value={t} />)}
-        <option value="Beras" /><option value="Gula Pasir" /><option value="Kopi Campur" /><option value="Mie Instan" />
-        <option value="Air Mineral" /><option value="Snack Anak" /><option value="Tikar / Karpet" /><option value="Sound System & Mic" />
-      </datalist>
-      <p className="col-span-2 text-[12px] leading-relaxed text-stone-400">Contoh tenaga: {TENAGA_EXAMPLES.join(", ")}.</p>
-      <input name="target_label" required maxLength={80} className="input py-2 text-xs" placeholder="Target (mis. 40 Kg / 6 Orang)" />
-      <input name="unit" maxLength={30} className="input py-2 text-xs" placeholder="Satuan (Kg/Dus/Orang)" />
-      <input name="note" maxLength={1000} className="input col-span-2 py-2 text-xs" placeholder="Catatan (opsional)" />
-      {error && <p className="col-span-2 text-[12px] font-semibold text-rose-600">{error}</p>}
-      <button type="submit" disabled={pending} className="btn-primary py-2 text-xs">Tambah</button>
-      <button type="button" onClick={() => setOpen(false)} className="btn-ghost py-2 text-xs">Batal</button>
-    </form>
   );
 }

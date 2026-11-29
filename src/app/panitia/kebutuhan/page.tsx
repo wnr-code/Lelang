@@ -2,9 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Package } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
-import { getAllEvents, getItemsWithStatus, getEventProgress } from "@/lib/queries";
-import { EventItemsPanel } from "@/components/panitia-events";
-import { EmptyState, ProgressBar, formatDate } from "@/components/ui";
+import { getAllEvents, getItemsWithStatus } from "@/lib/queries";
+import { EventItemsPanel } from "@/components/panitia-items";
+import { EmptyState, formatDate } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kelola Kebutuhan" };
@@ -52,17 +52,16 @@ export default async function KebutuhanPage({ searchParams }: { searchParams: Pr
 
 async function KebutuhanView({ eventId, title, date }: { eventId: number; title: string; date: string | null }) {
   const items = await getItemsWithStatus(eventId);
-  const progress = await getEventProgress(eventId);
   return (
-    <div className="space-y-4">
-      <div className="card px-5 py-4">
-        <p className="text-sm font-extrabold text-ink">{title}</p>
-        <p className="text-[12px] text-stone-400">{formatDate(date)}</p>
-        <div className="mb-1.5 mt-3 flex items-center justify-between text-xs">
-          <span className="font-bold text-stone-500">Progres pemenuhan</span>
-          <span className="font-extrabold text-emerald-700">{progress.fulfilled} dari {progress.total} item</span>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-3 ring-1 ring-stone-100">
+        <div className="min-w-0">
+          <p className="text-sm font-extrabold text-ink">{title}</p>
+          <p className="text-[12px] text-stone-400">{formatDate(date)}</p>
         </div>
-        <ProgressBar value={progress.fulfilled} max={progress.total} />
+        <Link href={`/panitia/barang?event=${eventId}`} className="btn-secondary shrink-0 px-3 py-1.5 text-[12px]">
+          Barang &amp; Patungan
+        </Link>
       </div>
       <EventItemsPanel eventId={eventId} items={items} />
     </div>

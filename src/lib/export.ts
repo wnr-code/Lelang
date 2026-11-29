@@ -1,5 +1,5 @@
 import "server-only";
-import { getEventById, getItemsWithStatus } from "./queries";
+import { getEventById, getEventBySlug, getItemsWithStatus } from "./queries";
 import { ITEM_STATUS_LABEL } from "./types";
 import type { EventRow, ItemWithStatus } from "./types";
 import { REPORT_LOGO_PNG_BASE64, REPORT_LOGO_WIDTH, REPORT_LOGO_HEIGHT } from "./report-logo";
@@ -28,6 +28,8 @@ export interface ExportData {
   rows: ExportRow[];
   summary: { total: number; fulfilled: number; process: number; open: number };
   generatedAt: string;
+  /** "public" = rekap untuk anggota (tanpa login), "admin" = laporan panitia. */
+  variant?: "admin" | "public";
 }
 
 export const SCOPE_LABEL: Record<ExportScope, string> = {
@@ -124,9 +126,23 @@ export async function buildExportData(eventId: number, scope: ExportScope): Prom
   };
 }
 
+/**
+ * Data rekap untuk publik (tanpa login). Kegiatan draft tidak boleh diunduh.
+ * Isinya sama seperti laporan panitia, namun seluruh kolomnya memang data publik:
+ * tidak ada nomor WhatsApp anggota maupun nominal uang.
+ */
+export async function buildPublicExportData(slug: string, scope: ExportScope): Promise<ExportData | null> {
+  const event = await getEventBySlug(slug);
+  if (!event || event.status === "draft") return null;
+  const data = await buildExportData(event.id, scope);
+  if (!data) return null;
+  return { ...data, variant: "public" };
+}
+
 export function exportFileName(data: ExportData, format: ExportFormat): string {
   const ext = format === "pdf" ? "pdf" : "xlsx";
-  return `laporan-${data.event.slug}-${data.scope}.${ext}`;
+  const prefix = data.variant === "public" ? "rekap" : "laporan";
+  return `${prefix}-${data.event.slug}-${data.scope}.${ext}`;
 }
 
 // ---------- Excel (exceljs) ----------
@@ -237,8 +253,10 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
 
 export async function generatePdf(data: ExportData): Promise<Buffer> {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const isPublic = data.variant === "public";
+  const docTitle = isPublic ? `Rekap Pemenuhan ${data.event.title}` : `Laporan ${data.event.title} — ${data.scopeLabel}`;
   const doc = await PDFDocument.create();
-  doc.setTitle(`Laporan ${data.event.title} — ${data.scopeLabel}`);
+  doc.setTitle(docTitle);
   doc.setAuthor("Lelang Kebaikan Cigatas");
   doc.setCreator("Lelang Kebaikan Cigatas");
 
@@ -339,7 +357,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
   drawText("Korwil Cigatas · Bersama dalam Kebaikan", tx, 58, { f: oblique, size: 9, color: muted, maxW: tw });
   drawText(`${data.event.title} — ${data.scopeLabel}`, tx, 74, { f: bold, size: 12, color: ink, maxW: tw });
   drawText(`Tanggal kegiatan: ${fmtDate(data.event.event_date)}${data.event.location ? "  ·  " + data.event.location : ""}`, M, 104, { size: 9, color: muted, maxW: pageW });
-  drawText(`Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka (dari ${data.summary.total} item)`, M, 117, { size: 9, color: muted, maxW: pageW });
+  drawText(`${isPublic ? "Rekap publik · " : ""}Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka (dari ${data.summary.total} item)`, M, 117, { size: 9, color: muted, maxW: pageW });
 
   const rowH = 22;
   let y = 138;
@@ -371,7 +389,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
       page = doc.addPage([W, H]);
       drawLogo(M, 22, 40);
       drawText("LELANG KEBAIKAN CIGATAS", M + 52, 26, { f: bold, size: 11, color: emerald });
-      drawText(`${data.event.title} — ${data.scopeLabel}`, M + 52, 42, { size: 9, color: muted, maxW: pageW - 52 });
+      drawText(`${data.event.title} — ${data.scopeLabel}${isPublic ? " (rekap publik)" : ""}`, M + 52, 42, { size: 9, color: muted, maxW: pageW - 52 });
       y = 64;
       drawTableHeader();
     }
@@ -391,7 +409,9 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
 
   // Footer di setiap halaman
   const pages = doc.getPages();
-  const foot = `Dibuat: ${data.generatedAt}  ·  Satu Kepedulian, Banyak Kebaikan  ·  Tidak memuat nominal uang`;
+  const foot = isPublic
+    ? `Dibuat: ${data.generatedAt}  ·  Rekap publik Lelang Kebaikan Cigatas  ·  Tanpa nomor WhatsApp & nominal uang`
+    : `Dibuat: ${data.generatedAt}  ·  Satu Kepedulian, Banyak Kebaikan  ·  Tidak memuat nominal uang`;
   pages.forEach((p, i) => {
     const fw = oblique.widthOfTextAtSize(foot, 8);
     p.drawText(foot, { x: (W - fw) / 2, y: 30, size: 8, font: oblique, color: muted });

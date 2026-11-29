@@ -49,6 +49,20 @@ export async function checkSpam(formData: FormData, scope: string, contact: stri
   return { ok: true, key };
 }
 
+/**
+ * Rate limit unduhan publik (mis. PDF rekap) per IP — mencegah pemakaian CPU berlebihan.
+ * Lebih longgar dari form karena ini aksi baca, bukan tulis.
+ */
+export async function checkPublicDownload(scope: string, limit = 20): Promise<SpamResult> {
+  const ip = await callerIp();
+  const key = `${scope}:${ip || "anon"}`;
+  const count = await readWindow(key);
+  if (count >= limit) {
+    return { ok: false, error: `Terlalu banyak unduhan dalam waktu dekat. Coba lagi nanti (maks. ${limit} per jam).` };
+  }
+  return { ok: true, key };
+}
+
 async function readWindow(key: string): Promise<number> {
   const now = Date.now();
   if (isSupabaseConfigured()) {

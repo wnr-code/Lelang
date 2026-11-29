@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarDays, MapPin, Clock3, ArrowRight, ClipboardList } fr
 import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { EventRecapBody } from "@/components/event-recap";
+import { RecapDownload } from "@/components/recap-download";
 import { getEventBySlug, getItemsWithStatus, getSurplus, getPhotos } from "@/lib/queries";
 import { formatEventTime } from "@/lib/event-time";
 
@@ -62,6 +63,8 @@ export default async function RekapPage({ params }: { params: Promise<{ slug: st
             Lihat kebutuhan & ikut berinfaq <ArrowRight className="h-4 w-4" />
           </Link>
         )}
+
+        <RecapDownload slug={event.slug} eventTitle={event.title} />
 
         <EventRecapBody items={items} surplus={surplus} photos={photos} />
       </main>
