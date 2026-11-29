@@ -9,7 +9,7 @@ import { LelangTitle } from "@/components/lelang-title";
 import { LelangLive } from "@/components/lelang-live";
 import { EventRsvp } from "@/components/event-rsvp";
 import { ShareBanner } from "@/components/share-banner";
-import { getEventBySlug, getItemsWithStatus, getEventProgress, getPanitiaWa } from "@/lib/queries";
+import { getEventBySlug, getItemsWithStatus, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime, fulfillmentDeadline, formatDeadlineWIB } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
@@ -22,12 +22,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   if (!event || event.status === "draft") notFound();
 
   const items = await getItemsWithStatus(event.id);
-  const progress = await getEventProgress(event.id);
   const panitiaWa = await getPanitiaWa();
   const isActive = event.status === "active";
   const starts = eventStartsAt(event);
   const timeText = formatEventTime(event.event_time);
   const stats = summarizeAuction(items);
+  // Satu sumber angka: kartu "Progres pemenuhan" dan banner Lelang Live dibaca
+  // dari ringkasan yang sama, jadi tidak mungkin berbeda (dulu dua kueri terpisah).
+  const progress = { total: stats.total, fulfilled: stats.fulfilled };
   const deadline = fulfillmentDeadline(event.event_date);
 
   return (

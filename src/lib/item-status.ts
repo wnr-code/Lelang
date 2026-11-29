@@ -2,17 +2,57 @@
 // Dipakai oleh jalur SQLite maupun Supabase agar logika status konsisten.
 import type { ItemRow, ItemWithStatus, ItemStatus, FulfillmentRow, SubmissionRow } from "./types";
 
-export function deriveItemStatus(item: ItemRow, receivedQty: number, approvedCount: number): ItemStatus {
-  // Target tercapai lewat penerimaan fisik (target 0/tanpa angka tidak dihitung).
-  if (item.target_qty != null && item.target_qty > 0 && receivedQty >= item.target_qty) return "fulfilled";
-  if (!item.is_open) {
-    // Ditutup panitia. Dulu selalu "fulfilled" walau 0 diterima sehingga progres
-    // publik mengaku terpenuhi padahal belum ada barang masuk. Sekarang jujur:
-    // ada penerimaan → panitia menyatakan cukup; belum ada → "Ditutup".
-    return receivedQty > 0 ? "fulfilled" : "closed";
+/**
+ * Status kebutuhan. `receivedCount` = jumlah catatan yang sudah diterima fisik.
+ *
+ * Kenapa perlu receivedCount, bukan hanya receivedQty: bantuan tanpa angka
+ * ("Team Randegan", "Secukupnya", "Seikhlasnya") disimpan dengan qty null, jadi
+ * jumlah qty tetap 0 walau panitia sudah menandai diterima. Dulu itu membuat
+ * item tidak pernah terhitung terpenuhi dan progres publik macet di 0.
+ */
+export function deriveItemStatus(
+  item: ItemRow,
+  receivedQty: number,
+  approvedCount: number,
+  receivedCount = 0
+): ItemStatus {
+  const adaDiterima = receivedCount > 0 || receivedQty > 0;
+  const punyaTargetAngka = item.target_qty != null && item.target_qty > 0;
+
+  if (punyaTargetAngka) {
+    // Target berupa angka: tercapai bila jumlah diterima mencapai target.
+    if (receivedQty >= (item.target_qty as number)) return "fulfilled";
+  } else if (receivedCount > 0) {
+    // Target "secukupnya" (tanpa angka): tidak ada angka yang bisa dicapai, jadi
+    // bukti pemenuhannya adalah adanya penyerahan yang sudah diterima panitia.
+    return "fulfilled";
   }
-  if (approvedCount > 0 || receivedQty > 0) return "process";
+
+  if (!item.is_open) {
+    // Ditutup panitia: ada penerimaan → cukup/terpenuhi; belum ada → "Ditutup".
+    return adaDiterima ? "fulfilled" : "closed";
+  }
+  if (approvedCount > 0 || adaDiterima) return "process";
   return "open";
+}
+
+/**
+ * Persentase progres SATU kebutuhan — satu rumus dipakai kartu, papan, dan
+ * banner Lelang Live supaya tidak ada angka yang berbeda antar tampilan.
+ * Untuk target tanpa angka, satuannya adalah orang/penyerahan, bukan qty.
+ */
+export function itemPercents(item: ItemWithStatus): { committed: number; received: number } {
+  if (item.target_qty != null && item.target_qty > 0) {
+    const max = item.target_qty;
+    return {
+      committed: Math.min(100, Math.round((item.committed_qty / max) * 100)),
+      received: Math.min(100, Math.round((item.received_qty / max) * 100)),
+    };
+  }
+  return {
+    committed: item.donor_count > 0 ? 100 : 0,
+    received: item.received_count > 0 ? 100 : 0,
+  };
 }
 
 export function fmtQty(n: number): string {
@@ -92,12 +132,14 @@ export function computeItemsWithStatus(
     const fuls = fulByItem.get(item.id) ?? [];
     const subs = subByItem.get(item.id) ?? [];
     let receivedQty = 0;
+    let receivedCount = 0;
     let committedQty = 0;
     let picName = "";
     let receivedAt: string | null = null;
     for (const f of fuls) {
       committedQty += f.qty ?? 0;
       if (f.received) {
+        receivedCount += 1;
         receivedQty += f.qty ?? 0;
         const ts = f.received_at ?? f.created_at;
         if (!receivedAt || ts > receivedAt) receivedAt = ts;
@@ -131,10 +173,11 @@ export function computeItemsWithStatus(
       // orang punya beberapa catatan; dulu "Patungan · 4 orang" padahal 2 orang.
       donor_count: new Set(fuls.map((f) => f.person_name.trim().toLowerCase())).size,
       delivery_count: fuls.length,
+      received_count: receivedCount,
       donors,
       pic_name: picName,
       received_at: receivedAt,
-      status: deriveItemStatus(item, receivedQty, approvedCount),
+      status: deriveItemStatus(item, receivedQty, approvedCount, receivedCount),
     };
   });
 }

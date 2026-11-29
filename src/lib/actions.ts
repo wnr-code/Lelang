@@ -7,6 +7,7 @@ import { createSession, destroySession, isPanitia, newTrackCode, newProposalCode
 import { getEventById, getItemById, getItemsWithStatus, getPanitiaWa, surplusExists, announcementExists, getProposalById } from "./queries";
 import { checkSpam, bumpRate } from "./spam";
 import { parseTargetQty as parseQty, guessUnit } from "./qty";
+import { fmtQty } from "./item-status";
 import { logStatus } from "./status-log";
 import { isSupabaseConfigured, loadSqliteDb } from "./supabase";
 import {
@@ -729,6 +730,36 @@ export async function addFulfillmentAction(_prev: unknown, formData: FormData): 
     .run(itemId, personName, qty, label, note);
   revalidateAll();
   return ok("Data barang ditambahkan.");
+}
+
+/**
+ * Catat jumlah nyata pada satu penyerahan.
+ *
+ * Perlu karena bantuan sering ditulis sebagai keterangan ("2 karung", "Team
+ * Randegan") sehingga qty kosong. Untuk kebutuhan bertarget angka, tanpa jumlah
+ * nyata progres tidak bisa bergerak walau barang sudah diterima. Panitia mengisi
+ * angka setelah menimbang/menghitung; janji anggota tidak diubah.
+ */
+export async function setFulfillmentQtyAction(id: number, qtyRaw: string): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Data pemenuhan tidak valid. Muat ulang halaman lalu coba lagi.");
+  const qty = parseQty(String(qtyRaw || "").trim());
+  if (qty == null || qty <= 0) return fail("Isi jumlah lebih dari 0. Contoh: 10 atau 1.000.");
+
+  if (isSupabaseConfigured()) {
+    const { sbSetFulfillmentQty } = await import("./supabase-actions");
+    const r = await sbSetFulfillmentQty(id, qty);
+    revalidateAll();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  const db = getDb();
+  const row = db.prepare("SELECT id, item_id FROM fulfillments WHERE id = ?").get(id) as { id: number; item_id: number } | undefined;
+  if (!row) return fail("Catatan pemenuhan tidak ditemukan (mungkin dihapus panitia lain).");
+  db.prepare("UPDATE fulfillments SET qty = ? WHERE id = ?").run(qty, id);
+  revalidateAll();
+  return ok(`Jumlah dicatat: ${fmtQty(qty)}. Progres diperbarui.`);
 }
 
 export async function toggleReceivedAction(id: number, received: boolean): Promise<ActionResult> {

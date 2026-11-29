@@ -1435,6 +1435,98 @@ console.log("== Pengajuan: arsip dipisah dari dasbor aktif ==");
   check("filter status lama tetap utuh", fl.includes('aria-label="Filter status pengajuan"'));
 }
 
+console.log("== Sinkron progres: diterima fisik tanpa angka tetap terhitung ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const IS = await import("../src/lib/item-status.ts");
+
+  const dasar = { id: 1, event_id: 1, kind: "barang", category: "sembako", name: "Uji", target_label: "", unit: "Kg", note: "", sort_order: 0, is_open: 1, created_at: "" };
+  const itemAngka = { ...dasar, target_qty: 10 };
+  const itemTanpa = { ...dasar, target_qty: null, target_label: "Secukupnya", unit: "" };
+
+  // Inti bug produksi: penyerahan diterima dengan qty null (mis. "Team Randegan").
+  check("diterima tanpa angka, target angka: belum terpenuhi (angka belum dicatat)",
+    IS.deriveItemStatus(itemAngka, 0, 1, 1) === "process");
+  check("diterima tanpa angka, target Secukupnya: TERPENUHI",
+    IS.deriveItemStatus(itemTanpa, 0, 1, 1) === "fulfilled");
+  check("ditutup + diterima tanpa angka: terpenuhi, bukan Ditutup",
+    IS.deriveItemStatus({ ...itemTanpa, is_open: 0 }, 0, 1, 1) === "fulfilled");
+  check("ditutup tanpa penerimaan sama sekali: tetap Ditutup",
+    IS.deriveItemStatus({ ...itemTanpa, is_open: 0 }, 0, 0, 0) === "closed");
+  check("janji saja belum diterima: Dalam proses",
+    IS.deriveItemStatus(itemTanpa, 0, 1, 0) === "process");
+  check("target angka tercapai: terpenuhi", IS.deriveItemStatus(itemAngka, 10, 1, 1) === "fulfilled");
+  check("target angka belum tercapai: proses", IS.deriveItemStatus(itemAngka, 4, 1, 1) === "process");
+  check("belum ada apa-apa: Dibuka", IS.deriveItemStatus(itemAngka, 0, 0, 0) === "open");
+
+  // Persentase satu rumus untuk kartu & banner.
+  const mk = (o) => ({
+    ...itemTanpa,
+    donors: [], pic_name: "", received_at: null, received_label: "", committed_label: "",
+    submitted_count: 0, approved_count: 0, approved_qty: 0, pending_count: 0,
+    received_qty: 0, committed_qty: 0, delivery_count: 0, received_count: 0, donor_count: 0,
+    status: "open",
+    ...o, // nilai uji harus menang atas nilai bawaan
+  });
+  const janji = mk({ donor_count: 1, delivery_count: 1, committed_qty: 0 });
+  const terima = mk({ donor_count: 1, delivery_count: 1, received_count: 1 });
+  check("Secukupnya: janji = emas 100%, hijau 0%", JSON.stringify(IS.itemPercents(janji)) === '{"committed":100,"received":0}');
+  check("Secukupnya: diterima = hijau 100% (tidak macet di 0)", IS.itemPercents(terima).received === 100);
+  check("target angka: persentase dari qty", IS.itemPercents(mk({ target_qty: 10, committed_qty: 5, received_qty: 5 })).received === 50);
+  check("persentase tidak lebih dari 100", IS.itemPercents(mk({ target_qty: 10, received_qty: 99 })).received === 100);
+
+  // computeItemsWithStatus menghitung received_count dari baris nyata.
+  const rows = IS.computeItemsWithStatus(
+    [itemTanpa],
+    [{ id: 1, item_id: 1, submission_id: null, person_name: "H ARIS", qty: null, qty_label: "Team Randegan", note: "", received: 1, received_at: "2026-11-28 18:40:06", is_pic: 1, created_at: "" }],
+    []
+  );
+  check("received_count terhitung dari baris diterima", rows[0].received_count === 1);
+  check("received_qty tetap 0 bila qty null (tidak mengarang angka)", rows[0].received_qty === 0);
+  check("status akhir terpenuhi", rows[0].status === "fulfilled");
+  check("summarizeAuction ikut menghitung", IS.summarizeAuction(rows).fulfilled === 1);
+
+  // Anti-desync struktural: satu sumber angka & satu rumus.
+  const page = rd("src/app/kegiatan/[slug]/page.tsx");
+  check("halaman kegiatan: progres dari ringkasan yang sama", page.includes("const progress = { total: stats.total, fulfilled: stats.fulfilled }"));
+  check("halaman kegiatan: tidak lagi dua kueri progres", !page.includes("getEventProgress"));
+  check("banner Live: angka utama = diterima fisik", rd("src/components/lelang-live.tsx").includes("{stats.fulfilled}/{stats.total} item · {recvPct}%"));
+  check("banner Live: komitmen ditampilkan terpisah", rd("src/components/lelang-live.tsx").includes("{stats.committedFull} komitmen penuh · {commitPct}%"));
+  const card = rd("src/components/auction-card.tsx");
+  check("kartu memakai rumus persentase bersama", card.includes("itemPercents(item)"));
+  check("kartu: Ditutup tidak disapu sebagai terpenuhi", card.includes("Ditutup panitia — belum ada yang diterima") && !card.includes('const fulfilled = item.status === "fulfilled" || item.status === "closed"'));
+
+  // Alat panitia untuk mencatat jumlah nyata.
+  const act = rd("src/lib/actions.ts");
+  check("aksi catat jumlah nyata ada", act.includes("export async function setFulfillmentQtyAction"));
+  check("aksi catat jumlah memvalidasi id & angka", act.includes("if (!validId(id))") && act.includes("qty == null || qty <= 0"));
+  check("padanan Supabase ada", rd("src/lib/supabase-actions.ts").includes("export async function sbSetFulfillmentQty"));
+  const goods = rd("src/components/panitia-goods.tsx");
+  check("UI panitia: peringatan diterima tanpa angka", goods.includes("sudah diterima tapi jumlahnya belum dicatat"));
+  check("UI panitia: tombol Isi jumlah", goods.includes("Isi jumlah") && goods.includes("setFulfillmentQtyAction(f.id, qtyInput)"));
+}
+
+console.log("== Tentang: kata-kata sesuai alur nyata ==");
+{
+  const fs = await import("node:fs");
+  const t = fs.readFileSync("src/app/tentang/page.tsx", "utf8");
+  check("arti Lelang dijelaskan (bukan uang)", t.includes("Kenapa disebut") && t.includes("bukan dengan uang"));
+  check("tombol Ikut Lelang disebut di langkah", t.includes("Ikut Lelang"));
+  check("WA wajib disebut di langkah", t.includes("nomor WhatsApp (wajib"));
+  check("waktu ketersediaan tenaga disebut", t.includes("waktu ketersediaanmu"));
+  check("resi otomatis disebut", t.includes("otomatis tersimpan di HP-mu"));
+  check("usulan kebutuhan disebut", t.includes("Usulkan lewat form usulan"));
+  check("patungan disebut", t.includes("Gotong royong & patungan"));
+  check("status Ditutup ikut disebut", t.includes("Ditutup"));
+  check("cara membaca progres emas/hijau ada", t.includes("Cara Membaca Progres") && t.includes("Emas = komitmen") && t.includes("Hijau = diterima fisik"));
+  check("target H+2 disebut", t.includes("H+2"));
+  check("notifikasi di Pengaturan disebut", t.includes("notifikasi di menu Pengaturan"));
+  check("rekap publik tanpa login disebut", t.includes("tanpa login"));
+  check("tidak memakai label Koordinator", !t.includes("Koordinator"));
+  check("hanya aksara Latin/Indonesia", !/[\u0400-\u04FF\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(t));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));

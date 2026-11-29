@@ -171,6 +171,12 @@ export interface ItemWithStatus extends ItemRow {
   donor_count: number;
   /** Jumlah catatan penyerahan — satu orang bisa menyerahkan bertahap sehingga >= donor_count. */
   delivery_count: number;
+  /**
+   * Jumlah catatan yang SUDAH diterima fisik. Wajib ada terpisah dari received_qty:
+   * bantuan tanpa angka (mis. "Team Randegan", "Secukupnya") punya qty null, sehingga
+   * received_qty tetap 0 walau barang/tenaga benar-benar sudah diterima.
+   */
+  received_count: number;
   /** Daftar nama donatur (patungan) — tanpa WA & tanpa nominal uang. */
   donors: ItemDonor[];
   pic_name: string;

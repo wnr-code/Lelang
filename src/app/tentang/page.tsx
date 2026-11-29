@@ -11,30 +11,36 @@ import { ContactSheet } from "@/components/contact-sheet";
 export const metadata = {
   title: "Tentang",
   description:
-    "Peruntukan dan cara pakai Lelang Kebaikan Cigatas: papan gotong royong digital komunitas, bukan marketplace, tanpa nominal uang.",
+    "Cara kerja Lelang Kebaikan Cigatas: papan gotong royong digital. Anggota menawarkan bantuan barang/tenaga, panitia menetapkan dan menandai diterima. Tanpa akun, tanpa nominal uang.",
 };
 
 const PURPOSES = [
-  { icon: Package, title: "Memenuhi kebutuhan kegiatan", desc: "Daftar kebutuhan acara warga (beras, kopi, air, dll.) terpenuhi lewat bantuan anggota." },
-  { icon: HandHeart, title: "Menyalurkan kesediaan membantu", desc: "Anggota cukup menawarkan bantuan barang/tenaga; panitia yang mengatur penyalurannya." },
-  { icon: Users, title: "Transparansi progres", desc: "Semua warga bisa melihat item mana yang sudah terpenuhi, dalam proses, atau masih dibuka." },
-  { icon: Recycle, title: "Mengelola sisa barang", desc: "Barang sisa/berlebih dicatat dan diputuskan: disimpan, digunakan untuk kegiatan berikutnya, ditukar, dijual kembali, atau disalurkan." },
-  { icon: Archive, title: "Arsip kebaikan", desc: "Kegiatan yang selesai tersimpan rapi sebagai riwayat gotong royong komunitas." },
+  { icon: Package, title: "Memenuhi kebutuhan kegiatan", desc: "Panitia memasang daftar kebutuhan acara (beras, kopi, air, tenaga parkir, dll.), lalu warga membantu memenuhinya." },
+  { icon: HandHeart, title: "Menyalurkan kesediaan membantu", desc: "Anggota menawarkan bantuan barang atau tenaga. Panitia yang menyetujui, menetapkan PJ, dan mencatat penerimaan." },
+  { icon: Users, title: "Gotong royong & patungan", desc: "Satu kebutuhan boleh dipenuhi banyak orang, boleh sebagian sesuai kemampuan, dan penyerahannya boleh bertahap." },
+  { icon: ClipboardList, title: "Progres yang jujur", desc: "Terlihat mana yang Dibuka, Dalam proses, Terpenuhi, atau Ditutup. Janji bantuan belum dihitung terpenuhi sampai barang benar-benar diterima." },
+  { icon: Recycle, title: "Mengelola sisa barang", desc: "Barang sisa/berlebih dicatat dan diputuskan panitia: disimpan, dipakai kegiatan berikutnya, ditukar, dijual, atau disalurkan." },
+  { icon: Archive, title: "Arsip kebaikan", desc: "Kegiatan yang sudah lewat tersimpan rapi sebagai riwayat, terpisah dari dasbor agar tidak tercampur." },
 ];
 
 const STEPS = [
   "Buka link aplikasi (bisa dari WhatsApp) — tanpa instal, tanpa akun.",
-  "Pilih kegiatan dan item kebutuhan yang ingin kamu bantu.",
-  "Isi nama panggilan dan jumlah kesediaan (angka atau keterangan singkat).",
-  "Simpan kode lacak yang muncul untuk memantau status pengajuanmu.",
-  "Tunggu keputusan panitia; serahkan barang sesuai arahan panitia.",
+  "Pilih kegiatan, lalu ketuk Ikut Lelang pada kebutuhan yang ingin kamu bantu.",
+  "Isi nama panggilan, nomor WhatsApp (wajib, untuk dihubungi panitia), dan jumlah kesediaan — angka atau keterangan singkat seperti \"2 karung\".",
+  "Khusus bantuan tenaga, sebutkan waktu ketersediaanmu (mis. Sabtu, 07.00–12.00 WIB).",
+  "Kode lacak (resi) muncul dan otomatis tersimpan di HP-mu — bisa dibuka lagi lewat menu Lacak Bantuan.",
+  "Tunggu keputusan panitia, lalu serahkan barang sesuai arahan. Panitia menandai diterima setelah barang/tenaga benar-benar sampai.",
+  "Tidak menemukan kebutuhan yang kamu maksud? Usulkan lewat form usulan di halaman kegiatan — panitia meninjau dulu sebelum jadi kebutuhan resmi.",
 ];
 
 const FAQ = [
-  { q: "Apakah ada uang atau iuran?", a: "Tidak. Semua bantuan berbentuk barang atau kesediaan. Tidak ada nominal uang di mana pun." },
-  { q: "Apakah anggota harus membuat akun?", a: "Tidak. Cukup nama panggilan + nomor WA (wajib untuk follow up). Hanya panitia yang punya login aman." },
-  { q: "Siapa yang menentukan penerima & penanggung jawab?", a: "Panitia. Anggota hanya mengusulkan kesediaan; penetapan ada di panitia." },
-  { q: "Bagaimana tahu bantuan saya sudah diterima?", a: "Pantau lewat kode lacak, atau lihat progres item di halaman kegiatan." },
+  { q: "Kenapa namanya \"Lelang\"? Apakah pakai uang?", a: "Tidak pakai uang. \"Lelang\" di sini artinya siapa yang bersedia membantu kebutuhan itu — bukan tawar-menawar harga. Yang ditawarkan barang atau tenaga, dan tidak ada nominal uang di mana pun." },
+  { q: "Apakah anggota harus membuat akun?", a: "Tidak. Cukup nama panggilan + nomor WhatsApp (wajib agar panitia bisa menghubungi). Hanya panitia yang punya login aman." },
+  { q: "Boleh membantu sebagian, atau bersama orang lain?", a: "Boleh. Satu kebutuhan bisa dipatungi banyak orang dan diserahkan bertahap sesuai kesanggupan. Nama semua donatur tetap terlihat di kartu kebutuhan." },
+  { q: "Siapa yang menetapkan PJ (Penanggung Jawab)?", a: "Panitia. Anggota hanya mengusulkan kesediaan; penetapan PJ ada di panitia." },
+  { q: "Kapan bantuan saya dihitung terpenuhi?", a: "Setelah panitia menandai diterima fisik. Sebelum itu statusnya masih komitmen (janji), jadi progres hijau belum bertambah. Pantau lewat kode lacak atau kartu kebutuhan." },
+  { q: "Apakah semua harus terkumpul sebelum hari acara?", a: "Tidak. Targetnya seluruh kebutuhan terpenuhi paling lambat H+2 (dua hari setelah acara), supaya tidak ada yang merasa terbebani." },
+  { q: "Bagaimana mendapat kabar kegiatan terbaru?", a: "Aktifkan notifikasi di menu Pengaturan. Undangan dan informasi baru juga tampil di halaman Informasi." },
 ];
 
 export default function TentangPage() {
@@ -67,6 +73,21 @@ export default function TentangPage() {
           <p className="mt-2 text-xs font-bold uppercase tracking-widest text-stone-400">
             Satu Kepedulian, Banyak Kebaikan
           </p>
+        </section>
+
+        {/* Arti "Lelang" di aplikasi ini — bukan tawar-menawar uang */}
+        <section className="mb-8">
+          <div className="card px-5 py-4">
+            <p className="flex items-center gap-2 text-sm font-extrabold text-ink">
+              <HandHeart className="h-4 w-4 text-emerald-600" /> Kenapa disebut &quot;Lelang Kebaikan&quot;?
+            </p>
+            <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
+              Panitia memasang kebutuhan kegiatan, lalu anggota &quot;menawar&quot; dengan kesediaan membantu —
+              bukan dengan uang. Ketuk <b>Ikut Lelang</b> pada kebutuhan yang ingin dibantu, tulis jumlah
+              kesediaan, dan panitia yang menetapkan siapa penanggung jawabnya. Tidak ada harga, tidak ada
+              tawar-menawar, tidak ada nominal uang.
+            </p>
+          </div>
         </section>
 
         {/* Peruntukan */}
@@ -102,6 +123,32 @@ export default function TentangPage() {
           </ol>
         </section>
 
+        {/* Cara membaca progres: janji vs diterima fisik */}
+        <section className="mb-8">
+          <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Cara Membaca Progres</h2>
+          <div className="card space-y-3 px-5 py-4">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-1 h-2.5 w-8 shrink-0 rounded-full bg-amber-300" />
+              <p className="text-xs leading-relaxed text-stone-600">
+                <b className="text-amber-700">Emas = komitmen.</b> Sudah ada yang berjanji membantu dan disetujui
+                panitia, tapi barangnya belum sampai.
+              </p>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <span className="mt-1 h-2.5 w-8 shrink-0 rounded-full bg-gradient-to-r from-emerald-700 to-emerald-500" />
+              <p className="text-xs leading-relaxed text-stone-600">
+                <b className="text-emerald-700">Hijau = diterima fisik.</b> Barang/tenaga sudah benar-benar
+                diterima dan dicatat panitia. Hanya inilah yang dihitung sebagai terpenuhi.
+              </p>
+            </div>
+            <p className="rounded-xl bg-emerald-50 px-3 py-2 text-[11.5px] leading-relaxed text-emerald-800">
+              Angka &quot;Progres pemenuhan&quot; di kartu kegiatan dan di banner <b>Lelang Live</b> selalu sama,
+              karena keduanya membaca data diterima fisik yang sama. Untuk kebutuhan bertarget
+              &quot;Secukupnya&quot; (tanpa angka), satu penyerahan yang diterima sudah dihitung terpenuhi.
+            </p>
+          </div>
+        </section>
+
         {/* Dua peran */}
         <section className="mb-8">
           <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Dua Peran</h2>
@@ -112,8 +159,9 @@ export default function TentangPage() {
               </p>
               <ul className="mt-2 space-y-1.5 text-xs text-stone-500">
                 <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Tanpa akun, cukup nama panggilan</li>
-                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Melihat kebutuhan & mengajukan bantuan</li>
-                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Melacak status dengan kode</li>
+                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Melihat kebutuhan & ikut lelang (boleh patungan)</li>
+                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Mengusulkan kebutuhan baru untuk ditinjau panitia</li>
+                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Melacak status dengan kode resi yang tersimpan otomatis</li>
               </ul>
             </div>
             <div className="card px-5 py-4">
@@ -122,8 +170,9 @@ export default function TentangPage() {
               </p>
               <ul className="mt-2 space-y-1.5 text-xs text-stone-500">
                 <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Login aman, kelola kegiatan</li>
-                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Setujui/tolak & tetapkan penanggung jawab</li>
-                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Kelola barang, sisa, & laporan</li>
+                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Setujui/tolak & tetapkan PJ (Penanggung Jawab)</li>
+                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Tandai diterima fisik & catat jumlah nyata</li>
+                <li className="flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /> Kelola kebutuhan, barang, sisa, informasi, & laporan</li>
               </ul>
             </div>
           </div>
@@ -134,9 +183,10 @@ export default function TentangPage() {
           <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Yang Perlu Diingat</h2>
           <div className="card space-y-2.5 px-5 py-4">
             {[
-              "Bukan marketplace / jual beli. Ini papan gotong royong.",
-              "Tidak ada nominal uang. Bantuan berupa barang & kesediaan.",
-              "Anggota tidak menetapkan penanggung jawab sendiri; itu tugas panitia.",
+              "Bukan marketplace / jual beli. Ini papan gotong royong, bukan tawar-menawar harga.",
+              "Tidak ada nominal uang. Bantuan berupa barang & kesediaan tenaga.",
+              "Anggota tidak menetapkan PJ sendiri; itu tugas panitia.",
+              "Janji bantuan belum dihitung terpenuhi sampai panitia menandai diterima fisik.",
               "Tidak perlu instal aplikasi — cukup buka link di browser HP.",
             ].map((t) => (
               <p key={t} className="flex items-start gap-2 text-xs leading-relaxed text-stone-600">
@@ -153,7 +203,8 @@ export default function TentangPage() {
               <FileDown className="h-4 w-4 text-emerald-600" /> Laporan
             </p>
             <p className="mt-1 text-xs leading-relaxed text-stone-500">
-              Panitia dapat mengunduh laporan <b>Sudah / Belum Terkumpul</b> dalam PDF atau Excel.
+              Siapa pun bisa membuka <b>Rekap Pemenuhan</b> dan mengunduh PDF-nya tanpa login. Panitia
+              juga mendapat laporan <b>Sudah / Belum Terkumpul</b> dalam PDF atau Excel beserta data kontak.
             </p>
           </div>
           <div className="card px-5 py-4">
