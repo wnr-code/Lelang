@@ -486,6 +486,17 @@ check("buat acara dengan jam", r.ok === true);
   check("ubah jam acara", r.ok === true && (await Q.getEventById(ev.id)).event_time === "20:30");
 }
 
+console.log("== Gotong Royong: target pemenuhan H+2 ==");
+{
+  check("FULFILLMENT_DEADLINE_DAYS = 2", ET.FULFILLMENT_DEADLINE_DAYS === 2);
+  const dl = ET.fulfillmentDeadline("2026-12-23");
+  check("H+2 dari 23 Des = 25 Des 00:00 WIB", dl.toISOString() === "2026-12-24T17:00:00.000Z");
+  check("formatDeadlineWIB 25 Desember 2026", ET.formatDeadlineWIB(dl) === "25 Desember 2026");
+  check("deadline null bila tanggal kosong", ET.fulfillmentDeadline(null) === null && ET.fulfillmentDeadline("") === null);
+  const dl2 = ET.fulfillmentDeadline("2026-12-31");
+  check("H+2 lintas tahun = 2 Jan 2027", ET.formatDeadlineWIB(dl2) === "2 Januari 2027");
+}
+
 console.log("== Fase 3: push, RSVP, pengingat ==");
 const P = await import("../src/lib/push.ts");
 const W = await import("../src/lib/webpush.ts");

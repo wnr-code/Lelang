@@ -17,6 +17,22 @@ export function reminderAt(startsAt: Date): Date {
   return new Date(startsAt.getTime() - REMINDER_HOURS * 3600_000);
 }
 
+/** Target pemenuhan kebutuhan: paling lambat H+2 (2 hari setelah tanggal acara). */
+export const FULFILLMENT_DEADLINE_DAYS = 2;
+
+/** Tanggal batas target pemenuhan (H+2) dalam WIB, atau null bila tanggal acara kosong. */
+export function fulfillmentDeadline(eventDate: string | null): Date | null {
+  if (!eventDate) return null;
+  const d = new Date(`${eventDate}T00:00:00${WIB_OFFSET}`);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getTime() + FULFILLMENT_DEADLINE_DAYS * 86_400_000);
+}
+
+/** Format tanggal WIB jadi "25 Desember 2026" (stabil terhadap zona waktu server). */
+export function formatDeadlineWIB(d: Date): string {
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
+}
+
 /** "19.30 WIB" */
 export function formatEventTime(time: string | null): string {
   if (!time || !/^\d{2}:\d{2}$/.test(time)) return "";
