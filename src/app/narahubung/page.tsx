@@ -41,7 +41,7 @@ export default function NarahubungPage() {
           <ContactDirectory />
         </div>
       </main>
-      <PublicFooter />
+      <PublicFooter contact={false} />
     </div>
   );
 }

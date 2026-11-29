@@ -1234,7 +1234,7 @@ console.log("== Footer ringkas: tagline, kredit, sponsor ==");
   check("footer tidak lagi memuat kaligrafi", !src.includes("يَجْزِيكُمْ"));
   check("footer beri ruang nav melayang", src.includes("pb-24"));
 
-  check("PublicFooter memakai SiteFooter", rd("src/components/ui.tsx").includes("return <SiteFooter />;"));
+  check("PublicFooter memakai SiteFooter", rd("src/components/ui.tsx").includes("return <SiteFooter contact={contact} />;"));
   check("footer panitia memakai SiteFooter", rd("src/app/panitia/layout.tsx").includes("<SiteFooter />"));
   check("grafis daun mati dihapus", !fs.existsSync("src/components/footer-leaves.tsx"));
   check("gambar daun untuk notifikasi tetap ada", fs.existsSync("public/images/footer-leaves.webp"));
@@ -1250,6 +1250,63 @@ console.log("== Footer ringkas: tagline, kredit, sponsor ==");
   // Footer dipakai di semua halaman publik yang sebelumnya ber-PublicFooter.
   const pemakai = ["src/app/page.tsx","src/app/tentang/page.tsx","src/app/narahubung/page.tsx","src/app/lacak/page.tsx","src/app/lacak/[code]/page.tsx","src/app/rekap/[slug]/page.tsx","src/app/arsip/page.tsx","src/app/arsip/[slug]/page.tsx","src/app/informasi/page.tsx","src/app/notifikasi/page.tsx","src/app/pengaturan/page.tsx","src/app/kegiatan/[slug]/page.tsx","src/app/not-found.tsx"];
   check("13 halaman publik tetap berfooter", pemakai.every((f) => rd(f).includes("PublicFooter")));
+}
+
+console.log("== Narahubung: satu pintu per halaman, isi dari bawah ==");
+{
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+
+  const fc = rd("src/components/footer-contact.tsx");
+  check("tombol Narahubung footer ada", fc.includes("Hubungi Narahubung"));
+  check("isi muncul lewat BottomSheet", fc.includes("<BottomSheet") && fc.includes("ContactDirectory embedded"));
+  check("BottomSheet animasi dari bawah", rd("src/components/bottom-sheet.tsx").includes("translate-y-full") && rd("src/components/bottom-sheet.tsx").includes("bottom-0"));
+  check("jumlah kontak dihitung dari data", fc.includes("CONTACT_TOTAL") && fc.includes("PENGHUBUNG_WILAYAH.reduce"));
+  check("tautan halaman penuh di dalam sheet", fc.includes('href="/narahubung"'));
+
+  const sf = rd("src/components/site-footer.tsx");
+  check("tombol ditaruh di atas blok footer", sf.indexOf("<FooterContact />") < sf.indexOf("Powered by Cigatas"));
+  check("SiteFooter punya saklar contact", sf.includes("contact = true") && sf.includes("{contact && ("));
+  check("PublicFooter meneruskan saklar", rd("src/components/ui.tsx").includes("SiteFooter contact={contact}"));
+
+  // Anti-dobel: halaman dengan pintu sendiri WAJIB mematikan tombol footer.
+  const punyaSendiri = {
+    "src/app/tentang/page.tsx": "ContactSheet",
+    "src/app/narahubung/page.tsx": "ContactDirectory",
+  };
+  for (const [f, marker] of Object.entries(punyaSendiri)) {
+    const t = rd(f);
+    check(`${path.basename(path.dirname(f))} punya pintu sendiri (${marker})`, t.includes(marker));
+    check(`${path.basename(path.dirname(f))} mematikan tombol footer`, t.includes("<PublicFooter contact={false} />"));
+  }
+
+  // Semua halaman publik lain: tepat satu pintu (dari footer), tanpa pintu ganda.
+  const semua = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const fp = path.join(d, e.name);
+      if (e.isDirectory()) walk(fp);
+      else if (e.name === "page.tsx") semua.push(fp);
+    }
+  };
+  walk("src/app");
+  let ganda = 0;
+  for (const f of semua) {
+    const t = rd(f);
+    const pintuSendiri = (t.includes("<ContactSheet") ? 1 : 0) + (t.includes("<ContactDirectory") ? 1 : 0);
+    const footer = t.includes("<PublicFooter") || t.includes("<SiteFooter");
+    const footerNyala = footer && !t.includes("contact={false}");
+    const total = pintuSendiri + (footerNyala ? 1 : 0);
+    if (total > 1) { console.log("   pintu ganda di", f); ganda++; }
+  }
+  check("tidak ada halaman dengan dua pintu Narahubung", ganda === 0);
+
+  // Komponen direktori tidak boleh dipakai di lebih dari dua tempat.
+  const pemakaiDirektori = semua.filter((f) => rd(f).includes("<ContactDirectory"));
+  check("direktori penuh hanya di /narahubung", pemakaiDirektori.length === 1 && pemakaiDirektori[0].includes("narahubung"));
+  const pemakaiSheet = semua.filter((f) => rd(f).includes("<ContactSheet"));
+  check("ContactSheet hanya di /tentang", pemakaiSheet.length === 1 && pemakaiSheet[0].includes("tentang"));
 }
 
 console.log("== Logout ==");
