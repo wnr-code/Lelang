@@ -4,7 +4,7 @@ import { isPanitia } from "@/lib/auth";
 import { getSubmissions, getAllEvents } from "@/lib/queries";
 import { SubmissionCard } from "@/components/panitia-submissions";
 import { SubmissionFilters } from "@/components/submission-filters";
-import { ArchiveNoticeCard, ArchiveBanner, ArchivedSubmissionCard } from "@/components/pengajuan-arsip";
+import { ArchiveNoticeCard, ArchiveBanner, ArchivedSubmissionCard, ArsipGroupBadge } from "@/components/pengajuan-arsip";
 import { EmptyState, formatDate } from "@/components/ui";
 import { archiveReason, archiveReasonLabel, NEEDS_ACTION } from "@/lib/event-archive";
 import type { EventRow } from "@/lib/types";
@@ -112,8 +112,8 @@ export default async function PengajuanPage({
         <div className="space-y-5">
           {groups.map(({ event, rows }) => (
             <section key={event.id}>
-              <div className="mb-2 flex items-start gap-2">
-                <span className="chip shrink-0 bg-stone-800 text-white">🚫 ARSIP</span>
+              <div className="mb-2 flex items-start gap-2.5">
+                <ArsipGroupBadge />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-extrabold leading-tight text-ink">{event.title}</p>
                   <p className="mt-0.5 text-[11px] leading-snug text-stone-400">

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Archive, Inbox } from "lucide-react";
 
 type FilterOption = { key: string; label: string; count?: number };
 type EventOption = { id: number; title: string };
@@ -42,9 +42,9 @@ export function SubmissionFilters({
     startTransition(() => router.push(`/panitia/pengajuan${qs ? `?${qs}` : ""}`));
   }
 
-  const scopes: { key: SubmissionScope; label: string; count: number }[] = [
-    { key: "aktif", label: "Aktif", count: scopeCounts.aktif },
-    { key: "arsip", label: "🚫 Arsip", count: scopeCounts.arsip },
+  const scopes: { key: SubmissionScope; label: string; count: number; Icon: typeof Inbox }[] = [
+    { key: "aktif", label: "Aktif", count: scopeCounts.aktif, Icon: Inbox },
+    { key: "arsip", label: "Arsip", count: scopeCounts.arsip, Icon: Archive },
   ];
 
   return (
@@ -68,6 +68,7 @@ export function SubmissionFilters({
                   : "text-stone-500 hover:text-stone-700"
               }`}
             >
+              <s.Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {s.label}
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] ${

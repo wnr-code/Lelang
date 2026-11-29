@@ -8,10 +8,10 @@ export const FOOTER_TAGLINE = "Tong Tinggal Angger";
 export const FOOTER_TITLE = "Lelang Kebaikan Bersama";
 export const FOOTER_YEAR = 2026;
 /** Tagar pada baris terakhir footer, berdampingan dengan tautan sponsor. */
-export const FOOTER_HASHTAG = "#TongEurunNgaji";
+export const FOOTER_HASHTAG = "#TongEureunNgaji";
 
 /**
- * Footer ringkas satu blok: tagline, kredit, lalu tagar #TongEurunNgaji
+ * Footer ringkas satu blok: tagline, kredit, lalu tagar #TongEureunNgaji
  * berdampingan dengan tautan sponsor.
  *
  * Menggantikan footer lama (kartu kaligrafi besar + grafis daun beranimasi +
