@@ -359,7 +359,18 @@ function ItemForm({
       </p>
       <div>
         <label className="label" htmlFor={`note-${mode}-${initial?.id ?? "new"}`}>Catatan (opsional)</label>
-        <input id={`note-${mode}-${initial?.id ?? "new"}`} name="note" defaultValue={initial?.note ?? ""} maxLength={1000} className="input py-2 text-xs" placeholder="mis. ukuran / merek / jadwal" />
+        <textarea
+          id={`note-${mode}-${initial?.id ?? "new"}`}
+          name="note"
+          defaultValue={initial?.note ?? ""}
+          maxLength={1000}
+          rows={2}
+          className="input py-2 text-xs"
+          placeholder="mis. ukuran / merek / jadwal"
+        />
+        <p className="mt-1 text-[11px] font-semibold text-stone-400">
+          Tampil di kartu lelang sebagai chip <b>Catatan</b> yang bisa diketuk anggota.
+        </p>
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary flex-1 py-2 text-xs">

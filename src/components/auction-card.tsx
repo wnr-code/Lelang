@@ -3,6 +3,7 @@ import { CommitBar } from "./ui";
 import { ItemIcon } from "./item-icon";
 import { PjLabel } from "./pj-label";
 import { HelpForm } from "./help-form";
+import { ItemNote } from "./item-note";
 import { itemPercents } from "@/lib/item-status";
 import { ITEM_STATUS_LABEL, type ItemStatus, type ItemWithStatus } from "@/lib/types";
 
@@ -57,6 +58,11 @@ export function AuctionCard({
 
       <h3 className="mt-2.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-ink">{item.name}</h3>
       <p className="mt-0.5 truncate text-[11px] font-semibold text-stone-500">Target: {item.target_label}</p>
+
+      {/* Catatan panitia: diketuk untuk membaca utuh (dulu tidak tampil sama sekali) */}
+      {item.note?.trim() && (
+        <ItemNote name={item.name} targetLabel={item.target_label} note={item.note} compact className="mt-1.5 self-start" />
+      )}
 
       {/* Progres ganda: komitmen (emas) + diterima fisik (hijau) */}
       <div className="mt-2">

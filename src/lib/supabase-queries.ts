@@ -296,6 +296,7 @@ export type SubmissionTracked = SubmissionRow & {
   item_kind: string;
   target_label: string;
   item_unit: string;
+  item_note: string;
   event_title: string;
   event_slug: string;
   event_status: string;
@@ -306,7 +307,7 @@ export async function sbGetSubmissionByCode(code: string): Promise<SubmissionTra
   const sb = getSupabase();
   const { data, error } = await sb
     .from(TABLES.submissions)
-    .select("*, items(name, kind, target_label, unit), events(title, slug, status)")
+    .select("*, items(name, kind, target_label, unit, note), events(title, slug, status)")
     .eq("track_code", code)
     .maybeSingle();
   throwIfError(error, "getSubmissionByCode");
@@ -329,6 +330,7 @@ export async function sbGetSubmissionByCode(code: string): Promise<SubmissionTra
     item_kind: item.kind === "tenaga" ? "tenaga" : "barang",
     target_label: String(item.target_label ?? ""),
     item_unit: String(item.unit ?? ""),
+    item_note: String(item.note ?? ""),
     event_title: String(event.title ?? ""),
     event_slug: String(event.slug ?? ""),
     event_status: String(event.status ?? ""),
