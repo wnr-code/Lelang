@@ -7,9 +7,12 @@ export const SPONSOR_URL = "https://play.google.com/store/apps/details?id=id.cgs
 export const FOOTER_TAGLINE = "Tong Tinggal Angger";
 export const FOOTER_TITLE = "Lelang Kebaikan Bersama";
 export const FOOTER_YEAR = 2026;
+/** Tagar pada baris terakhir footer, berdampingan dengan tautan sponsor. */
+export const FOOTER_HASHTAG = "#TongEurunNgaji";
 
 /**
- * Footer ringkas satu blok: tagline, kredit, dan sponsor.
+ * Footer ringkas satu blok: tagline, kredit, lalu tagar #TongEurunNgaji
+ * berdampingan dengan tautan sponsor.
  *
  * Menggantikan footer lama (kartu kaligrafi besar + grafis daun beranimasi +
  * baris tautan). Tautan navigasi tidak hilang fungsinya: Tentang, Narahubung,
@@ -43,7 +46,7 @@ export function SiteFooter({ contact = true }: { contact?: boolean } = {}) {
           </p>
 
           <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[11.5px] text-stone-400">
-            <span className="font-semibold">Sponsored by</span>
+            <span className="font-bold text-emerald-700/80">{FOOTER_HASHTAG}</span>
             <a
               href={SPONSOR_URL}
               target="_blank"

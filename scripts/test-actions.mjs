@@ -1218,7 +1218,7 @@ console.log("== Audit menyeluruh: parser, id hantu, FK, dan logika status ==");
   check("export summary memuat closed", rd("src/lib/export.ts").includes("closed: items.filter"));
 }
 
-console.log("== Footer ringkas: tagline, kredit, sponsor ==");
+console.log("== Footer ringkas: tagline, kredit, tagar + sponsor ==");
 {
   const fs = await import("node:fs");
   const rd = (f) => fs.readFileSync(f, "utf8");
@@ -1228,7 +1228,10 @@ console.log("== Footer ringkas: tagline, kredit, sponsor ==");
   check("judul Lelang Kebaikan Bersama", src.includes('FOOTER_TITLE = "Lelang Kebaikan Bersama"'));
   check("kredit Powered by Cigatas", src.includes("Powered by Cigatas"));
   check("tahun 2026", src.includes("FOOTER_YEAR = 2026"));
-  check("label Sponsored by", src.includes("Sponsored by"));
+  check("tagar #TongEurunNgaji", src.includes('FOOTER_HASHTAG = "#TongEurunNgaji"') && src.includes("{FOOTER_HASHTAG}"));
+  check("label lama Sponsored by sudah diganti", !src.includes("Sponsored by"));
+  check("tagar di baris terakhir, setelah kredit", src.indexOf("Powered by Cigatas") < src.indexOf("{FOOTER_HASHTAG}"));
+  check("tautan sponsor tetap ada setelah ganti label", src.indexOf("{FOOTER_HASHTAG}") < src.indexOf("{SPONSOR_NAME}"));
   check("URL sponsor tepat", src.includes('SPONSOR_URL = "https://play.google.com/store/apps/details?id=id.cgs.quranku"'));
   check("nama sponsor QuranKu", src.includes('SPONSOR_NAME = "QuranKu — Al-Quran Digital"'));
   check("tautan sponsor tab baru + aman", src.includes('target="_blank"') && src.includes('rel="noopener noreferrer"'));
