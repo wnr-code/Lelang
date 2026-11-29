@@ -31,8 +31,10 @@ import {
   sbDecideProposal,
   sbUpdateProposal,
   sbSetPanitiaWa,
+  sbSetLatestInfo,
 } from "./supabase-actions";
 import { isWorkerd } from "./storage";
+import { serializeLatestInfo, LATEST_INFO_KEY, LATEST_INFO_MAX } from "./latest-info";
 import { SUBMISSION_DECISIONS, SURPLUS_DECISION_LABEL } from "./types";
 import type { SubmissionStatus, SurplusDecision, ItemCategory, ProposalStatus } from "./types";
 import { transitionSubmission, setFulfillmentReceived, deleteFulfillmentConsistent } from "./submission-mutations";
@@ -309,6 +311,22 @@ export async function setPanitiaWaAction(_prev: unknown, formData: FormData): Pr
   getDb().prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('panitia_wa', ?)").run(wa);
   revalidateAll();
   return ok("Nomor WhatsApp panitia disimpan.");
+}
+
+// ---------- Panitia: informasi terbaru (pengumuman publik) ----------
+
+export async function setLatestInfoAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const text = String(formData.get("text") || "").trim().slice(0, LATEST_INFO_MAX);
+  if (isSupabaseConfigured()) {
+    const r = await sbSetLatestInfo(text);
+    revalidateAll();
+    return r;
+  }
+  const { getDb } = await loadSqliteDb();
+  getDb().prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)").run(LATEST_INFO_KEY, serializeLatestInfo(text));
+  revalidateAll();
+  return ok(text ? "Informasi terbaru disimpan & ditampilkan ke publik." : "Informasi terbaru dikosongkan.");
 }
 
 // ---------- Panitia: kegiatan ----------

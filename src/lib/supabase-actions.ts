@@ -4,6 +4,7 @@
 import { getSupabase, throwIfError, TABLES, PHOTO_BUCKET } from "./supabase";
 import { newTrackCode, newProposalCode, slugify } from "./auth";
 import { mapPhoto } from "./mappers";
+import { serializeLatestInfo, LATEST_INFO_KEY } from "./latest-info";
 
 type Res = { ok: true; message?: string; code?: string; id?: number } | { ok: false; error: string };
 const ok = (message?: string, extra?: { code?: string; id?: number }): Res => ({ ok: true, message, ...extra });
@@ -454,4 +455,10 @@ export async function sbSetPanitiaWa(wa: string): Promise<Res> {
   const { error } = await getSupabase().from(TABLES.app_settings).upsert({ key: "panitia_wa", value: wa });
   throwIfError(error, "setPanitiaWa");
   return ok("Nomor WhatsApp panitia disimpan.");
+}
+
+export async function sbSetLatestInfo(text: string): Promise<Res> {
+  const { error } = await getSupabase().from(TABLES.app_settings).upsert({ key: LATEST_INFO_KEY, value: serializeLatestInfo(text) });
+  throwIfError(error, "setLatestInfo");
+  return ok(text ? "Informasi terbaru disimpan & ditampilkan ke publik." : "Informasi terbaru dikosongkan.");
 }

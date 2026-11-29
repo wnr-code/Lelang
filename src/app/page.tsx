@@ -2,11 +2,11 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   CalendarDays, MapPin, PackageOpen, CalendarPlus, Megaphone, Package,
-  Users, ChevronRight, SearchCheck,
+  Users, ChevronRight, SearchCheck, ClipboardList,
 } from "lucide-react";
 import { PublicFooter, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { getActiveEvents } from "@/lib/queries";
+import { getActiveEvents, getLatestInfo } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 import { EventCountdown } from "@/components/event-countdown";
 import { EventCarousel } from "@/components/event-carousel";
@@ -28,8 +28,10 @@ function dateBlock(dateStr: string | null) {
 
 export default async function HomePage() {
   const events = await getActiveEvents();
+  const latestInfo = await getLatestInfo();
   const nextRoutine = nextMalamJumatKe4();
   const first = events[0];
+  const recapHref = first ? `/rekap/${first.slug}` : "/arsip";
   // Acara terdekat (akan datang) untuk dipin otomatis di banner hero.
   const upcoming = events
     .map((ev) => ({ ev, starts: eventStartsAt(ev) }))
@@ -147,12 +149,12 @@ export default async function HomePage() {
                 </span>
               </p>
               <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed text-stone-500">
-                {first
+                {latestInfo.text || (first
                   ? `Mari dukung kegiatan ${first.title} bersama Cigatas. Kebutuhan: barang, sembako & tenaga.`
-                  : `${ROUTINE.title} — ${formatRoutineDate(nextRoutine)}, ${ROUTINE.time}.`}
+                  : `${ROUTINE.title} — ${formatRoutineDate(nextRoutine)}, ${ROUTINE.time}.`)}
               </p>
               <p className="mt-1 text-[11px] text-stone-400">
-                {first ? relativeTime(first.created_at) : `${ROUTINE.place}`}
+                {latestInfo.updatedAt ? relativeTime(latestInfo.updatedAt) : (first ? relativeTime(first.created_at) : ROUTINE.place)}
               </p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
@@ -187,6 +189,16 @@ export default async function HomePage() {
             <SearchCheck className="h-4 w-4 shrink-0 text-emerald-700" />
             <span className="flex-1 text-[12px] font-bold text-stone-600">
               Lacak bantuan saya <span className="font-medium text-stone-400">· kode CGT-xxxxxx</span>
+            </span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-300" />
+          </Link>
+          <Link
+            href={recapHref}
+            className="mt-2.5 flex items-center gap-2.5 rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-emerald-900/5 transition hover:bg-white"
+          >
+            <ClipboardList className="h-4 w-4 shrink-0 text-emerald-700" />
+            <span className="flex-1 text-[12px] font-bold text-stone-600">
+              Rekap kegiatan <span className="font-medium text-stone-400">· lihat hasil pemenuhan</span>
             </span>
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-300" />
           </Link>

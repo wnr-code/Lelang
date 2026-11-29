@@ -24,11 +24,13 @@ import {
   sbGetProposals,
   sbGetProposalByCode,
   sbGetPanitiaWa,
+  sbGetLatestInfo,
   type SubmissionJoined,
   type SubmissionTracked,
   type ProposalJoined,
 } from "./supabase-queries";
 import { computeItemsWithStatus, deriveItemStatus, fmtQty } from "./item-status";
+import { parseLatestInfo, LATEST_INFO_KEY, type LatestInfo } from "./latest-info";
 import type {
   EventRow,
   ItemRow,
@@ -245,4 +247,12 @@ export async function getPanitiaWa(): Promise<string> {
   const { getDb } = await loadSqliteDb();
   const row = getDb().prepare("SELECT value FROM app_settings WHERE key = 'panitia_wa'").get() as { value: string } | undefined;
   return row?.value || "";
+}
+
+/** Informasi terbaru dari panitia (ditulis di dashboard admin, tampil ke publik). */
+export async function getLatestInfo(): Promise<LatestInfo> {
+  if (isSupabaseConfigured()) return sbGetLatestInfo();
+  const { getDb } = await loadSqliteDb();
+  const row = getDb().prepare("SELECT value FROM app_settings WHERE key = ?").get(LATEST_INFO_KEY) as { value: string } | undefined;
+  return parseLatestInfo(row?.value);
 }

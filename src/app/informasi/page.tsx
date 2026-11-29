@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Moon, Clock3, MapPin, Mic, CalendarDays, ChevronRight, Megaphone, Archive } from "lucide-react";
 import { PublicFooter, formatDate, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { getActiveEvents, getArchivedEvents } from "@/lib/queries";
+import { getActiveEvents, getArchivedEvents, getLatestInfo } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,7 @@ export const metadata = {
 export default async function InformasiPage() {
   const events = await getActiveEvents();
   const archived = await getArchivedEvents();
+  const latestInfo = await getLatestInfo();
   const nextRoutine = nextMalamJumatKe4();
 
   return (
@@ -31,6 +32,18 @@ export default async function InformasiPage() {
           </div>
         </div>
 
+        {/* Informasi terbaru dari panitia */}
+        {latestInfo.text && (
+          <section className="card mb-5 overflow-hidden">
+            <div className="banner-grad flex items-center gap-2 px-5 py-3 text-white">
+              <Megaphone className="h-4 w-4 text-gold" />
+              <span className="text-sm font-extrabold">Informasi Terbaru</span>
+              {latestInfo.updatedAt && <span className="ml-auto text-[11px] font-semibold text-emerald-100">{relativeTime(latestInfo.updatedAt)}</span>}
+            </div>
+            <p className="whitespace-pre-line px-5 py-4 text-sm leading-relaxed text-stone-700">{latestInfo.text}</p>
+          </section>
+        )}
+
         {/* Pengajian rutin */}
         <section className="card overflow-hidden">
           <div className="banner-grad flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-white">
@@ -39,15 +52,15 @@ export default async function InformasiPage() {
             </span>
             <span className="chip bg-white/20 text-white">{ROUTINE.freq}</span>
           </div>
-          <div className="grid gap-4 px-5 py-5 sm:grid-cols-[200px_1fr]">
+          <div className="px-5 py-5">
             <Image
               src={ROUTINE.poster}
-              alt="Poster Kajian Rutin Malam Jum'at"
-              width={800}
-              height={1422}
-              className="mx-auto h-auto w-full max-w-[220px] rounded-2xl ring-1 ring-emerald-900/10"
+              alt="Ilustrasi suasana pengajian rutin malam Jumat di masjid"
+              width={1200}
+              height={675}
+              className="aspect-[16/9] w-full rounded-2xl object-cover ring-1 ring-emerald-900/10"
             />
-            <div>
+            <div className="mt-4">
               <h2 className="text-lg font-extrabold text-ink">{ROUTINE.title}</h2>
               <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
                 <CalendarDays className="h-3.5 w-3.5" /> Berikutnya: {formatRoutineDate(nextRoutine)}
