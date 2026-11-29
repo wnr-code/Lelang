@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Inbox, Recycle, Moon, ArrowRight, Bell, Lightbulb } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
-import { getSubmissions, getDashboardCounts } from "@/lib/queries";
+import { getDashboardCounts, getActionQueue } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 import { SubmissionStatusChip } from "@/components/ui";
 import { CronTrigger } from "@/components/cron-trigger";
@@ -15,9 +15,7 @@ export const metadata = { title: "Notifikasi" };
 
 export default async function NotifikasiPage() {
   if (!(await isPanitia())) redirect("/panitia/login");
-  const all = await getSubmissions(undefined, "all");
-  const pending = all.filter((s) => s.status === "pending" || s.status === "needs_confirmation");
-  const counts = await getDashboardCounts();
+  const [counts, queue] = await Promise.all([getDashboardCounts(), getActionQueue()]);
   const nextRoutine = nextMalamJumatKe4();
   const activeEvents = await getActiveEvents();
   const rsvps = await Promise.all(activeEvents.map(async (ev) => ({ ev, summary: await getRsvpSummary(ev.id) })));
@@ -38,11 +36,22 @@ export default async function NotifikasiPage() {
         <Link href="/panitia/pengajuan" className="card flex items-center gap-4 px-5 py-4 transition hover:shadow-md">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Inbox className="h-5 w-5" /></span>
           <div className="flex-1">
-            <p className="text-sm font-extrabold text-ink">{pending.length} pengajuan perlu ditinjau</p>
-            <p className="text-xs text-stone-400">Menunggu konfirmasi & perlu konfirmasi.</p>
+            <p className="text-sm font-extrabold text-ink">{queue.active} pengajuan perlu ditinjau</p>
+            <p className="text-xs text-stone-400">Kegiatan aktif — menunggu & perlu konfirmasi.</p>
           </div>
           <ArrowRight className="h-4 w-4 text-stone-300" />
         </Link>
+
+        {queue.archived > 0 && (
+          <Link href="/panitia/pengajuan?arsip=1" className="card flex items-center gap-4 px-5 py-4 transition hover:shadow-md">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-500"><Inbox className="h-5 w-5" /></span>
+            <div className="flex-1">
+              <p className="text-sm font-extrabold text-ink">{queue.archived} pengajuan di kegiatan arsip</p>
+              <p className="text-xs text-stone-400">Terpisah dari antrean aktif — buka bagian Arsip.</p>
+            </div>
+            <ArrowRight className="h-4 w-4 text-stone-300" />
+          </Link>
+        )}
 
         <Link href="/panitia/usulan" className="card flex items-center gap-4 px-5 py-4 transition hover:shadow-md">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600"><Lightbulb className="h-5 w-5" /></span>
@@ -98,11 +107,11 @@ export default async function NotifikasiPage() {
         })}
       </div>
 
-      {pending.length > 0 && (
+      {queue.rows.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Pengajuan Terbaru</h2>
+          <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Pengajuan Perlu Ditinjau</h2>
           <div className="space-y-2">
-            {pending.slice(0, 5).map((s) => (
+            {queue.rows.slice(0, 5).map((s) => (
               <div key={s.id} className="card flex items-center justify-between gap-3 px-5 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-ink">{s.nickname} · {s.item_name}</p>

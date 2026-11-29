@@ -19,7 +19,7 @@ export default async function KelolaKegiatanPage() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-ink">Kelola Kegiatan</h1>
-          <p className="mt-0.5 text-sm text-stone-500">Acara dan kebutuhan. Setiap kegiatan punya link sendiri untuk dibagikan ke grup WhatsApp.</p>
+          <p className="mt-0.5 text-sm text-stone-500">Buat acara, atur status, dan bagikan linknya.</p>
         </div>
         <CreateEventForm />
       </div>

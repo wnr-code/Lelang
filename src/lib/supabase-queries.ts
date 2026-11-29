@@ -13,6 +13,7 @@ import {
   normTs,
 } from "./mappers";
 import { computeItemsWithStatus } from "./item-status";
+import { tallyPublicImpact, type PublicImpact } from "./public-impact";
 import type {
   EventRow,
   ItemRow,
@@ -121,6 +122,42 @@ export async function sbGetItemsWithStatus(eventId: number): Promise<ItemWithSta
   const fulfillments = (fulData ?? []).map(mapFulfillment);
   const submissions = (subData ?? []).map(mapSubmission);
   return computeItemsWithStatus(items, fulfillments, submissions);
+}
+
+/**
+ * Angka kebaikan untuk publik. Kegiatan draft DIKECUALIKAN karena belum boleh
+ * terlihat publik. Status item dihitung dengan computeItemsWithStatus yang sama
+ * seperti halaman kegiatan, jadi angka beranda tidak mungkin beda dengan banner.
+ *
+ * Empat kueri massal (bukan per kegiatan) agar tetap ringan di produksi.
+ */
+export async function sbGetPublicImpact(): Promise<PublicImpact> {
+  const sb = getSupabase();
+  const { data: evData, error: evErr } = await sb.from(TABLES.events).select("id,status").neq("status", "draft");
+  throwIfError(evErr, "getPublicImpact(events)");
+  const eventIds = (evData ?? []).map((e) => Number((e as Raw).id));
+  if (eventIds.length === 0) return { events: 0, donors: 0, items: 0, fulfilled: 0, received: 0 };
+
+  const { data: itemData, error: itemErr } = await sb
+    .from(TABLES.items).select("*").in("event_id", eventIds)
+    .order("sort_order", { ascending: true }).order("id", { ascending: true });
+  throwIfError(itemErr, "getPublicImpact(items)");
+  const items = (itemData ?? []).map(mapItem);
+  const itemIds = items.map((i) => i.id);
+
+  const [fulRes, subRes] = itemIds.length
+    ? await Promise.all([
+        sb.from(TABLES.fulfillments).select("*").in("item_id", itemIds),
+        sb.from(TABLES.submissions).select("*").in("event_id", eventIds),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
+  throwIfError(fulRes.error, "getPublicImpact(fulfillments)");
+  throwIfError(subRes.error, "getPublicImpact(submissions)");
+
+  return tallyPublicImpact(
+    eventIds.length,
+    computeItemsWithStatus(items, (fulRes.data ?? []).map(mapFulfillment), (subRes.data ?? []).map(mapSubmission))
+  );
 }
 
 export async function sbGetFulfillments(itemId: number): Promise<FulfillmentRow[]> {

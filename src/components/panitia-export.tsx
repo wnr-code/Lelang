@@ -25,7 +25,7 @@ export function ExportPanel({ eventId }: { eventId: number }) {
         <h2 className="text-sm font-extrabold text-ink">Unduh Laporan</h2>
       </div>
       <p className="mt-1 text-xs text-stone-400">
-        Pilih data yang ingin diunduh, lalu pilih format. File berisi target, terkumpul, kekurangan, status, dan penanggung jawab.
+        Pilih cakupan data, lalu unduh.
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5">

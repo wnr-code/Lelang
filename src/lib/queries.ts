@@ -25,6 +25,7 @@ import {
   sbGetSurplus,
   sbGetPhotos,
   sbGetDashboardCounts,
+  sbGetPublicImpact,
   sbGetProposals,
   sbGetProposalByCode,
   sbGetPanitiaWa,
@@ -35,6 +36,8 @@ import {
   type ProposalJoined,
 } from "./supabase-queries";
 import { computeItemsWithStatus, deriveItemStatus, fmtQty } from "./item-status";
+import { tallyPublicImpact, type PublicImpact } from "./public-impact";
+import { isEventArchived, NEEDS_ACTION } from "./event-archive";
 import type {
   EventRow,
   ItemRow,
@@ -48,6 +51,7 @@ import type {
 } from "./types";
 
 export { deriveItemStatus, fmtQty };
+export type { PublicImpact };
 export type { SubmissionJoined, SubmissionTracked, ProposalJoined };
 
 export async function getActiveEvents(): Promise<EventRow[]> {
@@ -208,6 +212,51 @@ export async function getPhotos(eventId: number): Promise<PhotoRow[]> {
 export async function getEventProgress(eventId: number): Promise<{ total: number; fulfilled: number }> {
   const items = await getItemsWithStatus(eventId);
   return { total: items.length, fulfilled: items.filter((i) => i.status === "fulfilled").length };
+}
+
+/**
+ * Antrean kerja panitia: pengajuan yang menuntut tindakan pada kegiatan yang
+ * MASIH AKTIF (bukan arsip).
+ *
+ * Dulu badge navigasi memakai jumlah semua pengajuan menunggu termasuk kegiatan
+ * arsip, padahal halaman Pengajuan menyembunyikan arsip sejak pemisahan cakupan.
+ * Akibatnya badge menampilkan angka yang tidak ada di halaman tujuannya. Sekarang badge,
+ * lonceng, halaman Notifikasi, dan daftar Pengajuan memakai sumber yang sama.
+ */
+export async function getActionQueue(): Promise<{ active: number; archived: number; rows: SubmissionJoined[] }> {
+  const [events, all] = await Promise.all([getAllEvents(), getSubmissions(undefined, "all")]);
+  const now = new Date();
+  const arsip = new Set(events.filter((e) => isEventArchived(e, now)).map((e) => e.id));
+  const rows: SubmissionJoined[] = [];
+  let archived = 0;
+  for (const s of all) {
+    if (!NEEDS_ACTION.has(s.status)) continue;
+    if (arsip.has(s.event_id)) archived += 1;
+    else rows.push(s);
+  }
+  return { active: rows.length, archived, rows };
+}
+
+/**
+ * Angka kebaikan yang tampil di beranda publik — dulu hanya ada di dasbor panitia.
+ * Kegiatan draft dikecualikan; status item memakai helper yang sama dengan
+ * halaman kegiatan sehingga angka beranda = angka banner Lelang Live.
+ */
+export async function getPublicImpact(): Promise<PublicImpact> {
+  if (isSupabaseConfigured()) return sbGetPublicImpact();
+  const { getDb } = await loadSqliteDb();
+  const db = getDb();
+  const events = (db.prepare("SELECT COUNT(*) AS c FROM events WHERE status <> 'draft'").get() as { c: number }).c;
+  const items = db
+    .prepare("SELECT i.* FROM items i JOIN events e ON e.id = i.event_id WHERE e.status <> 'draft' ORDER BY i.sort_order ASC, i.id ASC")
+    .all() as unknown as ItemRow[];
+  const fulfillments = db
+    .prepare("SELECT f.* FROM fulfillments f JOIN items i ON i.id = f.item_id JOIN events e ON e.id = i.event_id WHERE e.status <> 'draft'")
+    .all() as unknown as FulfillmentRow[];
+  const submissions = db
+    .prepare("SELECT s.* FROM submissions s JOIN events e ON e.id = s.event_id WHERE e.status <> 'draft'")
+    .all() as unknown as import("./types").SubmissionRow[];
+  return tallyPublicImpact(events, computeItemsWithStatus(items, fulfillments, submissions));
 }
 
 export async function getDashboardCounts(): Promise<{

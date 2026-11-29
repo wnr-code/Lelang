@@ -3,8 +3,8 @@ import Image from "next/image";
 import type { ComponentType } from "react";
 import { redirect } from "next/navigation";
 import {
-  Users, Package, PackageCheck, TrendingUp, CalendarDays, MapPin, ChevronRight,
-  Lightbulb, Megaphone, CalendarPlus,
+  Package, PackageCheck, TrendingUp, CalendarDays, MapPin, ChevronRight,
+  Lightbulb, Megaphone, CalendarPlus, ClipboardCheck,
 } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
 import {
@@ -56,6 +56,9 @@ export default async function PanitiaDashboard() {
   const percent = totalItems ? Math.round((fulfilled / totalItems) * 100) : 0;
   const receivedCount = fuls.filter((f) => f.received === 1).length;
   const eventSubs = event ? allSubs.filter((s) => s.event_id === event.id) : [];
+  // Yang menuntut tindakan panitia pada kegiatan ini.
+  const waiting = eventSubs.filter((s) => s.status === "pending" || s.status === "needs_confirmation").length;
+  const belumDiterima = fuls.length - receivedCount;
 
   // Stepper progres kegiatan keseluruhan (bukan persetujuan per anggota).
   const stagesDone = [
@@ -119,12 +122,14 @@ export default async function PanitiaDashboard() {
       {/* Progress Stepper 1–5 */}
       <ProgressStepper current={current} />
 
-      {/* Statistik ringkas (tanpa nominal uang — sistem barang & tenaga) */}
+      {/* Statistik kerja kegiatan terpilih. Angka komunitas (jumlah donatur,
+          total terpenuhi lintas kegiatan) sudah tampil di beranda publik, jadi
+          tidak diulang di sini — dasbor fokus ke yang perlu dikerjakan. */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat icon={Users} label="Anggota" value={counts.members} caption="pengaju unik" tile="bg-emerald-50" ic="text-emerald-600" />
-        <Stat icon={Package} label="Item Kebutuhan" value={totalItems} caption="item kegiatan" tile="bg-sky-50" ic="text-sky-600" />
+        <Stat icon={ClipboardCheck} label="Menunggu" value={waiting} caption="kegiatan ini" tile={waiting ? "bg-amber-50" : "bg-stone-50"} ic={waiting ? "text-amber-600" : "text-stone-400"} href="/panitia/pengajuan" />
+        <Stat icon={PackageCheck} label="Belum Diterima" value={belumDiterima} caption="kegiatan ini" tile={belumDiterima ? "bg-amber-50" : "bg-stone-50"} ic={belumDiterima ? "text-amber-600" : "text-stone-400"} href={event ? `/panitia/barang?event=${event.id}` : "/panitia/barang"} />
+        <Stat icon={Package} label="Kebutuhan" value={totalItems} caption="item kegiatan" tile="bg-sky-50" ic="text-sky-600" href={event ? `/panitia/kebutuhan?event=${event.id}` : "/panitia/kebutuhan"} />
         <Stat icon={TrendingUp} label="Terpenuhi" value={`${percent}%`} caption={`${fulfilled}/${totalItems} item`} tile="bg-emerald-50" ic="text-emerald-700" />
-        <Stat icon={PackageCheck} label="Diterima Fisik" value={receivedCount} caption="sudah diterima" tile="bg-amber-50" ic="text-amber-500" />
       </div>
 
       {/* Informasi publik — dikelola di halaman khusus, terpisah dari lelang */}
@@ -210,17 +215,21 @@ function RecentSubmissionCard({ card }: { card: RecentCard }) {
 }
 
 function Stat({
-  icon: Icon, label, value, caption, tile, ic,
+  icon: Icon, label, value, caption, tile, ic, href,
 }: {
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
-  label: string; value: number | string; caption: string; tile: string; ic: string;
+  label: string; value: number | string; caption: string; tile: string; ic: string; href?: string;
 }) {
-  return (
-    <div className={`rounded-[20px] ${tile} px-3 py-3.5 text-center ring-1 ring-emerald-900/5`}>
+  const body = (
+    <>
       <Icon className={`mx-auto h-7 w-7 ${ic}`} strokeWidth={2} />
       <p className="mt-1.5 text-[24px] font-extrabold leading-tight text-ink">{typeof value === "number" ? value.toLocaleString("id-ID") : value}</p>
       <p className="text-[12px] font-bold text-ink/80">{label}</p>
       <p className="text-[10px] font-semibold text-emerald-700">{caption}</p>
-    </div>
+    </>
   );
+  const cls = `rounded-[20px] ${tile} px-3 py-3.5 text-center ring-1 ring-emerald-900/5`;
+  return href
+    ? <Link href={href} className={`${cls} block transition hover:shadow-md active:scale-[0.98]`}>{body}</Link>
+    : <div className={cls}>{body}</div>;
 }

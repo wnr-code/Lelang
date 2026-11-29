@@ -13,7 +13,7 @@ import {
 } from "@/lib/types";
 import { PjLabel } from "@/components/pj-label";
 import { ItemStatusChip, CommitBar, ProgressBar } from "@/components/ui";
-import { fmtQty } from "@/lib/item-status";
+import { fmtQty, itemPercents } from "@/lib/item-status";
 import { parseTargetQty, guessUnit } from "@/lib/qty";
 import { useAction } from "@/components/use-action";
 
@@ -49,8 +49,8 @@ export function EventItemsPanel({ eventId, items }: { eventId: number; items: It
       const matchF = filter === "semua" || i.category === filter;
       return matchQ && matchF;
     });
-    const pct = (i: ItemWithStatus) =>
-      i.target_qty && i.target_qty > 0 ? Math.min(100, (i.received_qty / i.target_qty) * 100) : (i.status === "fulfilled" ? 100 : 0);
+    // Satu rumus dengan kartu publik & banner (dulu rumus ketiga di sini).
+    const pct = (i: ItemWithStatus) => itemPercents(i).received;
     list = [...list].sort((a, b) => {
       if (sort === "nama") return a.name.localeCompare(b.name, "id");
       if (sort === "belum") return Number(a.status === "fulfilled") - Number(b.status === "fulfilled") || a.sort_order - b.sort_order;

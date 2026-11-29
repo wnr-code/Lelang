@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flame, TrendingUp, Users, PackageCheck } from "lucide-react";
+import { Flame, TrendingUp, Users, PackageCheck, CalendarClock } from "lucide-react";
 import { AnimatedGavel } from "./animated-gavel";
 import { countdownParts, pad2 } from "@/lib/event-time";
 
@@ -11,7 +11,11 @@ export interface LelangStats {
   fulfilled: number;
   process: number;
   open: number;
+  closed: number;
+  /** Orang unik (bukan jumlah kesediaan per item). */
   donors: number;
+  commitments: number;
+  needHelp: number;
 }
 
 /**
@@ -23,10 +27,13 @@ export function LelangLive({
   eventTitle,
   startsAt,
   stats,
+  deadlineLabel = "",
 }: {
   eventTitle: string;
   startsAt: string | null;
   stats: LelangStats;
+  /** Tanggal target H-2, mis. "21 Desember 2026". */
+  deadlineLabel?: string;
 }) {
   const [now, setNow] = useState<number>(() => Date.now());
 
@@ -81,6 +88,12 @@ export function LelangLive({
             <Colon />
             <TimeBox value={pad2(c.seconds)} label="detik" highlight />
           </div>
+          {deadlineLabel && (
+            <p className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-50/90">
+              <CalendarClock className="h-3.5 w-3.5 text-gold" />
+              Target terpenuhi {deadlineLabel} (H-2) · batas akhir hari acara
+            </p>
+          )}
         </div>
       )}
 
@@ -103,9 +116,11 @@ export function LelangLive({
           <span className="inline-flex items-center gap-1"><PackageCheck className="h-3.5 w-3.5 text-emerald-200" /> {stats.fulfilled} diterima fisik</span>
           <span className="inline-flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5 text-gold" /> {stats.committedFull} komitmen penuh · {commitPct}%</span>
           <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-gold" /> {stats.donors} donatur</span>
+          {stats.closed > 0 && <span className="inline-flex items-center gap-1">{stats.closed} ditutup</span>}
         </div>
         <p className="mt-1.5 text-[10.5px] leading-snug text-emerald-50/70">
           Emas = komitmen penuh (janji). Hijau = sudah diterima fisik. Janji belum dihitung terpenuhi sampai panitia menandai diterima.
+          {" "}{stats.donors} donatur menulis {stats.commitments} kesediaan — satu orang boleh membantu beberapa kebutuhan.
         </p>
       </div>
     </section>

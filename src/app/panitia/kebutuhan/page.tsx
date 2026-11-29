@@ -21,7 +21,7 @@ export default async function KebutuhanPage({ searchParams }: { searchParams: Pr
       <div className="mb-5">
         <h1 className="text-xl font-extrabold text-ink">Kelola Kebutuhan</h1>
         <p className="mt-0.5 text-sm text-stone-500">
-          Daftar barang, sembako, dan kebutuhan tenaga per kegiatan lengkap dengan target & satuan.
+          Tambah, ubah, dan tutup kebutuhan per kegiatan.
         </p>
       </div>
 

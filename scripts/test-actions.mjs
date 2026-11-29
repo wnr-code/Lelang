@@ -585,15 +585,34 @@ check("buat acara dengan jam", r.ok === true);
   check("ubah jam acara", r.ok === true && (await Q.getEventById(ev.id)).event_time === "20:30");
 }
 
-console.log("== Gotong Royong: target pemenuhan H+2 ==");
+console.log("== Gotong Royong: target pemenuhan H-2 (sebelum acara) ==");
 {
-  check("FULFILLMENT_DEADLINE_DAYS = 2", ET.FULFILLMENT_DEADLINE_DAYS === 2);
+  check("FULFILLMENT_LEAD_DAYS = 2", ET.FULFILLMENT_LEAD_DAYS === 2);
+  check("label target = H-2", ET.FULFILLMENT_DEADLINE_LABEL === "H-2");
   const dl = ET.fulfillmentDeadline("2026-12-23");
-  check("H+2 dari 23 Des = 25 Des 00:00 WIB", dl.toISOString() === "2026-12-24T17:00:00.000Z");
-  check("formatDeadlineWIB 25 Desember 2026", ET.formatDeadlineWIB(dl) === "25 Desember 2026");
+  // 21 Des 00:00 WIB = 20 Des 17:00 UTC. Dulu keliru 25 Des (sesudah acara).
+  check("H-2 dari 23 Des = 21 Des 00:00 WIB", dl.toISOString() === "2026-12-20T17:00:00.000Z");
+  check("formatDeadlineWIB 21 Desember 2026", ET.formatDeadlineWIB(dl) === "21 Desember 2026");
+  check("target selalu SEBELUM tanggal acara", dl.getTime() < new Date("2026-12-23T00:00:00+07:00").getTime());
   check("deadline null bila tanggal kosong", ET.fulfillmentDeadline(null) === null && ET.fulfillmentDeadline("") === null);
-  const dl2 = ET.fulfillmentDeadline("2026-12-31");
-  check("H+2 lintas tahun = 2 Jan 2027", ET.formatDeadlineWIB(dl2) === "2 Januari 2027");
+  check("deadline null bila tanggal rusak", ET.fulfillmentDeadline("bukan-tanggal") === null);
+  const dl2 = ET.fulfillmentDeadline("2027-01-01");
+  check("H-2 lintas tahun = 30 Desember 2026", ET.formatDeadlineWIB(dl2) === "30 Desember 2026");
+  check("tanggal dengan jam tetap dipakai harinya saja", ET.formatDeadlineWIB(ET.fulfillmentDeadline("2026-12-23T19:30:00")) === "21 Desember 2026");
+
+  // Batas keras = awal hari acara, bukan target H-2.
+  const cut = ET.fulfillmentCutoff("2026-12-23");
+  check("batas keras = hari acara 00:00 WIB", cut.toISOString() === "2026-12-22T17:00:00.000Z");
+  check("batas keras null bila tanggal kosong", ET.fulfillmentCutoff(null) === null);
+
+  // Fase: dipakai untuk peringatan jujur di panel panitia.
+  const jam = (s) => new Date(s + "+07:00");
+  check("sebelum target = tepat-waktu", ET.deadlinePhase("2026-12-23", jam("2026-12-20T10:00:00")) === "tepat-waktu");
+  check("tepat di target = lewat-target", ET.deadlinePhase("2026-12-23", jam("2026-12-21T00:00:00")) === "lewat-target");
+  check("antara target dan acara = lewat-target", ET.deadlinePhase("2026-12-23", jam("2026-12-22T10:00:00")) === "lewat-target");
+  check("hari acara = hari-acara", ET.deadlinePhase("2026-12-23", jam("2026-12-23T08:00:00")) === "hari-acara");
+  check("setelah hari acara = lewat-acara", ET.deadlinePhase("2026-12-23", jam("2026-12-24T01:00:00")) === "lewat-acara");
+  check("fase null bila tanggal kosong", ET.deadlinePhase(null) === null);
 }
 
 console.log("== Fase 3: push, RSVP, pengingat ==");
@@ -942,7 +961,7 @@ console.log("== Kelola Pengajuan: satu tombol & konsistensi alur ==");
 }
 
 console.log("== Papan lelang: urutan & ikon ==");
-const { auctionSort, summarizeAuction, isCommittedFull } = await import("../src/lib/item-status.ts");
+const { auctionSort, summarizeAuction, isCommittedFull, itemPercents } = await import("../src/lib/item-status.ts");
 const { itemIconKey } = await import("../src/lib/item-icon.ts");
 const mk = (id, pic, status, sort_order) => ({ id, pic_name: pic, status, sort_order });
 const ordered = auctionSort([
@@ -972,19 +991,31 @@ check("ikon fallback sembako = shoppingBasket", itemIconKey("Barang Misterius", 
 check("ikon fallback tenaga = handHelping", itemIconKey("Bantuan Apa Saja", "tenaga", "tenaga").key === "handHelping");
 // Ringkasan progres: komitmen penuh vs diterima fisik (janji ≠ diterima).
 const sumItems = [
-  { id: 1, status: "process", target_qty: 40, committed_qty: 40, received_qty: 0, donor_count: 2 },
-  { id: 2, status: "fulfilled", target_qty: 10, committed_qty: 10, received_qty: 10, donor_count: 1 },
-  { id: 3, status: "open", target_qty: 5, committed_qty: 0, received_qty: 0, donor_count: 0 },
-  { id: 4, status: "process", target_qty: null, committed_qty: 0, received_qty: 0, donor_count: 1 },
+  { id: 1, status: "process", target_qty: 40, committed_qty: 40, received_qty: 0, donor_count: 2, donors: [{ name: "MANG ONI" }, { name: "H. HADIS" }] },
+  { id: 2, status: "fulfilled", target_qty: 10, committed_qty: 10, received_qty: 10, donor_count: 1, donors: [{ name: "Julian" }] },
+  { id: 3, status: "open", target_qty: 5, committed_qty: 0, received_qty: 0, donor_count: 0, donors: [] },
+  // Orang yang sama membantu item lain, ditulis beda spasi/kapital.
+  { id: 4, status: "process", target_qty: null, committed_qty: 0, received_qty: 0, donor_count: 1, donors: [{ name: " julian " }] },
 ];
 const sum = summarizeAuction(sumItems);
 check("summary total item", sum.total === 4);
 check("summary komitmen penuh (40/40, 10/10, secukupnya ada donatur)", sum.committedFull === 3);
 check("summary diterima fisik hanya yang received penuh", sum.fulfilled === 1);
-check("summary total donatur", sum.donors === 4);
+// Dulu 4 (jumlah per item) padahal hanya 3 orang — Julian membantu dua kebutuhan.
+check("summary donatur = orang unik, bukan jumlah kesediaan", sum.donors === 3);
+check("summary kesediaan tetap dihitung per item", sum.commitments === 4);
+check("donatur dinormalkan trim + huruf kecil", summarizeAuction([
+  { ...sumItems[1], donors: [{ name: "ADE" }] },
+  { ...sumItems[2], donors: [{ name: " ade " }] },
+]).donors === 1);
+check("summary needHelp = dibuka + proses", sum.needHelp === 3);
+check("summary tanpa daftar donatur tidak crash", summarizeAuction([{ id: 9, status: "open", target_qty: 1, committed_qty: 0, donor_count: 0 }]).donors === 0);
 check("isCommittedFull: komitmen=target walau belum diterima", isCommittedFull(sumItems[0]) === true);
 check("isCommittedFull: secukupnya dengan donatur dianggap penuh", isCommittedFull(sumItems[3]) === true);
 check("isCommittedFull: tanpa donatur belum penuh", isCommittedFull(sumItems[2]) === false);
+// Target 0 dulu selalu dianggap komitmen penuh walau kosong.
+check("isCommittedFull: target 0 tanpa donatur TIDAK penuh", isCommittedFull({ ...sumItems[2], target_qty: 0 }) === false);
+check("itemPercents: target 0 tanpa donatur = 0%", itemPercents({ ...sumItems[2], target_qty: 0 }).committed === 0);
 
 console.log("== Ketahanan error server action (anti-crash upload) ==");
 const AE = await import("../src/lib/action-error.ts");
@@ -1520,11 +1551,116 @@ console.log("== Tentang: kata-kata sesuai alur nyata ==");
   check("patungan disebut", t.includes("Gotong royong & patungan"));
   check("status Ditutup ikut disebut", t.includes("Ditutup"));
   check("cara membaca progres emas/hijau ada", t.includes("Cara Membaca Progres") && t.includes("Emas = komitmen") && t.includes("Hijau = diterima fisik"));
-  check("target H+2 disebut", t.includes("H+2"));
+  check("target H-2 disebut", t.includes("H-2"));
+  check("tidak lagi menjanjikan H+2", !t.includes("H+2"));
+  check("batas akhir hari acara disebut", t.includes("batas akhirnya hari acara"));
   check("notifikasi di Pengaturan disebut", t.includes("notifikasi di menu Pengaturan"));
   check("rekap publik tanpa login disebut", t.includes("tanpa login"));
   check("tidak memakai label Koordinator", !t.includes("Koordinator"));
   check("hanya aksara Latin/Indonesia", !/[\u0400-\u04FF\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(t));
+}
+
+console.log("== Angka kebaikan publik (dulu hanya di dasbor panitia) ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const PI = await import("../src/lib/public-impact.ts");
+  const IS = await import("../src/lib/item-status.ts");
+
+  const barang = { id: 1, event_id: 1, kind: "barang", category: "sembako", name: "Beras", target_qty: 10, target_label: "10 Kg", unit: "Kg", note: "", sort_order: 0, is_open: 1, created_at: "" };
+  const rows = IS.computeItemsWithStatus(
+    [barang, { ...barang, id: 2, name: "Kopi", target_qty: null, target_label: "Secukupnya", unit: "" }],
+    [
+      { id: 1, item_id: 1, submission_id: null, person_name: "MANG ONI", qty: 10, qty_label: "", note: "", received: 1, received_at: "2026-11-20 08:00:00", is_pic: 1, created_at: "" },
+      { id: 2, item_id: 2, submission_id: null, person_name: " mang oni ", qty: null, qty_label: "Secukupnya", note: "", received: 1, received_at: "2026-11-21 08:00:00", is_pic: 0, created_at: "" },
+      { id: 3, item_id: 2, submission_id: null, person_name: "OPAN", qty: null, qty_label: "Secukupnya", note: "", received: 0, received_at: null, is_pic: 0, created_at: "" },
+    ],
+    []
+  );
+  const imp = PI.tallyPublicImpact(3, rows);
+  check("impact: total kebutuhan", imp.items === 2);
+  check("impact: terpenuhi memakai status yang sama", imp.fulfilled === 2);
+  check("impact: bantuan diterima = jumlah catatan diterima", imp.received === 2);
+  check("impact: donatur unik lintas kebutuhan", imp.donors === 2);
+  check("impact: jumlah kegiatan diteruskan", imp.events === 3);
+  check("impact kosong aman", JSON.stringify(PI.tallyPublicImpact(0, [])) === '{"events":0,"donors":0,"items":0,"fulfilled":0,"received":0}');
+
+  // Angka publik tidak boleh membocorkan kegiatan draft.
+  const q = rd("src/lib/queries.ts");
+  check("SQLite: draft dikecualikan dari angka publik", q.includes("WHERE e.status <> 'draft'"));
+  check("SQLite: jumlah kegiatan publik tanpa draft", q.includes("SELECT COUNT(*) AS c FROM events WHERE status <> 'draft'"));
+  const sq = rd("src/lib/supabase-queries.ts");
+  check("Supabase: draft dikecualikan dari angka publik", sq.includes('.neq("status", "draft")'));
+  check("Supabase: memakai helper tally yang sama", sq.includes("tallyPublicImpact("));
+  check("angka publik hanya jumlah, tanpa nama/WA", !rd("src/components/public-impact.tsx").includes("contact"));
+  check("beranda menampilkan strip kebaikan", rd("src/app/page.tsx").includes("<PublicImpactStrip impact={impact}"));
+  check("dasbor panitia tidak lagi mengulang angka komunitas", !rd("src/app/panitia/page.tsx").includes('label="Anggota"'));
+  check("dasbor fokus kerja: tile Menunggu", rd("src/app/panitia/page.tsx").includes('label="Menunggu"'));
+}
+
+console.log("== Antrean kerja panitia: badge = isi halaman tujuan ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const Q = await import("../src/lib/queries.ts");
+  const EA = await import("../src/lib/event-archive.ts");
+
+  const q = await Q.getActionQueue();
+  check("getActionQueue mengembalikan active/archived/rows", typeof q.active === "number" && typeof q.archived === "number" && Array.isArray(q.rows));
+  check("jumlah active = panjang rows", q.active === q.rows.length);
+  check("antrean aktif hanya status yang menuntut tindakan", q.rows.every((s) => EA.NEEDS_ACTION.has(s.status)));
+  const events = await Q.getAllEvents();
+  const arsip = new Set(events.filter((e) => EA.isEventArchived(e)).map((e) => e.id));
+  check("antrean aktif tidak memuat kegiatan arsip", q.rows.every((s) => !arsip.has(s.event_id)));
+
+  const layout = rd("src/app/panitia/layout.tsx");
+  check("badge navigasi pakai antrean aktif", layout.includes("pendingCount={queue.active}"));
+  check("lonceng pakai antrean aktif", layout.includes("<NotifBell count={queue.active}"));
+  check("layout tidak lagi memakai counts.pending untuk badge", !layout.includes("pendingCount={counts.pending}"));
+  const notif = rd("src/app/panitia/notifikasi/page.tsx");
+  check("halaman Notifikasi pakai antrean yang sama", notif.includes("{queue.active} pengajuan perlu ditinjau"));
+  check("arsip tetap bisa ditemukan dari Notifikasi", notif.includes('/panitia/pengajuan?arsip=1'));
+}
+
+console.log("== Papan publik: tab kategori jujur ==");
+{
+  const fs = await import("node:fs");
+  const board = fs.readFileSync("src/components/auction-board.tsx", "utf8");
+  check("tab menghitung yang masih butuh bantuan", board.includes('i.status === "open" || i.status === "process"'));
+  check("tab tidak lagi memakai flag is_open", !board.includes("list.filter((i) => i.is_open)"));
+  const items = fs.readFileSync("src/components/panitia-items.tsx", "utf8");
+  check("panel kebutuhan memakai rumus persentase bersama", items.includes("itemPercents(i).received"));
+}
+
+console.log("== Panel panitia: ringkas, tanpa mengulang halaman publik ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const SP = await import("../src/lib/spam.ts");
+
+  const set = rd("src/app/panitia/pengaturan/page.tsx");
+  check("batas form diambil dari konstanta, bukan angka tulis tangan", set.includes("{MAX_PER_WINDOW} pengajuan/jam"));
+  check("tidak lagi menyebut batas 8/jam yang salah", !set.includes("8 pengajuan/jam"));
+  check("konstanta rate limit = 20", SP.MAX_PER_WINDOW === 20);
+  check("alur setujui lalu diterima dijelaskan benar", set.includes("Barang &amp; Patungan"));
+  check("aturan publik dipindah ke tautan Tentang", set.includes('href="/tentang"'));
+  check("konten publik Pengajian Rutin tidak lagi di Pengaturan", !set.includes("Pengajian Rutin"));
+  check("target H-2 disebut di aturan kerja", set.includes("{FULFILLMENT_DEADLINE_LABEL}"));
+
+  const barang = rd("src/app/panitia/barang/page.tsx");
+  check("kartu target menyebut H-2", barang.includes("{FULFILLMENT_DEADLINE_LABEL}"));
+  check("kartu target menyebut batas hari acara", barang.includes("batas akhir hari acara"));
+  check("tidak lagi menjanjikan H+2", !barang.includes("H+2"));
+  check("peringatan bila target terlewat", barang.includes("sudah terlewat"));
+  check("peringatan hanya bila masih kurang", barang.includes("!allFulfilled && sisa > 0"));
+
+  // Tidak ada paragraf penjelasan panjang yang mengulang halaman publik.
+  for (const f of ["barang", "kebutuhan", "usulan", "informasi", "kegiatan", "laporan"]) {
+    const src = rd(`src/app/panitia/${f}/page.tsx`);
+    const sub = /<h1[^>]*>[\s\S]{0,200}?<\/h1>\s*<p[^>]*>([^<]{0,400})<\/p>/.exec(src);
+    check(`subtitle ${f} ringkas (<= 80 huruf)`, !sub || sub[1].trim().length <= 80);
+  }
+  check("penjelasan meta antar-menu dibuang", !rd("src/components/panitia-events.tsx").includes("agar tiap menu tetap terpisah"));
 }
 
 console.log("== Logout ==");

@@ -39,7 +39,7 @@ const FAQ = [
   { q: "Boleh membantu sebagian, atau bersama orang lain?", a: "Boleh. Satu kebutuhan bisa dipatungi banyak orang dan diserahkan bertahap sesuai kesanggupan. Nama semua donatur tetap terlihat di kartu kebutuhan." },
   { q: "Siapa yang menetapkan PJ (Penanggung Jawab)?", a: "Panitia. Anggota hanya mengusulkan kesediaan; penetapan PJ ada di panitia." },
   { q: "Kapan bantuan saya dihitung terpenuhi?", a: "Setelah panitia menandai diterima fisik. Sebelum itu statusnya masih komitmen (janji), jadi progres hijau belum bertambah. Pantau lewat kode lacak atau kartu kebutuhan." },
-  { q: "Apakah semua harus terkumpul sebelum hari acara?", a: "Tidak. Targetnya seluruh kebutuhan terpenuhi paling lambat H+2 (dua hari setelah acara), supaya tidak ada yang merasa terbebani." },
+  { q: "Kapan batas akhir membantu?", a: "Targetnya seluruh kebutuhan terpenuhi H-2 (dua hari sebelum acara), dan batas akhirnya hari acara itu sendiri. Barang dibutuhkan saat acara berlangsung, jadi semakin awal semakin baik — panitia punya waktu menyiapkan." },
   { q: "Bagaimana mendapat kabar kegiatan terbaru?", a: "Aktifkan notifikasi di menu Pengaturan. Undangan dan informasi baru juga tampil di halaman Informasi." },
 ];
 
@@ -145,6 +145,9 @@ export default function TentangPage() {
               Angka &quot;Progres pemenuhan&quot; di kartu kegiatan dan di banner <b>Lelang Live</b> selalu sama,
               karena keduanya membaca data diterima fisik yang sama. Untuk kebutuhan bertarget
               &quot;Secukupnya&quot; (tanpa angka), satu penyerahan yang diterima sudah dihitung terpenuhi.
+              Angka <b>Kebaikan Bersama</b> di beranda memakai perhitungan yang sama, dijumlah untuk semua
+              kegiatan yang sudah dipublikasikan — satu orang yang membantu beberapa kebutuhan tetap
+              dihitung satu orang.
             </p>
           </div>
         </section>
@@ -187,6 +190,7 @@ export default function TentangPage() {
               "Tidak ada nominal uang. Bantuan berupa barang & kesediaan tenaga.",
               "Anggota tidak menetapkan PJ sendiri; itu tugas panitia.",
               "Janji bantuan belum dihitung terpenuhi sampai panitia menandai diterima fisik.",
+              "Target terpenuhi H-2 (dua hari sebelum acara); batas akhirnya hari acara.",
               "Tidak perlu instal aplikasi — cukup buka link di browser HP.",
             ].map((t) => (
               <p key={t} className="flex items-start gap-2 text-xs leading-relaxed text-stone-600">

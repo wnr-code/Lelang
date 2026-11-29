@@ -24,7 +24,7 @@ export default async function PanitiaInformasiPage() {
         </span>
         <div>
           <h1 className="text-xl font-extrabold text-ink">Informasi & Pengumuman</h1>
-          <p className="text-xs text-stone-500">Tulis, edit, dan hapus informasi untuk anggota — terpisah dari kelola lelang.</p>
+          <p className="text-xs text-stone-500">Tulis, edit, dan hapus informasi publik.</p>
         </div>
       </div>
       <InformationManager announcements={announcements} />

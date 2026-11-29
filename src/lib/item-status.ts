@@ -59,9 +59,15 @@ export function fmtQty(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
 }
 
-/** Apakah komitmen item sudah mencapai target (untuk item "secukupnya": ada donatur). */
+/**
+ * Apakah komitmen item sudah mencapai target (untuk item "secukupnya": ada donatur).
+ *
+ * Syaratnya target_qty > 0, sama seperti deriveItemStatus & itemPercents.
+ * Dulu hanya diuji `!= null`, sehingga target 0 selalu dianggap "komitmen penuh"
+ * walau belum ada satu pun donatur — banner menghitung item kosong sebagai janji.
+ */
 export function isCommittedFull(item: ItemWithStatus): boolean {
-  if (item.target_qty != null) return item.committed_qty >= item.target_qty;
+  if (item.target_qty != null && item.target_qty > 0) return item.committed_qty >= item.target_qty;
   return item.donor_count > 0;
 }
 
@@ -72,19 +78,33 @@ export interface AuctionSummary {
   process: number;
   open: number;
   closed: number;
+  /** Jumlah ORANG unik satu kegiatan (satu orang membantu 3 item dihitung 1). */
   donors: number;
+  /** Jumlah kesediaan per item — boleh lebih besar dari donors. */
+  commitments: number;
+  /** Masih butuh bantuan: dibuka + dalam proses. */
+  needHelp: number;
 }
 
 /** Ringkasan perkembangan lelang: komitmen vs diterima fisik. */
 export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
+  // Nama dinormalkan sama seperti donor_count per item (trim + huruf kecil).
+  // Dulu donors = jumlah donor_count tiap item, sehingga orang yang membantu
+  // beberapa kebutuhan dihitung berulang ("15 donatur" padahal 13 orang).
+  const orang = new Set<string>();
+  for (const it of items) for (const d of it.donors ?? []) orang.add(d.name.trim().toLowerCase());
+  const open = items.filter((i) => i.status === "open").length;
+  const process = items.filter((i) => i.status === "process").length;
   return {
     total: items.length,
     committedFull: items.filter(isCommittedFull).length,
     fulfilled: items.filter((i) => i.status === "fulfilled").length,
-    process: items.filter((i) => i.status === "process").length,
-    open: items.filter((i) => i.status === "open").length,
+    process,
+    open,
     closed: items.filter((i) => i.status === "closed").length,
-    donors: items.reduce((a, i) => a + i.donor_count, 0),
+    donors: orang.size,
+    commitments: items.reduce((a, i) => a + i.donor_count, 0),
+    needHelp: open + process,
   };
 }
 

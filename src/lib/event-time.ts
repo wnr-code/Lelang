@@ -17,15 +17,53 @@ export function reminderAt(startsAt: Date): Date {
   return new Date(startsAt.getTime() - REMINDER_HOURS * 3600_000);
 }
 
-/** Target pemenuhan kebutuhan: paling lambat H+2 (2 hari setelah tanggal acara). */
-export const FULFILLMENT_DEADLINE_DAYS = 2;
+/**
+ * Target pemenuhan kebutuhan: H-2 — dua hari SEBELUM acara.
+ *
+ * Dulu keliru H+2 (dua hari setelah acara), sehingga barang ditargetkan datang
+ * sesudah acaranya selesai. Kebutuhan harus siap sebelum acara dimulai, jadi
+ * targetnya dimajukan, dan batas kerasnya adalah hari acara itu sendiri.
+ */
+export const FULFILLMENT_LEAD_DAYS = 2;
+export const FULFILLMENT_DEADLINE_LABEL = "H-2";
 
-/** Tanggal batas target pemenuhan (H+2) dalam WIB, atau null bila tanggal acara kosong. */
-export function fulfillmentDeadline(eventDate: string | null): Date | null {
+/** Awal hari acara dalam WIB, atau null bila tanggal kosong/rusak. */
+function eventDayStart(eventDate: string | null): Date | null {
   if (!eventDate) return null;
-  const d = new Date(`${eventDate}T00:00:00${WIB_OFFSET}`);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Date(d.getTime() + FULFILLMENT_DEADLINE_DAYS * 86_400_000);
+  const d = new Date(`${String(eventDate).slice(0, 10)}T00:00:00${WIB_OFFSET}`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Tanggal target pemenuhan (H-2) dalam WIB, atau null bila tanggal acara kosong. */
+export function fulfillmentDeadline(eventDate: string | null): Date | null {
+  const d = eventDayStart(eventDate);
+  if (!d) return null;
+  return new Date(d.getTime() - FULFILLMENT_LEAD_DAYS * 86_400_000);
+}
+
+/**
+ * Batas keras pemenuhan = awal hari acara. Lewat dari ini barang sudah tidak
+ * bisa dipakai untuk acara tersebut, jadi panitia perlu tahu apa adanya.
+ */
+export function fulfillmentCutoff(eventDate: string | null): Date | null {
+  return eventDayStart(eventDate);
+}
+
+export type DeadlinePhase = "tepat-waktu" | "lewat-target" | "hari-acara" | "lewat-acara";
+
+/**
+ * Posisi hari ini terhadap target H-2 dan hari acara. Dipakai untuk memberi
+ * peringatan yang jujur di panel panitia, bukan sekadar menampilkan tanggal.
+ */
+export function deadlinePhase(eventDate: string | null, now: Date = new Date()): DeadlinePhase | null {
+  const target = fulfillmentDeadline(eventDate);
+  const cutoff = fulfillmentCutoff(eventDate);
+  if (!target || !cutoff) return null;
+  const t = now.getTime();
+  if (t >= cutoff.getTime() + 86_400_000) return "lewat-acara";
+  if (t >= cutoff.getTime()) return "hari-acara";
+  if (t >= target.getTime()) return "lewat-target";
+  return "tepat-waktu";
 }
 
 /** Format tanggal WIB jadi "25 Desember 2026" (stabil terhadap zona waktu server). */
