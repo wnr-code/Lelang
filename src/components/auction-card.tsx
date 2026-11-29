@@ -9,6 +9,7 @@ const STATUS_STYLE: Record<ItemStatus, { chip: string; dot: string }> = {
   fulfilled: { chip: "bg-emerald-100 text-emerald-800", dot: "bg-emerald-500" },
   process: { chip: "bg-amber-100 text-amber-800", dot: "bg-amber-500" },
   open: { chip: "bg-sky-100 text-sky-800", dot: "bg-sky-500" },
+  closed: { chip: "bg-stone-100 text-stone-600", dot: "bg-stone-400" },
 };
 
 /**
@@ -30,7 +31,7 @@ export function AuctionCard({
   panitiaWa?: string;
   className?: string;
 }) {
-  const fulfilled = item.status === "fulfilled";
+  const fulfilled = item.status === "fulfilled" || item.status === "closed";
   const hasTarget = item.target_qty != null;
   const max = item.target_qty ?? 0;
   const commitPct = hasTarget && max > 0 ? Math.min(100, Math.round((item.committed_qty / max) * 100)) : item.donor_count > 0 ? 100 : 0;

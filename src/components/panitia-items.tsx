@@ -61,6 +61,7 @@ export function EventItemsPanel({ eventId, items }: { eventId: number; items: It
   }, [items, query, filter, sort]);
 
   const fulfilled = items.filter((i) => i.status === "fulfilled").length;
+  const closed = items.filter((i) => i.status === "closed").length;
 
   return (
     <div className="space-y-3">
@@ -71,10 +72,12 @@ export function EventItemsPanel({ eventId, items }: { eventId: number; items: It
           <span className="text-[12px] font-extrabold text-emerald-700">{fulfilled}/{items.length} terpenuhi</span>
         </div>
         <ProgressBar value={fulfilled} max={items.length} className="mt-2" />
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        <div className={`mt-3 grid gap-2 text-center ${closed > 0 ? "grid-cols-4" : "grid-cols-3"}`}>
           <Stat label="Terpenuhi" value={fulfilled} tone="emerald" />
           <Stat label="Dalam proses" value={items.filter((i) => i.status === "process").length} tone="amber" />
           <Stat label="Dibuka" value={items.filter((i) => i.status === "open").length} tone="stone" />
+          {/* Ditutup tanpa penerimaan — ditampilkan agar jumlah statistik = total item. */}
+          {closed > 0 && <Stat label="Ditutup" value={closed} tone="stone" />}
         </div>
       </div>
 
@@ -174,7 +177,7 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
 
   function handleDelete() {
     const warns: string[] = [];
-    if (item.donor_count > 0) warns.push(`${item.donor_count} catatan donatur`);
+    if (item.delivery_count > 0) warns.push(`${item.delivery_count} catatan penyerahan`);
     if (item.submitted_count > 0) warns.push(`${item.submitted_count} pengajuan anggota`);
     const msg = warns.length
       ? `Hapus kebutuhan "${item.name}"?\n\nPERHATIAN: ${warns.join(" dan ")} pada item ini akan ikut terhapus permanen.\n\nLanjutkan?`
@@ -237,7 +240,7 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
           className="btn-ghost px-2.5 py-1.5 text-[12px]"
           title={item.is_open ? "Tandai terpenuhi & tutup dari lelang" : "Buka kembali agar bisa dilelang lagi"}
         >
-          {isBusy("toggle") ? <><Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> Memproses…</> : item.is_open ? <><Check className="h-3.5 w-3.5 text-emerald-600" /> Tandai Terpenuhi</> : <><RotateCcw className="h-3.5 w-3.5" /> Buka Lagi</>}
+          {isBusy("toggle") ? <><Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> Memproses…</> : item.is_open ? <><Check className="h-3.5 w-3.5 text-emerald-600" /> Tutup Kebutuhan</> : <><RotateCcw className="h-3.5 w-3.5" /> Buka Lagi</>}
         </button>
         <Link href={`/panitia/barang?event=${eventId}`} className="btn-ghost px-2.5 py-1.5 text-[12px]">
           <PackageCheck className="h-3.5 w-3.5" /> Donatur
@@ -250,7 +253,7 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
       {item.is_open && item.status === "fulfilled" && (
         <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-emerald-800">
           <PackageCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Sudah cukup, tapi masih terbuka di lelang. Tekan “Tandai Terpenuhi” untuk menutupnya.
+          Target sudah tercapai, tapi masih terbuka di lelang. Tekan “Tutup Kebutuhan” untuk menutupnya.
         </p>
       )}
       {!item.is_open && item.received_qty === 0 && (

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import crypto from "node:crypto";
 import { createSession, destroySession, isPanitia, newTrackCode, newProposalCode, slugify, verifyPassword } from "./auth";
-import { getEventById, getItemById, getItemsWithStatus, getPanitiaWa } from "./queries";
+import { getEventById, getItemById, getItemsWithStatus, getPanitiaWa, surplusExists, announcementExists, getProposalById } from "./queries";
 import { checkSpam, bumpRate } from "./spam";
 import { parseTargetQty as parseQty, guessUnit } from "./qty";
 import { logStatus } from "./status-log";
@@ -59,6 +59,12 @@ async function guard(): Promise<boolean> {
   return isPanitia();
 }
 
+/** Id dari form/argumen harus bilangan bulat positif. Mencegah NaN lolos ke SQL. */
+function validId(v: unknown): boolean {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 && Number.isInteger(n);
+}
+
 function revalidateAll() {
   revalidatePath("/", "layout");
 }
@@ -101,8 +107,9 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
 
   let qty: number | null = null;
   if (qtyRaw) {
-    qty = Number(qtyRaw.replace(",", "."));
-    if (!Number.isFinite(qty) || qty <= 0) return fail("Jumlah kesediaan tidak valid.");
+    // Parser Indonesia yang sama dengan target & rekap: "1.000" = 1000, "1.234,5" = 1234.5.
+    qty = parseQty(qtyRaw);
+    if (qty == null || qty <= 0) return fail("Jumlah kesediaan tidak valid.");
   }
   const isTenaga = item.kind === "tenaga";
   if (isTenaga) {
@@ -173,8 +180,8 @@ export async function submitProposalAction(_prev: unknown, formData: FormData): 
   }
   let qty: number | null = null;
   if (qtyRaw) {
-    qty = Number(qtyRaw.replace(",", "."));
-    if (!Number.isFinite(qty) || qty <= 0) return fail("Jumlah usulan tidak valid.");
+    qty = parseQty(qtyRaw);
+    if (qty == null || qty <= 0) return fail("Jumlah usulan tidak valid.");
   }
   const label = qtyLabel || (qty != null ? `${qty}${unit ? " " + unit : ""}` : "");
 
@@ -222,10 +229,18 @@ export async function updateProposalAction(_prev: unknown, formData: FormData): 
   const note = String(formData.get("note") || "").trim().slice(0, 1000);
   const category = parseCategory(formData);
   if (!name) return fail("Nama usulan wajib diisi.");
+  if (!validId(id)) return fail("Usulan tidak valid. Muat ulang halaman lalu coba lagi.");
+  const prop = await getProposalById(id);
+  if (!prop) return fail("Usulan sudah tidak ada. Muat ulang halaman.");
+  // Usulan yang sudah diputuskan adalah riwayat: mengubahnya tidak mengubah item
+  // yang sudah dibuat, sehingga data panitia dan publik bisa berbeda.
+  if (prop.status !== "pending") {
+    return fail("Usulan ini sudah diputuskan. Ubah kebutuhan resminya di menu Kelola Kebutuhan.");
+  }
   let qty: number | null = null;
   if (qtyRaw) {
-    qty = Number(qtyRaw.replace(",", "."));
-    if (!Number.isFinite(qty) || qty < 0) return fail("Jumlah tidak valid.");
+    qty = parseQty(qtyRaw);
+    if (qty == null || qty < 0) return fail("Jumlah tidak valid.");
   }
   const label = qtyLabel || (qty != null ? `${qty}${unit ? " " + unit : ""}` : "");
 
@@ -268,11 +283,15 @@ export async function decideProposalAction(_prev: unknown, formData: FormData): 
 
   const { getDb } = await loadSqliteDb();
   const db = getDb();
-  const prop = db.prepare("SELECT * FROM item_proposals WHERE id=?").get(id) as Record<string, unknown> | undefined;
-  if (!prop) return fail("Usulan tidak ditemukan.");
-  if (prop.status !== "pending") return fail("Usulan ini sudah diputuskan sebelumnya.");
-
+  // Transaksi: cek status, buat item, dan tandai usulan harus satu kesatuan.
+  // Tanpa ini dua panitia yang menekan bersamaan bisa membuat item ganda.
   let approvedItemId: number | null = null;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+  const prop = db.prepare("SELECT * FROM item_proposals WHERE id=?").get(id) as Record<string, unknown> | undefined;
+  if (!prop) { db.exec("ROLLBACK"); return fail("Usulan tidak ditemukan."); }
+  if (prop.status !== "pending") { db.exec("ROLLBACK"); return fail("Usulan ini sudah diputuskan sebelumnya."); }
+
   if (decision === "approved") {
     const cat = (category ?? String(prop.category)) as ItemCategory;
     const kind = cat === "tenaga" ? "tenaga" : "barang";
@@ -290,6 +309,11 @@ export async function decideProposalAction(_prev: unknown, formData: FormData): 
   }
   db.prepare("UPDATE item_proposals SET status=?, decided_at=datetime('now'), decision_note=?, approved_item_id=? WHERE id=?")
     .run(decision, note, approvedItemId, id);
+  db.exec("COMMIT");
+  } catch (e) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw e;
+  }
   await logStatus("proposal", id, decision, note || (decision === "approved" ? "Usulan disetujui & jadi kebutuhan resmi." : "Usulan ditolak."), "panitia");
   revalidateAll();
   return ok(decision === "approved" ? "Usulan disetujui & menjadi kebutuhan resmi." : "Usulan ditolak.", { id: approvedItemId ?? undefined });
@@ -415,6 +439,8 @@ export async function updateAnnouncementAction(_prev: unknown, formData: FormDat
 
 export async function deleteAnnouncementAction(id: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Informasi tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (!(await announcementExists(id))) return fail("Informasi sudah tidak ada. Muat ulang halaman.");
   if (isSupabaseConfigured()) {
     const r = await sbDeleteAnnouncement(id);
     revalidateAll();
@@ -463,6 +489,8 @@ export async function updateEventAction(_prev: unknown, formData: FormData): Pro
   const location = String(formData.get("location") || "").trim().slice(0, 150);
   const eventTime = parseEventTime(formData);
   if (!title) return fail("Nama kegiatan wajib diisi.");
+  if (!validId(id)) return fail("Kegiatan tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (!(await getEventById(id))) return fail("Kegiatan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
 
   if (isSupabaseConfigured()) {
     const r = await sbUpdateEvent({ id, title, description, eventDate, location, eventTime });
@@ -481,6 +509,8 @@ export async function updateEventAction(_prev: unknown, formData: FormData): Pro
 export async function setEventStatusAction(id: number, status: string): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   if (!["draft", "active", "completed", "archived"].includes(status)) return fail("Status tidak valid.");
+  if (!validId(id)) return fail("Kegiatan tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (!(await getEventById(id))) return fail("Kegiatan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
 
   if (isSupabaseConfigured()) {
     const r = await sbSetEventStatus(id, status);
@@ -501,6 +531,8 @@ export async function setEventStatusAction(id: number, status: string): Promise<
 
 export async function deleteEventAction(id: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Kegiatan tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (!(await getEventById(id))) return fail("Kegiatan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
   if (isSupabaseConfigured()) {
     const r = await sbDeleteEvent(id);
     revalidateAll();
@@ -616,7 +648,7 @@ export async function toggleItemOpenAction(id: number, isOpen: boolean): Promise
   const { getDb } = await loadSqliteDb();
   getDb().prepare("UPDATE items SET is_open=? WHERE id=?").run(isOpen ? 1 : 0, id);
   revalidateAll();
-  return ok(isOpen ? "Item dibuka kembali." : "Item ditandai terpenuhi.");
+  return ok(isOpen ? "Kebutuhan dibuka kembali." : "Kebutuhan ditutup — tidak menerima pengajuan lagi.");
 }
 
 export async function deleteItemAction(id: number): Promise<ActionResult> {
@@ -764,13 +796,24 @@ export async function addSurplusAction(_prev: unknown, formData: FormData): Prom
   const outcome = String(formData.get("outcome") || "").trim().slice(0, 1000);
   if (!itemName) return fail("Nama barang wajib diisi.");
   if (!SURPLUS_DECISION_LABEL[decision as SurplusDecision]) return fail("Pilihan pengelolaan sisa tidak valid.");
+  // Kondisi punya CHECK constraint di database — nilai ngawur dulu memicu error mentah.
+  if (condition !== "sisa" && condition !== "berlebih") return fail("Kondisi barang tidak valid.");
+  // Kegiatan & item wajib ada — dulu id keliru memicu FOREIGN KEY constraint failed.
+  if (!validId(eventId)) return fail("Kegiatan belum dipilih. Muat ulang halaman lalu coba lagi.");
+  if (!(await getEventById(eventId))) return fail("Kegiatan tidak ditemukan. Pilih kegiatan lain lalu coba lagi.");
 
   let qty: number | null = null;
   if (qtyRaw) {
-    qty = Number(qtyRaw.replace(",", "."));
-    if (!Number.isFinite(qty) || qty < 0) return fail("Jumlah tidak valid.");
+    qty = parseQty(qtyRaw);
+    if (qty == null || qty < 0) return fail("Jumlah tidak valid.");
   }
   const itemId = itemIdRaw ? Number(itemIdRaw) : null;
+  if (itemId != null) {
+    if (!validId(itemId)) return fail("Kebutuhan asal tidak valid. Kosongkan atau pilih yang benar.");
+    const linked = await getItemById(itemId);
+    if (!linked) return fail("Kebutuhan asal sudah tidak ada. Kosongkan pilihan kebutuhan lalu coba lagi.");
+    if (Number(linked.event_id) !== eventId) return fail("Kebutuhan asal bukan milik kegiatan ini. Pilih ulang.");
+  }
 
   if (isSupabaseConfigured()) {
     const r = await sbAddSurplus({ eventId, itemId, itemName, qty, qtyLabel, condition, decision, decisionNote, picName, outcome });
@@ -797,6 +840,8 @@ export async function updateSurplusAction(_prev: unknown, formData: FormData): P
   const picName = String(formData.get("pic_name") || "").trim().slice(0, 80);
   const outcome = String(formData.get("outcome") || "").trim().slice(0, 1000);
   if (!SURPLUS_DECISION_LABEL[decision as SurplusDecision]) return fail("Pilihan pengelolaan sisa tidak valid.");
+  if (!validId(id)) return fail("Catatan sisa tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (!(await surplusExists(id))) return fail("Catatan sisa sudah tidak ada. Muat ulang halaman.");
 
   if (isSupabaseConfigured()) {
     const r = await sbUpdateSurplus({ id, decision, decisionNote, picName, outcome });
@@ -814,6 +859,8 @@ export async function updateSurplusAction(_prev: unknown, formData: FormData): P
 
 export async function deleteSurplusAction(id: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Catatan sisa tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (!(await surplusExists(id))) return fail("Catatan sisa sudah tidak ada. Muat ulang halaman.");
   if (isSupabaseConfigured()) {
     const r = await sbDeleteSurplus(id);
     revalidateAll();
@@ -985,6 +1032,7 @@ export async function updatePhotoAction(_prev: unknown, formData: FormData): Pro
 
 export async function deletePhotoAction(id: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Foto tidak valid. Muat ulang halaman lalu coba lagi.");
   if (isSupabaseConfigured()) {
     const r = await sbDeletePhoto(id);
     revalidateAll();
@@ -996,7 +1044,8 @@ export async function deletePhotoAction(id: number): Promise<ActionResult> {
   const path = await import("node:path");
   const db = getDb();
   const photo = db.prepare("SELECT * FROM photos WHERE id=?").get(id) as { file_path: string } | undefined;
-  if (photo?.file_path.startsWith("/api/uploads/")) {
+  if (!photo) return fail("Foto sudah tidak ada. Muat ulang halaman.");
+  if (photo.file_path.startsWith("/api/uploads/")) {
     const uploadDir = path.join(process.cwd(), "data", "uploads");
     const p = path.join(uploadDir, path.basename(photo.file_path));
     if (fs.existsSync(p)) fs.unlinkSync(p);

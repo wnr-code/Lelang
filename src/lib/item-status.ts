@@ -3,8 +3,14 @@
 import type { ItemRow, ItemWithStatus, ItemStatus, FulfillmentRow, SubmissionRow } from "./types";
 
 export function deriveItemStatus(item: ItemRow, receivedQty: number, approvedCount: number): ItemStatus {
-  if (!item.is_open) return "fulfilled";
-  if (item.target_qty != null && receivedQty >= item.target_qty) return "fulfilled";
+  // Target tercapai lewat penerimaan fisik (target 0/tanpa angka tidak dihitung).
+  if (item.target_qty != null && item.target_qty > 0 && receivedQty >= item.target_qty) return "fulfilled";
+  if (!item.is_open) {
+    // Ditutup panitia. Dulu selalu "fulfilled" walau 0 diterima sehingga progres
+    // publik mengaku terpenuhi padahal belum ada barang masuk. Sekarang jujur:
+    // ada penerimaan → panitia menyatakan cukup; belum ada → "Ditutup".
+    return receivedQty > 0 ? "fulfilled" : "closed";
+  }
   if (approvedCount > 0 || receivedQty > 0) return "process";
   return "open";
 }
@@ -25,6 +31,7 @@ export interface AuctionSummary {
   fulfilled: number;
   process: number;
   open: number;
+  closed: number;
   donors: number;
 }
 
@@ -36,6 +43,7 @@ export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
     fulfilled: items.filter((i) => i.status === "fulfilled").length,
     process: items.filter((i) => i.status === "process").length,
     open: items.filter((i) => i.status === "open").length,
+    closed: items.filter((i) => i.status === "closed").length,
     donors: items.reduce((a, i) => a + i.donor_count, 0),
   };
 }
@@ -46,7 +54,7 @@ export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
  * lalu yang masih terbuka, lalu urutan panitia. Tidak mengubah data.
  */
 export function auctionSort(items: ItemWithStatus[]): ItemWithStatus[] {
-  const rank = (i: ItemWithStatus) => (i.status === "fulfilled" ? 2 : i.status === "open" ? 0 : 1);
+  const rank = (i: ItemWithStatus) => (i.status === "fulfilled" || i.status === "closed" ? 2 : i.status === "open" ? 0 : 1);
   return [...items].sort(
     (a, b) =>
       (a.pic_name ? 1 : 0) - (b.pic_name ? 1 : 0) || // tanpa PJ dulu
@@ -119,7 +127,10 @@ export function computeItemsWithStatus(
       approved_count: approvedCount,
       approved_qty: approvedQty,
       pending_count: pendingCount,
-      donor_count: fuls.length,
+      // Jumlah ORANG (bukan jumlah catatan). Penyerahan bertahap membuat satu
+      // orang punya beberapa catatan; dulu "Patungan · 4 orang" padahal 2 orang.
+      donor_count: new Set(fuls.map((f) => f.person_name.trim().toLowerCase())).size,
+      delivery_count: fuls.length,
       donors,
       pic_name: picName,
       received_at: receivedAt,

@@ -10,6 +10,9 @@ export function waConfirmLink(panitiaWa: string, text: string): string {
 export function normalizeWa(raw: string): string {
   let d = raw.replace(/\D/g, "");
   if (d.startsWith("0")) d = "62" + d.slice(1);
+  // Nomor seluler Indonesia kadang ditulis tanpa 0 di depan ("8123...") — tetap
+  // harus jadi 628123... agar tautan wa.me tidak menuju nomor yang salah.
+  else if (d.startsWith("8")) d = "62" + d;
   return d;
 }
 

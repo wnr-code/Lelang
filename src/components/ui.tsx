@@ -66,11 +66,13 @@ export function ItemStatusChip({ status }: { status: ItemStatus }) {
     fulfilled: "bg-emerald-100 text-emerald-800",
     process: "bg-amber-100 text-amber-800",
     open: "bg-sky-100 text-sky-800",
+    closed: "bg-stone-100 text-stone-600",
   };
   const dots: Record<ItemStatus, string> = {
     fulfilled: "bg-emerald-500",
     process: "bg-amber-500",
     open: "bg-sky-500",
+    closed: "bg-stone-400",
   };
   return (
     <span className={`chip ${styles[status]}`}>

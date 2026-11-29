@@ -7,6 +7,10 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const { key } = await params;
   const k = key.join("/");
+  // Segmen kosong / "." / ".." tidak boleh lolos ke penyimpanan.
+  if (!k || k.split("/").some((seg) => seg === "" || seg === "." || seg === "..")) {
+    return new Response("Not found", { status: 404 });
+  }
   const headers = { "cache-control": "public, max-age=31536000, immutable" };
 
   if (isWorkerd()) {

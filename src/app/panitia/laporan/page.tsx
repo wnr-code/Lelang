@@ -5,7 +5,7 @@ import { isPanitia } from "@/lib/auth";
 import { getAllEvents, getItemsWithStatus, getSurplus, getPhotos, getFulfillmentsForEvent } from "@/lib/queries";
 import { SurplusSection, PhotoSection } from "@/components/panitia-surplus";
 import { ExportPanel } from "@/components/panitia-export";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, ItemStatusChip } from "@/components/ui";
 import { PjLabel, PJ_LEGEND } from "@/components/pj-label";
 import { SURPLUS_DECISION_LABEL } from "@/lib/types";
 
@@ -85,9 +85,7 @@ async function LaporanView({ eventId, eventSlug, eventTitle }: { eventId: number
                   <td className="px-4 py-3 text-stone-500">{i.received_label || "—"}</td>
                   <td className="px-4 py-3 text-stone-500">{i.pic_name || "—"}</td>
                   <td className="px-4 py-3">
-                    <span className={`chip ${i.status === "fulfilled" ? "bg-emerald-100 text-emerald-800" : i.status === "process" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>
-                      {i.status === "fulfilled" ? "Terpenuhi" : i.status === "process" ? "Dalam proses" : "Dibuka"}
-                    </span>
+                    <ItemStatusChip status={i.status} />
                   </td>
                 </tr>
               ))}

@@ -39,8 +39,10 @@ export function EventRecapBody({
                   <span className="chip shrink-0 bg-emerald-100 text-emerald-800"><PackageCheck className="h-3 w-3" /> Terpenuhi</span>
                 ) : item.status === "process" ? (
                   <span className="chip shrink-0 bg-amber-100 text-amber-800">Dalam proses</span>
+                ) : item.status === "closed" ? (
+                  <span className="chip shrink-0 bg-stone-100 text-stone-600">Ditutup</span>
                 ) : (
-                  <span className="chip shrink-0 bg-stone-100 text-stone-500">Dibuka</span>
+                  <span className="chip shrink-0 bg-sky-100 text-sky-800">Dibuka</span>
                 )}
               </div>
               {(item.donor_count > 1 || item.pic_name) && (

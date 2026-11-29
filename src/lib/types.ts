@@ -5,7 +5,7 @@ export type ProposalStatus = "pending" | "approved" | "rejected";
 export type StatusEntity = "submission" | "proposal";
 export type ItemKind = "barang" | "tenaga";
 export type ItemCategory = "sembako" | "barang" | "tenaga" | "lainnya";
-export type ItemStatus = "open" | "process" | "fulfilled";
+export type ItemStatus = "open" | "process" | "fulfilled" | "closed";
 export type SurplusCondition = "sisa" | "berlebih";
 export type SurplusDecision =
   | "disimpan"
@@ -167,8 +167,10 @@ export interface ItemWithStatus extends ItemRow {
   approved_count: number;
   approved_qty: number;
   pending_count: number;
-  /** Jumlah donatur yang tercatat pada item ini (patungan bila > 1). */
+  /** Jumlah ORANG yang membantu item ini (patungan bila > 1). Nama unik, bukan jumlah catatan. */
   donor_count: number;
+  /** Jumlah catatan penyerahan — satu orang bisa menyerahkan bertahap sehingga >= donor_count. */
+  delivery_count: number;
   /** Daftar nama donatur (patungan) — tanpa WA & tanpa nominal uang. */
   donors: ItemDonor[];
   pic_name: string;
@@ -178,6 +180,7 @@ export interface ItemWithStatus extends ItemRow {
 
 export const ITEM_STATUS_LABEL: Record<ItemStatus, string> = {
   open: "Dibuka",
+  closed: "Ditutup",
   process: "Dalam proses",
   fulfilled: "Terpenuhi",
 };

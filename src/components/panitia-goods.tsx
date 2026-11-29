@@ -135,6 +135,8 @@ export function GoodsItemCard({
 
   const receivedCount = fulfillments.filter((f) => f.received === 1).length;
   const pendingCount = fulfillments.length - receivedCount;
+  // Orang unik vs jumlah penyerahan: satu orang boleh menyerahkan bertahap.
+  const peopleCount = new Set(fulfillments.map((f) => f.person_name.trim().toLowerCase())).size;
   const hasTarget = item.target_qty != null && item.target_qty > 0;
   const remaining = hasTarget ? Math.max(0, (item.target_qty as number) - item.received_qty) : null;
   const sorted = [...fulfillments].sort(
@@ -172,8 +174,11 @@ export function GoodsItemCard({
       {/* Ringkasan satu baris + buka rincian */}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
         <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
-          <Users className="h-3.5 w-3.5" /> {fulfillments.length} donatur
+          <Users className="h-3.5 w-3.5" /> {peopleCount} donatur
         </span>
+        {fulfillments.length > peopleCount && (
+          <span className="font-semibold text-stone-400">{fulfillments.length} penyerahan</span>
+        )}
         {pendingCount > 0 && (
           <span className="inline-flex items-center gap-1 font-bold text-amber-700">
             <Clock3 className="h-3.5 w-3.5" /> {pendingCount} belum
@@ -199,7 +204,7 @@ export function GoodsItemCard({
         <dl className="animate-fade-in mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-stone-50 px-3.5 py-3 text-[12px]">
           <Field label="Jumlah target" value={item.target_label} />
           <Field label="Satuan" value={item.unit || "—"} />
-          <Field label="Patungan" value={`${fulfillments.length} donatur`} strong />
+          <Field label="Patungan" value={`${peopleCount} donatur · ${fulfillments.length} penyerahan`} strong />
           <Field label="Jumlah pengajuan" value={`${item.submitted_count} pengajuan`} />
           <Field label="Jumlah disetujui" value={`${item.approved_count}${item.approved_qty > 0 ? ` (${fmtQty(item.approved_qty)}${item.unit ? " " + item.unit : ""})` : ""}`} />
           <Field label="Diterima fisik" value={item.received_label || "0"} strong />

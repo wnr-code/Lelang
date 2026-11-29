@@ -16,6 +16,9 @@ import {
   sbGetFulfillments,
   sbGetFulfillmentsWithContact,
   sbGetFulfillmentsWithContactForEvent,
+  sbSurplusExists,
+  sbAnnouncementExists,
+  sbGetProposalById,
   sbGetFulfillmentsForEvent,
   sbGetSubmissions,
   sbGetSubmissionByCode,
@@ -41,6 +44,7 @@ import type {
   SurplusRow,
   PhotoRow,
   AnnouncementRow,
+  ItemProposalRow,
 } from "./types";
 
 export { deriveItemStatus, fmtQty };
@@ -222,10 +226,30 @@ export async function getDashboardCounts(): Promise<{
   const active = (db.prepare("SELECT COUNT(*) AS c FROM events WHERE status = 'active'").get() as { c: number }).c;
   const archived = (db.prepare("SELECT COUNT(*) AS c FROM events WHERE status IN ('completed','archived')").get() as { c: number }).c;
   const unresolvedSurplus = (db.prepare("SELECT COUNT(*) AS c FROM surplus WHERE outcome = ''").get() as { c: number }).c;
-  const members = (db.prepare("SELECT COUNT(DISTINCT nickname) AS c FROM submissions").get() as { c: number }).c;
+  // Samakan dengan Supabase: nama dihitung unik setelah trim + huruf kecil.
+  const members = (db.prepare("SELECT COUNT(DISTINCT LOWER(TRIM(nickname))) AS c FROM submissions").get() as { c: number }).c;
   const items = (db.prepare("SELECT COUNT(*) AS c FROM items").get() as { c: number }).c;
   const proposalsPending = (db.prepare("SELECT COUNT(*) AS c FROM item_proposals WHERE status = 'pending'").get() as { c: number }).c;
   return { pending, active, archived, unresolvedSurplus, members, items, proposalsPending };
+}
+
+/** Keberadaan baris — agar aksi tidak melapor sukses palsu saat id keliru/hantu. */
+export async function surplusExists(id: number): Promise<boolean> {
+  if (isSupabaseConfigured()) return sbSurplusExists(id);
+  const { getDb } = await loadSqliteDb();
+  return !!getDb().prepare("SELECT 1 FROM surplus WHERE id=?").get(id);
+}
+
+export async function announcementExists(id: number): Promise<boolean> {
+  if (isSupabaseConfigured()) return sbAnnouncementExists(id);
+  const { getDb } = await loadSqliteDb();
+  return !!getDb().prepare("SELECT 1 FROM announcements WHERE id=?").get(id);
+}
+
+export async function getProposalById(id: number): Promise<ItemProposalRow | undefined> {
+  if (isSupabaseConfigured()) return sbGetProposalById(id);
+  const { getDb } = await loadSqliteDb();
+  return getDb().prepare("SELECT * FROM item_proposals WHERE id=?").get(id) as unknown as ItemProposalRow | undefined;
 }
 
 // ---------- Usulan item baru (proposal) ----------

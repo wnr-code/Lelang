@@ -6,7 +6,11 @@ import { isSupabaseConfigured } from "@/lib/supabase";
 // Route ini hanya melayani foto unggahan lokal pada mode SQLite (preview).
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
-  if (!/^[a-zA-Z0-9._-]+$/.test(name)) return new NextResponse("Not found", { status: 404 });
+  // Tolak "." / ".." / nama tanpa huruf-digit: pola lama mengizinkan ".." sehingga
+  // path.join menunjuk ke folder dan readFileSync melempar EISDIR (500, bukan 404).
+  if (!/^[a-zA-Z0-9._-]+$/.test(name) || !/[a-zA-Z0-9]/.test(name)) {
+    return new NextResponse("Not found", { status: 404 });
+  }
   if (isSupabaseConfigured()) return new NextResponse("Not found", { status: 404 });
 
   const fs = await import("node:fs");
