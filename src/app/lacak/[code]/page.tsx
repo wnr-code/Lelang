@@ -65,6 +65,7 @@ function SubmissionBody({ sub }: { sub: NonNullable<Awaited<ReturnType<typeof ge
         <Row label={sub.item_kind === "tenaga" ? "Jenis bantuan" : "Barang"} value={sub.item_name} />
         <Row label="Kesediaanmu" value={sub.qty_label || "Secukupnya"} />
         {(sub.unit || sub.item_unit) && <Row label="Satuan" value={sub.unit || sub.item_unit} />}
+        {sub.item_note?.trim() && <Row label="Catatan panitia" value={sub.item_note} />}
         {sub.availability && <Row label="Waktu tersedia" value={sub.availability} />}
         <Row label="Nama panggilan" value={sub.nickname} />
         <Row label="Diajukan" value={formatDateTime(sub.created_at)} />

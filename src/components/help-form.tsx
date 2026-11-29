@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Send, Package, HandHeart, Clock3 } from "lucide-react";
+import { Send, Package, HandHeart, Clock3, StickyNote } from "lucide-react";
 import { submitHelpAction } from "@/lib/actions";
 import { NICKNAME_KEY, CONTACT_KEY } from "@/components/member-settings";
 import { UNIT_OPTIONS } from "@/lib/types";
@@ -83,6 +83,17 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
               {isTenaga ? "Tenaga / kesediaan" : "Barang / sembako"}
             </span>
 
+            {/* Catatan panitia berlaku untuk barang maupun tenaga — dulu hanya
+                muncul di cabang tenaga, sehingga catatan barang tidak terbaca. */}
+            {item.note?.trim() && (
+              <div className="mb-3 rounded-xl bg-amber-50 px-3.5 py-2.5 ring-1 ring-amber-200">
+                <p className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-amber-700">
+                  <StickyNote className="h-3 w-3" /> Catatan panitia
+                </p>
+                <p className="mt-1 whitespace-pre-line text-[12.5px] leading-relaxed text-ink">{item.note}</p>
+              </div>
+            )}
+
             <div className="space-y-3">
               <div>
                 <label className="label" htmlFor={`nickname-${item.id}`}>Nama panggilan (Ikhwan/Akhwat)</label>
@@ -94,7 +105,6 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
                   <div>
                     <label className="label">Jenis bantuan</label>
                     <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 ring-1 ring-emerald-200">{item.name}</p>
-                    {item.note && <p className="mt-1 text-[12px] text-stone-400">{item.note}</p>}
                   </div>
                   <div>
                     <label className="label" htmlFor={`avail-${item.id}`}>Waktu ketersediaan (wajib)</label>

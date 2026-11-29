@@ -1663,6 +1663,98 @@ console.log("== Panel panitia: ringkas, tanpa mengulang halaman publik ==");
   check("penjelasan meta antar-menu dibuang", !rd("src/components/panitia-events.tsx").includes("agar tiap menu tetap terpisah"));
 }
 
+console.log("== Catatan kebutuhan: bisa diketuk & tampil di publik ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+
+  const note = rd("src/components/item-note.tsx");
+  check("komponen catatan ada & client", note.includes('"use client"'));
+  check("catatan dibuka lewat tombol", note.includes("onClick={() => setOpen(true)}"));
+  check("memakai BottomSheet (pola yang sama dgn tombol bantu)", note.includes("<BottomSheet open={open}"));
+  check("aksesibilitas: dialog + label item", note.includes('aria-haspopup="dialog"') && note.includes("aria-label={`Lihat catatan untuk ${name}`}"));
+  check("teks catatan utuh, tidak dipotong", note.includes("whitespace-pre-line") && !note.includes("line-clamp") && !note.includes("truncate"));
+  check("catatan kosong tidak menampilkan tombol", note.includes("if (!text) return null"));
+  check("ada versi teks untuk dokumen", note.includes("export function ItemNoteText"));
+
+  const card = rd("src/components/auction-card.tsx");
+  check("kartu lelang menampilkan chip catatan", card.includes("<ItemNote"));
+  check("kartu hanya bila catatan terisi", card.includes("item.note?.trim()"));
+  check("kartu mengirim catatan & target ke sheet", card.includes("note={item.note}") && card.includes("targetLabel={item.target_label}"));
+  check("chip catatan tidak mengubah tinggi kartu saat ditutup", card.includes('compact className="mt-1.5 self-start"'));
+
+  const recap = rd("src/components/event-recap.tsx");
+  check("rekap publik menampilkan catatan", recap.includes("<ItemNoteText note={item.note} />"));
+
+  const form = rd("src/components/help-form.tsx");
+  check("form bantu menampilkan catatan untuk barang & tenaga", form.includes("Catatan panitia") && form.includes("{item.note}"));
+  check("catatan tidak lagi hanya di cabang tenaga", !form.includes("{item.note && <p className=\"mt-1 text-[12px] text-stone-400\">{item.note}</p>}"));
+
+  const lacak = rd("src/app/lacak/[code]/page.tsx");
+  check("resi lacak menampilkan catatan panitia", lacak.includes("Catatan panitia") && lacak.includes("sub.item_note"));
+  check("SQLite resi membawa catatan item", rd("src/lib/queries.ts").includes("i.note AS item_note"));
+  const sq = rd("src/lib/supabase-queries.ts");
+  check("Supabase resi membawa catatan item", sq.includes("items(name, kind, target_label, unit, note)") && sq.includes("item_note: String(item.note"));
+
+  const admin = rd("src/components/panitia-items.tsx");
+  check("input catatan bisa multi-baris", admin.includes("<textarea") && admin.includes('name="note"'));
+  check("panitia diberi tahu catatan tampil publik", admin.includes("chip <b>Catatan</b>"));
+
+  // Aksi menyimpan catatan tetap utuh (batas 1000 huruf, dua mesin).
+  const act = rd("src/lib/actions.ts");
+  check("catatan item dibatasi 1000 huruf", (act.match(/get\("note"\) \|\| ""\)\.trim\(\)\.slice\(0, 1000\)/g) || []).length >= 4);
+}
+
+console.log("== Catatan item tersimpan & terbaca kembali (SQLite) ==");
+{
+  const A = await import("../src/lib/actions.ts");
+  const Q = await import("../src/lib/queries.ts");
+  const ev = (await Q.getActiveEvents())[0];
+  const teks = "Ukuran 4x6 m.\nBisa lebih/kurang sesuai lapangan.";
+  const dibuat = await A.addItemAction(null, fd({
+    event_id: ev.id, name: "Uji Catatan Panitia", target_label: "2 Unit", unit: "Unit", note: teks, category: "barang",
+  }));
+  check("item dengan catatan berhasil dibuat", dibuat.ok === true);
+  const items = await Q.getItemsWithStatus(ev.id);
+  const uji = items.find((i) => i.name === "Uji Catatan Panitia");
+  check("catatan terbaca kembali utuh (termasuk baris baru)", uji && uji.note === teks);
+  check("item baru tetap masuk perhitungan progres", uji && uji.status === "open");
+
+  const panjang = "x".repeat(1000);
+  const ubah = await A.updateItemAction(null, fd({
+    id: uji.id, name: "Uji Catatan Panitia", target_label: "2 Unit", unit: "Unit", note: panjang, category: "barang",
+  }));
+  check("catatan 1000 huruf diterima", ubah.ok === true);
+  const setelah = (await Q.getItemsWithStatus(ev.id)).find((i) => i.id === uji.id);
+  check("catatan 1000 huruf tersimpan utuh", setelah.note.length === 1000);
+
+  // Kelebihan dipotong di batas, bukan menolak seluruh form.
+  await A.updateItemAction(null, fd({
+    id: uji.id, name: "Uji Catatan Panitia", target_label: "2 Unit", unit: "Unit", note: "y".repeat(1200), category: "barang",
+  }));
+  check("catatan kelebihan dipotong ke 1000", (await Q.getItemsWithStatus(ev.id)).find((i) => i.id === uji.id).note.length === 1000);
+
+  // Catatan dikosongkan -> chip tidak boleh muncul.
+  await A.updateItemAction(null, fd({
+    id: uji.id, name: "Uji Catatan Panitia", target_label: "2 Unit", unit: "Unit", note: "   ", category: "barang",
+  }));
+  check("catatan spasi dianggap kosong", (await Q.getItemsWithStatus(ev.id)).find((i) => i.id === uji.id).note.trim() === "");
+
+  // Resi lacak ikut membawa catatan item.
+  await A.updateItemAction(null, fd({
+    id: uji.id, name: "Uji Catatan Panitia", target_label: "2 Unit", unit: "Unit", note: "Bawa sebelum H-2", category: "barang",
+  }));
+  const sub = await A.submitHelpAction(null, fd({
+    item_id: uji.id, nickname: "Penguji Catatan", contact: "081234567890", qty: 1, unit: "Unit",
+  }));
+  check("pengajuan pada item bercatatan berhasil", sub.ok === true && /^CGT-/.test(sub.code || ""));
+  const tracked = await Q.getSubmissionByCode(sub.code);
+  check("resi lacak membawa catatan item", tracked && tracked.item_note === "Bawa sebelum H-2");
+
+  await A.deleteItemAction(uji.id);
+  check("item uji dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.id === uji.id));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));

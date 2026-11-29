@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui";
 import { PjLabel } from "@/components/pj-label";
 import { SURPLUS_DECISION_LABEL, SURPLUS_CONDITION_LABEL } from "@/lib/types";
 import type { ItemWithStatus, SurplusRow, PhotoRow } from "@/lib/types";
+import { ItemNoteText } from "./item-note";
 
 /**
  * Body rekap publik bersama (dipakai halaman /arsip/[slug] dan /rekap/[slug]).
@@ -34,6 +35,7 @@ export function EventRecapBody({
                     Target {item.target_label}
                     {item.received_label && <> · terkumpul {item.received_label}</>}
                   </p>
+                  <ItemNoteText note={item.note} />
                 </div>
                 {item.status === "fulfilled" ? (
                   <span className="chip shrink-0 bg-emerald-100 text-emerald-800"><PackageCheck className="h-3 w-3" /> Terpenuhi</span>

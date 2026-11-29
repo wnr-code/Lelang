@@ -183,7 +183,7 @@ export async function getSubmissionByCode(code: string): Promise<SubmissionTrack
   const { getDb } = await loadSqliteDb();
   return getDb()
     .prepare(
-      `SELECT s.*, i.name AS item_name, i.kind AS item_kind, i.target_label, i.unit AS item_unit, e.title AS event_title, e.slug AS event_slug, e.status AS event_status,
+      `SELECT s.*, i.name AS item_name, i.kind AS item_kind, i.target_label, i.unit AS item_unit, i.note AS item_note, e.title AS event_title, e.slug AS event_slug, e.status AS event_status,
               COALESCE((SELECT person_name FROM fulfillments f WHERE f.submission_id = s.id AND f.is_pic = 1 LIMIT 1), '') AS pic_name
        FROM submissions s
        JOIN items i ON i.id = s.item_id
