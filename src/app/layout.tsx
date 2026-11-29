@@ -26,13 +26,13 @@ export const metadata: Metadata = {
     siteName: "Lelang Kebaikan Cigatas",
     locale: "id_ID",
     type: "website",
-    images: [{ url: "/images/banner-lelang-kebaikan.png", width: 1200, height: 630, alt: "Lelang Kebaikan Bersama Cigatas — #TongtinggalAngger" }],
+    images: [{ url: "/images/banner-lelang-kebaikan.png?v=2", width: 1200, height: 630, alt: "Lelang Kebaikan Bersama Cigatas — #TongtinggalAngger" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Lelang Kebaikan Bersama Cigatas",
     description: "Satu Kepedulian, Banyak Kebaikan. Papan gotong royong digital komunitas Cigatas. #TongtinggalAngger",
-    images: ["/images/banner-lelang-kebaikan.png"],
+    images: ["/images/banner-lelang-kebaikan.png?v=2"],
   },
 };
 
