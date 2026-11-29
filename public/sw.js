@@ -21,6 +21,7 @@ self.addEventListener("push", (event) => {
   }
   const title = data.title || "Lelang Kebaikan Cigatas";
   const hasEvent = Boolean(data.eventId);
+  const askRsvp = hasEvent && data.askRsvp !== false;
   const options = {
     body: data.body || "Ada informasi baru dari panitia.",
     icon: "/icon-192.png",
@@ -31,7 +32,7 @@ self.addEventListener("push", (event) => {
     requireInteraction: true,
     vibrate: [200, 100, 200],
     data: { url: data.url || "/", eventId: data.eventId || null, type: data.type || "info" },
-    actions: hasEvent
+    actions: askRsvp
       ? [
           { action: "hadir", title: "✅ Hadir" },
           { action: "tidak", title: "🙏 Tidak" },

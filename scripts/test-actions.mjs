@@ -509,6 +509,10 @@ await P.recordRsvp({ eventId: 1, endpoint: fakeSub.endpoint, nickname: "Ikhwan U
 }
 await P.recordRsvp({ eventId: 1, nickname: "Akhwat Uji", answer: "hadir" });
 check("RSVP manual tanpa endpoint", (await P.getRsvpSummary(1)).hadir === 1);
+check("getRsvpAnswer perangkat (endpoint)", (await P.getRsvpAnswer(1, fakeSub.endpoint, "Ikhwan Uji")) === "tidak");
+check("getRsvpAnswer manual (nickname)", (await P.getRsvpAnswer(1, "", "Akhwat Uji")) === "hadir");
+check("getRsvpAnswer belum konfirmasi = null", (await P.getRsvpAnswer(1, "https://push.example.com/belum", "Baru")) === null);
+check("rsvpKey konsisten endpoint vs manual", P.rsvpKey(fakeSub.endpoint, "X") === fakeSub.endpoint && P.rsvpKey("", "Akhwat Uji") === "manual:akhwat uji");
 await P.removeSubscription(fakeSub.endpoint);
 check("langganan dihapus", !(await P.listSubscriptions()).some((s) => s.endpoint === fakeSub.endpoint));
 {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Clock3, BellRing } from "lucide-react";
 import { countdownParts, pad2, REMINDER_HOURS } from "@/lib/event-time";
 
@@ -53,10 +54,10 @@ export function EventCountdown({
           <Unit value={pad2(c.seconds)} label="detik" />
         </div>
       )}
-      <p className="mt-2 flex items-start gap-1.5 text-[12px] leading-relaxed text-emerald-50/90">
+      <Link href="/pengaturan" className="mt-2 flex items-start gap-1.5 text-[12px] leading-relaxed text-emerald-50/90 underline-offset-2 hover:underline">
         <BellRing className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
-        Pengingat otomatis dikirim {REMINDER_HOURS} jam sebelum acara, lengkap dengan tombol Hadir / Tidak.
-      </p>
+        Pengingat otomatis {REMINDER_HOURS} jam sebelum acara · atur notifikasi di Pengaturan
+      </Link>
     </div>
   );
 }

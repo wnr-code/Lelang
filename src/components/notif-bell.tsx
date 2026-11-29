@@ -102,7 +102,7 @@ export function NotifBell({
           })}
         </div>
         <Link href={href ?? "/notifikasi"} onClick={() => setOpen(false)} className="mt-4 flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-50 px-4 py-3 text-[14px] font-extrabold text-emerald-800 hover:bg-emerald-100">
-          Lihat semua & atur pengingat <ArrowRight className="h-4 w-4" />
+          Lihat semua notifikasi <ArrowRight className="h-4 w-4" />
         </Link>
       </BottomSheet>
     </>
