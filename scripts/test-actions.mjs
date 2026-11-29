@@ -808,6 +808,37 @@ check("pesan file besar ramah", AE.actionErrorMessage(new Error("Body exceeded 4
 check("pesan tak dikenal tetap ramah", AE.actionErrorMessage(new Error("weird")).includes("Gagal terhubung ke server"));
 check("reportActionError tanpa window (node) tidak crash", typeof AE.reportActionError(new Error("Failed to find Server Action x")) === "string");
 
+console.log("== Informasi & Narahubung: validasi nomor WhatsApp ==");
+{
+  const C = await import("../src/lib/contacts.ts");
+  const all = [C.MAJELIS_PUSAT, ...C.PENGURUS_KORWIL, ...C.PENGHUBUNG_WILAYAH.flatMap((g) => g.contacts)];
+  const expected = {
+    "H. Aris Risnandi": "6281321772790",
+    "Julian": "6282215668707",
+    "Jono Sujono": "6285320199545",
+    "Zainal Arifin": "6282321911113",
+    "Ust. Asep Hidayat": "6282295184841",
+    "Aep Saepuloh": "628212752055",
+    "Ust. Dedi / Adi": "6289602851888",
+    "Enur & Pian": "6285322068937",
+    "Ade Nurman": "6285220512080",
+  };
+  check("jumlah narahubung = 9", all.length === 9);
+  const digits = [];
+  for (const c of all) {
+    const d = C.contactWaDigits(c.wa);
+    check(`nomor ${c.name} benar (${d})`, d === expected[c.name]);
+    check(`link WA ${c.name} benar`, C.contactWaLink(c.wa) === `https://wa.me/${expected[c.name]}?text=${encodeURIComponent(C.CONTACT_MESSAGE)}`);
+    digits.push(d);
+  }
+  check("semua nomor unik (tidak tertukar)", new Set(digits).size === 9);
+  check("3 wilayah terpisah berurutan", C.PENGHUBUNG_WILAYAH.map((g) => g.region).join(",") === "Ciamis,Garut,Tasik Cineam");
+  check("pengurus 3 jabatan berurutan", C.PENGURUS_KORWIL.map((c) => c.role).join(",") === "Ketua,Bendahara,Sekretaris");
+  check("validasi tolak nomor pendek", C.isValidWa("62812") === false && C.contactWaLink("0812") === "");
+  check("validasi terima nomor benar", C.isValidWa("6281321772790") === true);
+  check("pesan awal sopan", C.CONTACT_MESSAGE.startsWith("Assalamu'alaikum"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
