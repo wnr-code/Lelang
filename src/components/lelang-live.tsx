@@ -84,13 +84,15 @@ export function LelangLive({
         </div>
       )}
 
-      {/* Progres perkembangan: komitmen (emas) & diterima fisik (hijau) */}
+      {/* Progres pemenuhan. Angka utama = DITERIMA FISIK, sama persis dengan
+          "Progres pemenuhan" di kartu atas. Komitmen ditampilkan terpisah supaya
+          tidak terlihat seperti progres yang macet saat barang sudah diterima. */}
       <div className="relative mt-4 rounded-2xl bg-white/12 px-3.5 py-3 ring-1 ring-white/20">
-        <div className="flex items-center justify-between text-[12px] font-bold">
+        <div className="flex items-center justify-between gap-2 text-[12px] font-bold">
           <span className="inline-flex items-center gap-1.5 text-emerald-50">
-            <TrendingUp className="h-4 w-4 text-gold" /> Progres perkembangan
+            <PackageCheck className="h-4 w-4 text-emerald-200" /> Progres pemenuhan
           </span>
-          <span className="text-white">{stats.committedFull}/{stats.total} item berkomitmen · {commitPct}%</span>
+          <span className="shrink-0 text-white">{stats.fulfilled}/{stats.total} item · {recvPct}%</span>
         </div>
         {/* Bar ganda: emas = komitmen penuh, hijau = diterima fisik */}
         <div className="relative mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/20">
@@ -98,10 +100,13 @@ export function LelangLive({
           <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-300 to-emerald-100 transition-all duration-700" style={{ width: `${recvPct}%` }} />
         </div>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-emerald-50/90">
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-gold" /> {stats.committedFull} komitmen penuh</span>
           <span className="inline-flex items-center gap-1"><PackageCheck className="h-3.5 w-3.5 text-emerald-200" /> {stats.fulfilled} diterima fisik</span>
+          <span className="inline-flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5 text-gold" /> {stats.committedFull} komitmen penuh · {commitPct}%</span>
           <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-gold" /> {stats.donors} donatur</span>
         </div>
+        <p className="mt-1.5 text-[10.5px] leading-snug text-emerald-50/70">
+          Emas = komitmen penuh (janji). Hijau = sudah diterima fisik. Janji belum dihitung terpenuhi sampai panitia menandai diterima.
+        </p>
       </div>
     </section>
   );

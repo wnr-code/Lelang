@@ -221,6 +221,15 @@ export async function sbAddFulfillment(p: {
   return ok("Data barang ditambahkan.");
 }
 
+/** Catat jumlah nyata pada satu penyerahan (lihat setFulfillmentQtyAction). */
+export async function sbSetFulfillmentQty(id: number, qty: number): Promise<Res> {
+  const sb = getSupabase();
+  const { data, error } = await sb.from(TABLES.fulfillments).update({ qty }).eq("id", id).select("id");
+  throwIfError(error, "setFulfillmentQty");
+  if (!data || data.length === 0) return fail("Catatan pemenuhan tidak ditemukan (mungkin dihapus panitia lain).");
+  return ok("Jumlah dicatat. Progres diperbarui.");
+}
+
 export async function sbSetPic(itemId: number, fulfillmentId: number): Promise<Res> {
   const sb = getSupabase();
   // Periksa kepemilikan dulu: jangan menghapus PJ lama bila target keliru.

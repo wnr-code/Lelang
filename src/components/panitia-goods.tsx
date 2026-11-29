@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import {
   Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw, Users,
-  Loader2, ChevronDown, Search, X, Info, SlidersHorizontal,
+  Loader2, ChevronDown, Search, X, Info, SlidersHorizontal, AlertTriangle, Pencil,
 } from "lucide-react";
-import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction } from "@/lib/actions";
+import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction, setFulfillmentQtyAction } from "@/lib/actions";
 import { ITEM_CATEGORY_LABEL, ITEM_STATUS_LABEL, type ItemWithStatus, type FulfillmentWithContact } from "@/lib/types";
 import { ItemStatusChip, CommitBar } from "@/components/ui";
 import { fmtQty } from "@/lib/item-status";
@@ -131,6 +131,9 @@ export function GoodsItemCard({
 }) {
   const [adding, setAdding] = useState(false);
   const [detail, setDetail] = useState(false);
+  // Baris yang sedang diisi jumlah nyatanya (lihat peringatan tanpa angka).
+  const [qtyFor, setQtyFor] = useState<number | null>(null);
+  const [qtyInput, setQtyInput] = useState("");
   const { error, run, isBusy } = useAction();
 
   const receivedCount = fulfillments.filter((f) => f.received === 1).length;
@@ -139,6 +142,8 @@ export function GoodsItemCard({
   const peopleCount = new Set(fulfillments.map((f) => f.person_name.trim().toLowerCase())).size;
   const hasTarget = item.target_qty != null && item.target_qty > 0;
   const remaining = hasTarget ? Math.max(0, (item.target_qty as number) - item.received_qty) : null;
+  // Sudah diterima tapi jumlahnya belum dicatat: progres tidak bisa bergerak.
+  const tanpaAngka = hasTarget ? fulfillments.filter((f) => f.received === 1 && f.qty == null).length : 0;
   const sorted = [...fulfillments].sort(
     (a, b) => (a.received === 1 ? 1 : 0) - (b.received === 1 ? 1 : 0) || b.is_pic - a.is_pic || a.id - b.id
   );
@@ -216,6 +221,12 @@ export function GoodsItemCard({
 
       {/* Daftar donatur / penyerahan */}
       <div className="mt-2.5 space-y-1.5">
+        {tanpaAngka > 0 && (
+          <p className="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] font-bold leading-relaxed text-amber-800 ring-1 ring-amber-200">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {tanpaAngka} penyerahan sudah diterima tapi jumlahnya belum dicatat, jadi progres belum bergerak. Ketuk "Isi jumlah" untuk mencatat angka nyatanya.
+          </p>
+        )}
         {fulfillments.length === 0 && (
           <p className="rounded-xl bg-stone-50 px-3 py-2.5 text-[12px] text-stone-400">
             Belum ada kesediaan tercatat. Setujui pengajuan anggota atau tambah manual di bawah.
@@ -274,6 +285,18 @@ export function GoodsItemCard({
                     <><PackageCheck className="h-3.5 w-3.5" /> Tandai Diterima</>
                   )}
                 </button>
+                {received && f.qty == null && (
+                  <button
+                    disabled={isBusy(`qty-${f.id}`)}
+                    onClick={() => { setQtyFor(qtyFor === f.id ? null : f.id); setQtyInput(""); }}
+                    className={`press inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-bold ${
+                      hasTarget ? "bg-amber-500 text-white hover:bg-amber-600" : "bg-white text-stone-500 ring-1 ring-stone-200 hover:bg-stone-50"
+                    }`}
+                    title="Catat jumlah nyata yang diterima agar progres bertambah"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Isi jumlah
+                  </button>
+                )}
                 {f.contact && (
                   <a
                     href={waFollowUp(f.contact, waMsg)}
@@ -304,6 +327,30 @@ export function GoodsItemCard({
                   {isBusy(`del-${f.id}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> : <Trash2 className="h-3.5 w-3.5" />}
                 </button>
               </div>
+
+              {qtyFor === f.id && (
+                <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-white px-2 py-2 ring-1 ring-stone-200">
+                  <input
+                    value={qtyInput}
+                    onChange={(e) => setQtyInput(e.target.value)}
+                    inputMode="decimal"
+                    placeholder={item.unit ? `Jumlah nyata (${item.unit})` : "Jumlah nyata"}
+                    aria-label={`Jumlah nyata diterima dari ${f.person_name}`}
+                    className="min-w-0 flex-1 rounded-lg bg-stone-50 px-2.5 py-1.5 text-[12px] font-bold text-ink ring-1 ring-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <button
+                    disabled={isBusy(`qty-${f.id}`) || !qtyInput.trim()}
+                    onClick={() => run(async () => {
+                      const r = await setFulfillmentQtyAction(f.id, qtyInput);
+                      if (r.ok) { setQtyFor(null); setQtyInput(""); }
+                      return r;
+                    }, undefined, `qty-${f.id}`)}
+                    className="press shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11.5px] font-bold text-white disabled:opacity-50"
+                  >
+                    {isBusy(`qty-${f.id}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> : "Simpan"}
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}

@@ -3,6 +3,7 @@ import { CommitBar } from "./ui";
 import { ItemIcon } from "./item-icon";
 import { PjLabel } from "./pj-label";
 import { HelpForm } from "./help-form";
+import { itemPercents } from "@/lib/item-status";
 import { ITEM_STATUS_LABEL, type ItemStatus, type ItemWithStatus } from "@/lib/types";
 
 const STATUS_STYLE: Record<ItemStatus, { chip: string; dot: string }> = {
@@ -31,11 +32,17 @@ export function AuctionCard({
   panitiaWa?: string;
   className?: string;
 }) {
-  const fulfilled = item.status === "fulfilled" || item.status === "closed";
-  const hasTarget = item.target_qty != null;
-  const max = item.target_qty ?? 0;
-  const commitPct = hasTarget && max > 0 ? Math.min(100, Math.round((item.committed_qty / max) * 100)) : item.donor_count > 0 ? 100 : 0;
-  const recvPct = hasTarget && max > 0 ? Math.min(100, Math.round((item.received_qty / max) * 100)) : 0;
+  // "closed" = ditutup panitia tanpa barang masuk, jadi tidak boleh disapu sebagai
+  // terpenuhi: tombol bantu tetap muncul bila masih dibuka untuk kegiatan aktif.
+  const terpenuhi = item.status === "fulfilled";
+  const ditutup = item.status === "closed";
+  const selesai = terpenuhi || ditutup;
+  const hasTarget = item.target_qty != null && item.target_qty > 0;
+  // Satu rumus persentase untuk kartu, papan, dan banner Lelang Live.
+  const { committed: commitPct, received: recvPct } = itemPercents(item);
+  const barMax = hasTarget ? (item.target_qty as number) : 1;
+  const barCommitted = hasTarget ? item.committed_qty : item.donor_count > 0 ? 1 : 0;
+  const barReceived = hasTarget ? item.received_qty : item.received_count > 0 ? 1 : 0;
   const st = STATUS_STYLE[item.status];
 
   return (
@@ -53,14 +60,18 @@ export function AuctionCard({
 
       {/* Progres ganda: komitmen (emas) + diterima fisik (hijau) */}
       <div className="mt-2">
-        <CommitBar committed={item.committed_qty} received={item.received_qty} max={hasTarget ? max : item.donor_count > 0 ? 1 : 0} />
+        <CommitBar committed={barCommitted} received={barReceived} max={barMax} />
         <div className="mt-1 flex items-center justify-between text-[10px] font-semibold">
           <span className="text-amber-600">Komitmen {commitPct}%</span>
           <span className="text-emerald-700">Diterima {recvPct}%</span>
         </div>
-        {hasTarget && (
+        {hasTarget ? (
           <p className="mt-0.5 text-[10px] text-stone-400">
             {item.committed_label || "0"} komitmen · {item.received_label || "0"} diterima
+          </p>
+        ) : (
+          <p className="mt-0.5 text-[10px] text-stone-400">
+            {item.donor_count} orang berkomitmen · {item.received_count} penyerahan diterima
           </p>
         )}
       </div>
@@ -90,7 +101,7 @@ export function AuctionCard({
           </ul>
         </div>
       ) : (
-        !fulfilled && (
+        !selesai && (
           <span className="chip mt-2.5 bg-amber-100 text-amber-800">
             <PjLabel prefix="Butuh" icon={false} iconClassName="h-3 w-3" />
           </span>
@@ -98,11 +109,15 @@ export function AuctionCard({
       )}
 
       <div className="mt-auto pt-2.5">
-        {isActive && !fulfilled ? (
+        {isActive && !selesai ? (
           <HelpForm item={item} eventSlug={slug} panitiaWa={panitiaWa} compact />
-        ) : fulfilled ? (
+        ) : terpenuhi ? (
           <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
             <PackageCheck className="h-4 w-4" /> Terpenuhi, terima kasih!
+          </p>
+        ) : ditutup ? (
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-stone-500">
+            <Clock3 className="h-4 w-4" /> Ditutup panitia — belum ada yang diterima
           </p>
         ) : null}
       </div>
