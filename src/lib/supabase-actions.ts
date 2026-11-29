@@ -4,7 +4,6 @@
 import { getSupabase, throwIfError, TABLES, PHOTO_BUCKET } from "./supabase";
 import { newTrackCode, newProposalCode, slugify } from "./auth";
 import { mapPhoto } from "./mappers";
-import { serializeLatestInfo, LATEST_INFO_KEY } from "./latest-info";
 
 type Res = { ok: true; message?: string; code?: string; id?: number } | { ok: false; error: string };
 const ok = (message?: string, extra?: { code?: string; id?: number }): Res => ({ ok: true, message, ...extra });
@@ -457,8 +456,20 @@ export async function sbSetPanitiaWa(wa: string): Promise<Res> {
   return ok("Nomor WhatsApp panitia disimpan.");
 }
 
-export async function sbSetLatestInfo(text: string): Promise<Res> {
-  const { error } = await getSupabase().from(TABLES.app_settings).upsert({ key: LATEST_INFO_KEY, value: serializeLatestInfo(text) });
-  throwIfError(error, "setLatestInfo");
-  return ok(text ? "Informasi terbaru disimpan & ditampilkan ke publik." : "Informasi terbaru dikosongkan.");
+export async function sbCreateAnnouncement(title: string, body: string): Promise<Res> {
+  const { error } = await getSupabase().from(TABLES.announcements).insert({ title, body });
+  throwIfError(error, "createAnnouncement");
+  return ok("Informasi diterbitkan ke publik.");
+}
+
+export async function sbUpdateAnnouncement(id: number, title: string, body: string): Promise<Res> {
+  const { error } = await getSupabase().from(TABLES.announcements).update({ title, body, updated_at: nowISO() }).eq("id", id);
+  throwIfError(error, "updateAnnouncement");
+  return ok("Informasi diperbarui.");
+}
+
+export async function sbDeleteAnnouncement(id: number): Promise<Res> {
+  const { error } = await getSupabase().from(TABLES.announcements).delete().eq("id", id);
+  throwIfError(error, "deleteAnnouncement");
+  return ok("Informasi dihapus.");
 }

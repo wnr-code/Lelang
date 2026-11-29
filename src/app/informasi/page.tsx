@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Moon, Clock3, MapPin, Mic, CalendarDays, ChevronRight, Megaphone, Archive } from "lucide-react";
 import { PublicFooter, formatDate, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { getActiveEvents, getArchivedEvents, getLatestInfo } from "@/lib/queries";
+import { getActiveEvents, getArchivedEvents, getAnnouncements } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export const metadata = {
 export default async function InformasiPage() {
   const events = await getActiveEvents();
   const archived = await getArchivedEvents();
-  const latestInfo = await getLatestInfo();
+  const announcements = await getAnnouncements();
   const nextRoutine = nextMalamJumatKe4();
 
   return (
@@ -32,15 +32,23 @@ export default async function InformasiPage() {
           </div>
         </div>
 
-        {/* Informasi terbaru dari panitia */}
-        {latestInfo.text && (
-          <section className="card mb-5 overflow-hidden">
-            <div className="banner-grad flex items-center gap-2 px-5 py-3 text-white">
-              <Megaphone className="h-4 w-4 text-gold" />
-              <span className="text-sm font-extrabold">Informasi Terbaru</span>
-              {latestInfo.updatedAt && <span className="ml-auto text-[11px] font-semibold text-emerald-100">{relativeTime(latestInfo.updatedAt)}</span>}
+        {/* Informasi terbaru dari panitia (halaman khusus kelola informasi) */}
+        {announcements.length > 0 && (
+          <section className="mb-6">
+            <h2 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold text-ink">
+              <Megaphone className="h-4 w-4 text-emerald-700" /> Informasi Terbaru
+            </h2>
+            <div className="space-y-3">
+              {announcements.map((a) => (
+                <article key={a.id} className="card overflow-hidden">
+                  <div className="banner-grad flex items-center gap-2 px-5 py-2.5 text-white">
+                    <span className="min-w-0 truncate text-sm font-extrabold">{a.title || "Informasi"}</span>
+                    <span className="ml-auto shrink-0 text-[11px] font-semibold text-emerald-100">{relativeTime(a.updated_at || a.created_at)}</span>
+                  </div>
+                  <p className="whitespace-pre-line px-5 py-3.5 text-sm leading-relaxed text-stone-700">{a.body}</p>
+                </article>
+              ))}
             </div>
-            <p className="whitespace-pre-line px-5 py-4 text-sm leading-relaxed text-stone-700">{latestInfo.text}</p>
           </section>
         )}
 

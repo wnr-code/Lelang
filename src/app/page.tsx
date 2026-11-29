@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { PublicFooter, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
-import { getActiveEvents, getLatestInfo } from "@/lib/queries";
+import { getActiveEvents, getLatestAnnouncement } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 import { EventCountdown } from "@/components/event-countdown";
 import { EventCarousel } from "@/components/event-carousel";
@@ -28,7 +28,7 @@ function dateBlock(dateStr: string | null) {
 
 export default async function HomePage() {
   const events = await getActiveEvents();
-  const latestInfo = await getLatestInfo();
+  const latestInfo = await getLatestAnnouncement();
   const nextRoutine = nextMalamJumatKe4();
   const first = events[0];
   const recapHref = first ? `/rekap/${first.slug}` : "/arsip";
@@ -143,18 +143,18 @@ export default async function HomePage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-[15px] font-extrabold text-ink">
-                Pengumuman
-                <span className="inline-flex items-center gap-1 text-[12px] font-bold text-emerald-600">
+                <span className="truncate">{latestInfo?.title || "Pengumuman"}</span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-emerald-600">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Baru
                 </span>
               </p>
               <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed text-stone-500">
-                {latestInfo.text || (first
+                {latestInfo?.body || (first
                   ? `Mari dukung kegiatan ${first.title} bersama Cigatas. Kebutuhan: barang, sembako & tenaga.`
                   : `${ROUTINE.title} — ${formatRoutineDate(nextRoutine)}, ${ROUTINE.time}.`)}
               </p>
               <p className="mt-1 text-[11px] text-stone-400">
-                {latestInfo.updatedAt ? relativeTime(latestInfo.updatedAt) : (first ? relativeTime(first.created_at) : ROUTINE.place)}
+                {latestInfo ? relativeTime(latestInfo.updated_at || latestInfo.created_at) : (first ? relativeTime(first.created_at) : ROUTINE.place)}
               </p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />

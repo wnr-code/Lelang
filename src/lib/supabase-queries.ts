@@ -9,10 +9,10 @@ import {
   mapSurplus,
   mapPhoto,
   mapProposal,
+  mapAnnouncement,
   normTs,
 } from "./mappers";
 import { computeItemsWithStatus } from "./item-status";
-import { parseLatestInfo, LATEST_INFO_KEY, type LatestInfo } from "./latest-info";
 import type {
   EventRow,
   ItemRow,
@@ -24,6 +24,7 @@ import type {
   SurplusRow,
   PhotoRow,
   ItemProposalRow,
+  AnnouncementRow,
 } from "./types";
 
 type Raw = Record<string, unknown>;
@@ -360,8 +361,14 @@ export async function sbGetPanitiaWa(): Promise<string> {
   return data?.value ? String(data.value) : "";
 }
 
-export async function sbGetLatestInfo(): Promise<LatestInfo> {
-  const { data, error } = await getSupabase().from(TABLES.app_settings).select("value").eq("key", LATEST_INFO_KEY).maybeSingle();
-  throwIfError(error, "getLatestInfo");
-  return parseLatestInfo(data?.value ? String(data.value) : null);
+export async function sbGetAnnouncements(): Promise<AnnouncementRow[]> {
+  const { data, error } = await getSupabase().from(TABLES.announcements).select("*").order("created_at", { ascending: false }).order("id", { ascending: false });
+  throwIfError(error, "getAnnouncements");
+  return (data ?? []).map((r) => mapAnnouncement(r as Raw));
+}
+
+export async function sbGetLatestAnnouncement(): Promise<AnnouncementRow | null> {
+  const { data, error } = await getSupabase().from(TABLES.announcements).select("*").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+  throwIfError(error, "getLatestAnnouncement");
+  return data ? mapAnnouncement(data as Raw) : null;
 }

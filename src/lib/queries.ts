@@ -24,13 +24,13 @@ import {
   sbGetProposals,
   sbGetProposalByCode,
   sbGetPanitiaWa,
-  sbGetLatestInfo,
+  sbGetAnnouncements,
+  sbGetLatestAnnouncement,
   type SubmissionJoined,
   type SubmissionTracked,
   type ProposalJoined,
 } from "./supabase-queries";
 import { computeItemsWithStatus, deriveItemStatus, fmtQty } from "./item-status";
-import { parseLatestInfo, LATEST_INFO_KEY, type LatestInfo } from "./latest-info";
 import type {
   EventRow,
   ItemRow,
@@ -39,6 +39,7 @@ import type {
   FulfillmentWithContact,
   SurplusRow,
   PhotoRow,
+  AnnouncementRow,
 } from "./types";
 
 export { deriveItemStatus, fmtQty };
@@ -249,10 +250,17 @@ export async function getPanitiaWa(): Promise<string> {
   return row?.value || "";
 }
 
-/** Informasi terbaru dari panitia (ditulis di dashboard admin, tampil ke publik). */
-export async function getLatestInfo(): Promise<LatestInfo> {
-  if (isSupabaseConfigured()) return sbGetLatestInfo();
+/** Daftar informasi/pengumuman publik, terbaru dulu (halaman khusus panitia). */
+export async function getAnnouncements(): Promise<AnnouncementRow[]> {
+  if (isSupabaseConfigured()) return sbGetAnnouncements();
   const { getDb } = await loadSqliteDb();
-  const row = getDb().prepare("SELECT value FROM app_settings WHERE key = ?").get(LATEST_INFO_KEY) as { value: string } | undefined;
-  return parseLatestInfo(row?.value);
+  return getDb().prepare("SELECT * FROM announcements ORDER BY created_at DESC, id DESC").all() as unknown as AnnouncementRow[];
+}
+
+/** Informasi paling baru untuk kartu Pengumuman di beranda (null bila belum ada). */
+export async function getLatestAnnouncement(): Promise<AnnouncementRow | null> {
+  if (isSupabaseConfigured()) return sbGetLatestAnnouncement();
+  const { getDb } = await loadSqliteDb();
+  const row = getDb().prepare("SELECT * FROM announcements ORDER BY created_at DESC, id DESC LIMIT 1").get() as unknown as AnnouncementRow | undefined;
+  return row ?? null;
 }

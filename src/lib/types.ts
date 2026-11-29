@@ -139,6 +139,15 @@ export interface PhotoRow {
   created_at: string;
 }
 
+/** Informasi/pengumuman publik — dikelola terpisah di halaman khusus panitia. */
+export interface AnnouncementRow {
+  id: number;
+  title: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Satu donatur pada sebuah item (untuk tampilan patungan publik). */
 export interface ItemDonor {
   name: string;
