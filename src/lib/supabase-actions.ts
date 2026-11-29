@@ -4,6 +4,7 @@
 import { getSupabase, throwIfError, TABLES, PHOTO_BUCKET } from "./supabase";
 import { newTrackCode, newProposalCode, slugify } from "./auth";
 import { mapPhoto } from "./mappers";
+import { parseTargetQty as parseQty } from "./qty";
 
 type Res = { ok: true; message?: string; code?: string; id?: number } | { ok: false; error: string };
 const ok = (message?: string, extra?: { code?: string; id?: number }): Res => ({ ok: true, message, ...extra });
@@ -446,8 +447,7 @@ export async function sbDecideProposal(p: {
 }
 
 function parseTargetQtyServer(targetLabel: string): number | null {
-  const m = targetLabel.replace(",", ".").match(/^(\d+(?:\.\d+)?)/);
-  return m ? Number(m[1]) : null;
+  return parseQty(targetLabel);
 }
 
 export async function sbSetPanitiaWa(wa: string): Promise<Res> {

@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import crypto from "node:crypto";
 import { createSession, destroySession, isPanitia, newTrackCode, newProposalCode, slugify, verifyPassword } from "./auth";
-import { getEventById, getItemById, getPanitiaWa } from "./queries";
+import { getEventById, getItemById, getItemsWithStatus, getPanitiaWa } from "./queries";
 import { checkSpam, bumpRate } from "./spam";
+import { parseTargetQty as parseQty, guessUnit } from "./qty";
 import { logStatus } from "./status-log";
 import { isSupabaseConfigured, loadSqliteDb } from "./supabase";
 import {
@@ -528,8 +529,7 @@ function parseEventTime(formData: FormData): string | null {
 }
 
 function parseTargetQty(targetLabel: string): number | null {
-  const m = targetLabel.replace(",", ".").match(/^(\d+(?:\.\d+)?)/);
-  return m ? Number(m[1]) : null;
+  return parseQty(targetLabel);
 }
 
 export async function addItemAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
@@ -537,13 +537,23 @@ export async function addItemAction(_prev: unknown, formData: FormData): Promise
   const eventId = Number(formData.get("event_id"));
   const name = String(formData.get("name") || "").trim().slice(0, 100);
   const targetLabel = String(formData.get("target_label") || "").trim().slice(0, 80);
-  const unit = String(formData.get("unit") || "").trim().slice(0, 30);
+  const rawUnit = String(formData.get("unit") || "").trim().slice(0, 30);
   const note = String(formData.get("note") || "").trim().slice(0, 1000);
   const category = parseCategory(formData);
   const kind = category === "tenaga" ? "tenaga" : "barang";
   if (!name) return fail("Nama item wajib diisi.");
   if (!targetLabel) return fail("Target kebutuhan wajib diisi (mis. 40 Kg atau Secukupnya).");
+  // Kegiatan wajib ada — dulu event_id keliru memicu error FOREIGN KEY mentah (aplikasi tampak crash).
+  if (!Number.isFinite(eventId) || eventId <= 0) return fail("Kegiatan belum dipilih. Muat ulang halaman lalu coba lagi.");
+  if (!(await getEventById(eventId))) return fail("Kegiatan tidak ditemukan. Pilih kegiatan lain lalu coba lagi.");
+  // Cegah nama kembar dalam satu kegiatan agar tidak membingungkan saat patungan.
+  const siblings = await getItemsWithStatus(eventId);
+  if (siblings.some((i) => i.name.trim().toLowerCase() === name.toLowerCase())) {
+    return fail(`Kebutuhan "${name}" sudah ada di kegiatan ini. Ubah namanya atau edit kebutuhan yang sudah ada.`);
+  }
   const targetQty = parseTargetQty(targetLabel);
+  // Satuan kosong tapi tertulis di target ("40 Kg") → ambil otomatis agar progres bersatuan.
+  const unit = rawUnit || guessUnit(targetLabel);
 
   if (isSupabaseConfigured()) {
     const r = await sbAddItem({ eventId, name, targetQty, targetLabel, unit, note, kind, category });
@@ -565,12 +575,21 @@ export async function updateItemAction(_prev: unknown, formData: FormData): Prom
   const id = Number(formData.get("id"));
   const name = String(formData.get("name") || "").trim().slice(0, 100);
   const targetLabel = String(formData.get("target_label") || "").trim().slice(0, 80);
-  const unit = String(formData.get("unit") || "").trim().slice(0, 30);
+  const rawUnit = String(formData.get("unit") || "").trim().slice(0, 30);
   const note = String(formData.get("note") || "").trim().slice(0, 1000);
   const category = parseCategory(formData);
   const kind = category === "tenaga" ? "tenaga" : "barang";
   if (!name || !targetLabel) return fail("Nama dan target item wajib diisi.");
+  // Dulu id keliru tetap dilaporkan "Item diperbarui" padahal tidak ada yang berubah.
+  if (!Number.isFinite(id) || id <= 0) return fail("Kebutuhan tidak valid. Muat ulang halaman lalu coba lagi.");
+  const existing = await getItemById(id);
+  if (!existing) return fail("Kebutuhan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
+  const siblings = await getItemsWithStatus(Number(existing.event_id));
+  if (siblings.some((i) => i.id !== id && i.name.trim().toLowerCase() === name.toLowerCase())) {
+    return fail(`Kebutuhan "${name}" sudah ada di kegiatan ini. Pakai nama lain agar tidak kembar.`);
+  }
   const targetQty = parseTargetQty(targetLabel);
+  const unit = rawUnit || guessUnit(targetLabel);
 
   if (isSupabaseConfigured()) {
     const r = await sbUpdateItem({ id, name, targetQty, targetLabel, unit, note, kind, category });
@@ -587,6 +606,8 @@ export async function updateItemAction(_prev: unknown, formData: FormData): Prom
 
 export async function toggleItemOpenAction(id: number, isOpen: boolean): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!Number.isFinite(id) || id <= 0) return fail("Kebutuhan tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (!(await getItemById(id))) return fail("Kebutuhan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
   if (isSupabaseConfigured()) {
     const r = await sbToggleItemOpen(id, isOpen);
     revalidateAll();
@@ -600,6 +621,9 @@ export async function toggleItemOpenAction(id: number, isOpen: boolean): Promise
 
 export async function deleteItemAction(id: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!Number.isFinite(id) || id <= 0) return fail("Kebutuhan tidak valid. Muat ulang halaman lalu coba lagi.");
+  const existing = await getItemById(id);
+  if (!existing) return fail("Kebutuhan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
   if (isSupabaseConfigured()) {
     const r = await sbDeleteItem(id);
     revalidateAll();
@@ -608,7 +632,7 @@ export async function deleteItemAction(id: number): Promise<ActionResult> {
   const { getDb } = await loadSqliteDb();
   getDb().prepare("DELETE FROM items WHERE id=?").run(id);
   revalidateAll();
-  return ok("Item dihapus.");
+  return ok(`Kebutuhan "${existing.name}" dihapus.`);
 }
 
 // ---------- Panitia: keputusan pengajuan ----------
