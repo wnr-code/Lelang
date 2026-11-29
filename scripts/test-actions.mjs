@@ -1217,6 +1217,41 @@ console.log("== Audit menyeluruh: parser, id hantu, FK, dan logika status ==");
   check("export summary memuat closed", rd("src/lib/export.ts").includes("closed: items.filter"));
 }
 
+console.log("== Footer ringkas: tagline, kredit, sponsor ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const src = rd("src/components/site-footer.tsx");
+
+  check("tagline Tong Tinggal Angger", src.includes('FOOTER_TAGLINE = "Tong Tinggal Angger"'));
+  check("judul Lelang Kebaikan Bersama", src.includes('FOOTER_TITLE = "Lelang Kebaikan Bersama"'));
+  check("kredit Powered by Cigatas", src.includes("Powered by Cigatas"));
+  check("tahun 2026", src.includes("FOOTER_YEAR = 2026"));
+  check("label Sponsored by", src.includes("Sponsored by"));
+  check("URL sponsor tepat", src.includes('SPONSOR_URL = "https://play.google.com/store/apps/details?id=id.cgs.quranku"'));
+  check("nama sponsor QuranKu", src.includes('SPONSOR_NAME = "QuranKu — Al-Quran Digital"'));
+  check("tautan sponsor tab baru + aman", src.includes('target="_blank"') && src.includes('rel="noopener noreferrer"'));
+  check("footer tidak lagi memuat kaligrafi", !src.includes("يَجْزِيكُمْ"));
+  check("footer beri ruang nav melayang", src.includes("pb-24"));
+
+  check("PublicFooter memakai SiteFooter", rd("src/components/ui.tsx").includes("return <SiteFooter />;"));
+  check("footer panitia memakai SiteFooter", rd("src/app/panitia/layout.tsx").includes("<SiteFooter />"));
+  check("grafis daun mati dihapus", !fs.existsSync("src/components/footer-leaves.tsx"));
+  check("gambar daun untuk notifikasi tetap ada", fs.existsSync("public/images/footer-leaves.webp"));
+
+  // Fungsi navigasi lama tidak boleh hilang: semua tujuan masih punya pintu lain.
+  const pages = ["src/app/page.tsx", "src/app/tentang/page.tsx", "src/app/informasi/page.tsx", "src/app/not-found.tsx", "src/components/contact-sheet.tsx"].map(rd).join("\n");
+  check("pintu masuk Panitia masih ada", pages.includes('href="/panitia"'));
+  check("pintu masuk Lacak masih ada", pages.includes('href="/lacak"'));
+  check("pintu masuk Arsip masih ada", pages.includes('href="/arsip"'));
+  check("pintu masuk Narahubung masih ada", pages.includes('href="/narahubung"'));
+  check("pintu masuk Tentang masih ada", pages.includes('href="/tentang"'));
+
+  // Footer dipakai di semua halaman publik yang sebelumnya ber-PublicFooter.
+  const pemakai = ["src/app/page.tsx","src/app/tentang/page.tsx","src/app/narahubung/page.tsx","src/app/lacak/page.tsx","src/app/lacak/[code]/page.tsx","src/app/rekap/[slug]/page.tsx","src/app/arsip/page.tsx","src/app/arsip/[slug]/page.tsx","src/app/informasi/page.tsx","src/app/notifikasi/page.tsx","src/app/pengaturan/page.tsx","src/app/kegiatan/[slug]/page.tsx","src/app/not-found.tsx"];
+  check("13 halaman publik tetap berfooter", pemakai.every((f) => rd(f).includes("PublicFooter")));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
