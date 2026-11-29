@@ -158,6 +158,16 @@ create table if not exists public.app_settings (
   key text primary key,
   value text not null
 );
+-- Informasi/pengumuman publik (dikelola di halaman khusus /panitia/informasi,
+-- terpisah dari CRUD lelang). Tampil di beranda & halaman Informasi publik.
+create table if not exists public.announcements (
+  id bigint generated always as identity primary key,
+  title text not null default '',
+  body text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.announcements enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.event_rsvps enable row level security;
 alter table public.push_reminders enable row level security;

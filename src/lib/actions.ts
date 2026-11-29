@@ -31,10 +31,11 @@ import {
   sbDecideProposal,
   sbUpdateProposal,
   sbSetPanitiaWa,
-  sbSetLatestInfo,
+  sbCreateAnnouncement,
+  sbUpdateAnnouncement,
+  sbDeleteAnnouncement,
 } from "./supabase-actions";
 import { isWorkerd } from "./storage";
-import { serializeLatestInfo, LATEST_INFO_KEY, LATEST_INFO_MAX } from "./latest-info";
 import { SUBMISSION_DECISIONS, SURPLUS_DECISION_LABEL } from "./types";
 import type { SubmissionStatus, SurplusDecision, ItemCategory, ProposalStatus } from "./types";
 import { transitionSubmission, setFulfillmentReceived, deleteFulfillmentConsistent } from "./submission-mutations";
@@ -313,20 +314,61 @@ export async function setPanitiaWaAction(_prev: unknown, formData: FormData): Pr
   return ok("Nomor WhatsApp panitia disimpan.");
 }
 
-// ---------- Panitia: informasi terbaru (pengumuman publik) ----------
+// ---------- Panitia: informasi/pengumuman publik (halaman khusus, terpisah dari lelang) ----------
 
-export async function setLatestInfoAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+const ANN_TITLE_MAX = 120;
+const ANN_BODY_MAX = 1000;
+
+function readAnnouncementFields(formData: FormData): { title: string; body: string } {
+  return {
+    title: String(formData.get("title") || "").trim().slice(0, ANN_TITLE_MAX),
+    body: String(formData.get("body") || "").trim().slice(0, ANN_BODY_MAX),
+  };
+}
+
+export async function createAnnouncementAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
-  const text = String(formData.get("text") || "").trim().slice(0, LATEST_INFO_MAX);
+  const { title, body } = readAnnouncementFields(formData);
+  if (!body) return fail("Isi informasi tidak boleh kosong.");
   if (isSupabaseConfigured()) {
-    const r = await sbSetLatestInfo(text);
+    const r = await sbCreateAnnouncement(title, body);
     revalidateAll();
     return r;
   }
   const { getDb } = await loadSqliteDb();
-  getDb().prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)").run(LATEST_INFO_KEY, serializeLatestInfo(text));
+  getDb().prepare("INSERT INTO announcements (title, body) VALUES (?, ?)").run(title, body);
   revalidateAll();
-  return ok(text ? "Informasi terbaru disimpan & ditampilkan ke publik." : "Informasi terbaru dikosongkan.");
+  return ok("Informasi diterbitkan ke publik.");
+}
+
+export async function updateAnnouncementAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const id = Number(formData.get("id"));
+  const { title, body } = readAnnouncementFields(formData);
+  if (!body) return fail("Isi informasi tidak boleh kosong.");
+  if (isSupabaseConfigured()) {
+    const r = await sbUpdateAnnouncement(id, title, body);
+    revalidateAll();
+    return r;
+  }
+  const { getDb } = await loadSqliteDb();
+  const r = getDb().prepare("UPDATE announcements SET title=?, body=?, updated_at=datetime('now') WHERE id=?").run(title, body, id);
+  if (r.changes === 0) return fail("Informasi tidak ditemukan.");
+  revalidateAll();
+  return ok("Informasi diperbarui.");
+}
+
+export async function deleteAnnouncementAction(id: number): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (isSupabaseConfigured()) {
+    const r = await sbDeleteAnnouncement(id);
+    revalidateAll();
+    return r;
+  }
+  const { getDb } = await loadSqliteDb();
+  getDb().prepare("DELETE FROM announcements WHERE id=?").run(id);
+  revalidateAll();
+  return ok("Informasi dihapus.");
 }
 
 // ---------- Panitia: kegiatan ----------

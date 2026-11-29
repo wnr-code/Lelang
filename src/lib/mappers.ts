@@ -10,6 +10,7 @@ import type {
   SurplusRow,
   PhotoRow,
   ItemProposalRow,
+  AnnouncementRow,
 } from "./types";
 
 /** timestamptz ISO ("2026-11-27T10:00:00+00:00") -> "2026-11-27 10:00:00" (UTC). */
@@ -128,6 +129,16 @@ export function mapPhoto(r: Raw): PhotoRow {
     file_path: String(r.file_path),
     caption: String(r.caption ?? ""),
     created_at: normTs(r.created_at) ?? "",
+  };
+}
+
+export function mapAnnouncement(r: Raw): AnnouncementRow {
+  return {
+    id: Number(r.id),
+    title: String(r.title ?? ""),
+    body: String(r.body ?? ""),
+    created_at: normTs(r.created_at) ?? "",
+    updated_at: normTs(r.updated_at) ?? normTs(r.created_at) ?? "",
   };
 }
 

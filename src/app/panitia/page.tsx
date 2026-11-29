@@ -9,9 +9,8 @@ import {
 import { isPanitia } from "@/lib/auth";
 import {
   getDashboardCounts, getActiveEvents, getAllEvents, getSubmissions, getProposals,
-  getItemsWithStatus, getFulfillmentsForEvent, getLatestInfo,
+  getItemsWithStatus, getFulfillmentsForEvent, getLatestAnnouncement,
 } from "@/lib/queries";
-import { LatestInfoForm } from "@/components/latest-info-form";
 import { Avatar, SubmissionStatusChip, ProposalStatusChip, relativeTime, formatDate } from "@/components/ui";
 import { ProgressStepper } from "@/components/progress-stepper";
 import { DashboardEventActions } from "@/components/dashboard-event-actions";
@@ -39,7 +38,7 @@ export default async function PanitiaDashboard() {
   if (!(await isPanitia())) redirect("/panitia/login");
 
   const counts = await getDashboardCounts();
-  const latestInfo = await getLatestInfo();
+  const latestInfo = await getLatestAnnouncement();
   const active = await getActiveEvents();
   const event = active[0] ?? (await getAllEvents())[0];
 
@@ -128,19 +127,20 @@ export default async function PanitiaDashboard() {
         <Stat icon={PackageCheck} label="Diterima Fisik" value={receivedCount} caption="sudah diterima" tile="bg-amber-50" ic="text-amber-500" />
       </div>
 
-      {/* Informasi terbaru untuk publik (beranda & halaman Informasi) */}
-      <section className="card px-5 py-5">
-        <h2 className="mb-1 flex items-center gap-2 text-sm font-extrabold text-ink">
-          <Megaphone className="h-4 w-4 text-emerald-700" /> Informasi Terbaru
-        </h2>
-        <p className="mb-3 text-[12px] leading-relaxed text-stone-500">
-          Tulis pengumuman singkat yang langsung tampil di beranda & halaman Informasi publik — tanpa perlu login anggota.
-        </p>
-        <LatestInfoForm initial={latestInfo.text} />
-        {latestInfo.updatedAt && (
-          <p className="mt-2 text-[11px] text-stone-400">Terakhir diperbarui {relativeTime(latestInfo.updatedAt)}.</p>
-        )}
-      </section>
+      {/* Informasi publik — dikelola di halaman khusus, terpisah dari lelang */}
+      <Link href="/panitia/informasi" className="card flex items-center gap-3 px-5 py-4 transition hover:shadow-md active:scale-[0.99]">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100">
+          <Megaphone className="h-5 w-5 text-emerald-700" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-extrabold text-ink">Informasi & Pengumuman</p>
+          <p className="mt-0.5 truncate text-[12px] text-stone-500">
+            {latestInfo ? (latestInfo.title || latestInfo.body) : "Buat informasi terbaru untuk anggota"}
+          </p>
+        </div>
+        <span className="chip shrink-0 bg-emerald-600 text-white">Buat / Kelola</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
+      </Link>
 
       {/* Usulan menunggu persetujuan */}
       {counts.proposalsPending > 0 && (
