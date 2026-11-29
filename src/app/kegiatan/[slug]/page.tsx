@@ -8,6 +8,7 @@ import { EventCountdown } from "@/components/event-countdown";
 import { LelangTitle } from "@/components/lelang-title";
 import { LelangLive } from "@/components/lelang-live";
 import { EventRsvp } from "@/components/event-rsvp";
+import { ShareBanner } from "@/components/share-banner";
 import { getEventBySlug, getItemsWithStatus, getEventProgress, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
@@ -32,9 +33,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     <div className="flex min-h-dvh flex-col">
       <PublicHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-10">
-        <Link href="/" className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-stone-400 hover:text-emerald-700">
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke beranda
-        </Link>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center gap-1 text-xs font-bold text-stone-400 hover:text-emerald-700">
+            <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke beranda
+          </Link>
+          <ShareBanner
+            url={`/kegiatan/${event.slug}`}
+            title={`Lelang Kebaikan — ${event.title}`}
+            text={`Yuk bantu penuhi kebutuhan ${event.title} bersama Cigatas! #TongtinggalAngger`}
+            label="Bagikan"
+          />
+        </div>
 
         <section className="card mt-3 overflow-hidden">
           <div className="banner-grad px-5 py-5 text-white">
