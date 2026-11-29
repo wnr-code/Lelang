@@ -1350,6 +1350,55 @@ console.log("== Narahubung: satu pintu per halaman, isi dari bawah ==");
   check("ContactSheet hanya di /tentang", pemakaiSheet.length === 1 && pemakaiSheet[0].includes("tentang"));
 }
 
+console.log("== Pengajuan: arsip dipisah dari dasbor aktif ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const EA = await import("../src/lib/event-archive.ts");
+
+  const hariIni = EA.wibToday();
+  const besok = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const kemarin = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+  check("status completed = arsip", EA.isEventArchived({ status: "completed", event_date: besok }));
+  check("status archived = arsip", EA.isEventArchived({ status: "archived", event_date: besok }));
+  check("tanggal lewat = arsip walau status active", EA.isEventArchived({ status: "active", event_date: kemarin }));
+  check("acara hari ini TETAP aktif", !EA.isEventArchived({ status: "active", event_date: hariIni }));
+  check("acara besok tetap aktif", !EA.isEventArchived({ status: "active", event_date: besok }));
+  check("tanpa tanggal tidak dianggap lewat", !EA.isEventArchived({ status: "active", event_date: null }));
+  check("draft tanpa tanggal tetap aktif", !EA.isEventArchived({ status: "draft", event_date: null }));
+  check("tanggal rusak tidak bikin arsip", !EA.isEventArchived({ status: "active", event_date: "bukan-tanggal" }));
+  check("sebab arsip: selesai", EA.archiveReason({ status: "completed", event_date: null }) === "completed");
+  check("sebab arsip: lewat", EA.archiveReason({ status: "active", event_date: kemarin }) === "lewat");
+  check("label sebab terbaca manusia", EA.archiveReasonLabel("lewat") === "Tanggal acara sudah lewat");
+  check("wibToday format YYYY-MM-DD", /^\d{4}-\d{2}-\d{2}$/.test(hariIni));
+  check("status menunggu tindakan lengkap", EA.NEEDS_ACTION.has("pending") && EA.NEEDS_ACTION.has("needs_confirmation") && !EA.NEEDS_ACTION.has("done"));
+
+  const page = rd("src/app/panitia/pengajuan/page.tsx");
+  check("halaman membagi aktif vs arsip", page.includes("isArchived(s.event_id) === wantArchive"));
+  check("cakupan bawaan = aktif", page.includes('sp.arsip === "1"') && page.includes('? "arsip" : "aktif"'));
+  check("tautan kegiatan arsip otomatis pindah cakupan", page.includes("isArchived(requested.id)"));
+  check("daftar kegiatan mengikuti cakupan", page.includes("events.filter((e) => isArchived(e.id) === wantArchive)"));
+  check("label besar ARSIP dipakai", page.includes("<ArchiveBanner"));
+  check("kartu arsip simple dipakai", page.includes("<ArchivedSubmissionCard"));
+  check("kartu pintu arsip di dasbor aktif", page.includes("{!wantArchive && <ArchiveNoticeCard"));
+  check("satu kueri saja (jumlah tab & daftar cocok)", (page.match(/await getSubmissions\(/g) || []).length === 1);
+  check("grup arsip per kegiatan + sebab", page.includes("archiveReasonLabel") && page.includes("🚫 ARSIP"));
+
+  const ars = rd("src/components/pengajuan-arsip.tsx");
+  check("kartu arsip menuju ?arsip=1", ars.includes('href="/panitia/pengajuan?arsip=1"'));
+  check("label besar ARSIP + emoji", ars.includes("ARSIP") && ars.includes("🚫"));
+  check("jumlah menunggu tetap disebut di arsip", ars.includes("masih menunggu"));
+  check("fungsi tidak hilang: detail buka kartu penuh", ars.includes("<SubmissionCard sub={sub}") && ars.includes("aria-expanded"));
+  check("kartu arsip ringkas (nama + kebutuhan + status)", ars.includes("sub.nickname") && ars.includes("sub.item_name") && ars.includes("<SubmissionStatusChip"));
+
+  const fl = rd("src/components/submission-filters.tsx");
+  check("saklar cakupan Aktif/Arsip", fl.includes('key: "aktif"') && fl.includes('key: "arsip"'));
+  check("pindah cakupan lepas filter kegiatan", fl.includes("go(status, undefined, s.key)"));
+  check("URL arsip memakai arsip=1", fl.includes('p.set("arsip", "1")'));
+  check("filter status lama tetap utuh", fl.includes('aria-label="Filter status pengajuan"'));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
