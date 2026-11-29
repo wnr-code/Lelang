@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, ArrowLeft, Clock3, ClipboardList } from "lucide-react";
+import { CalendarDays, MapPin, ArrowLeft, Clock3, ClipboardList, HandHeart, CalendarClock } from "lucide-react";
 import { PublicFooter, ProgressBar, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { AuctionBoard } from "@/components/auction-board";
@@ -11,7 +11,7 @@ import { EventRsvp } from "@/components/event-rsvp";
 import { ShareBanner } from "@/components/share-banner";
 import { getEventBySlug, getItemsWithStatus, getEventProgress, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
-import { eventStartsAt, formatEventTime } from "@/lib/event-time";
+import { eventStartsAt, formatEventTime, fulfillmentDeadline, formatDeadlineWIB } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +28,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const starts = eventStartsAt(event);
   const timeText = formatEventTime(event.event_time);
   const stats = summarizeAuction(items);
+  const deadline = fulfillmentDeadline(event.event_date);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -76,6 +77,25 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             </Link>
           </div>
         </section>
+
+        {/* Konsep gotong royong & patungan + target pemenuhan H+2 */}
+        {isActive && (
+          <section className="card mt-4 px-5 py-4">
+            <p className="flex items-center gap-2 text-[13px] font-extrabold text-emerald-800">
+              <HandHeart className="h-4 w-4 text-emerald-600" /> Gotong Royong &amp; Patungan
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
+              Setiap kebutuhan bisa dipenuhi bersama oleh banyak anggota — tidak harus satu orang, dan boleh
+              sebagian sesuai kemampuan. Penyerahan barang bisa bertahap sesuai kesanggupan; koordinasikan dengan panitia.
+            </p>
+            {deadline && (
+              <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold leading-relaxed text-emerald-800">
+                <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
+                Target seluruh kebutuhan terpenuhi paling lambat {formatDeadlineWIB(deadline)} (H+2). Tidak harus terkumpul semua sebelum hari acara.
+              </p>
+            )}
+          </section>
+        )}
 
         {isActive && starts && (
           <div className="mt-4">

@@ -126,7 +126,7 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
                     </div>
                   </div>
                   <p className="-mt-1 text-[12px] text-stone-400">
-                    Target: {item.target_label}. Tidak harus penuh — sekecil apa pun berarti.
+                    Target: {item.target_label}. Boleh patungan & sebagian sesuai kemampuan — penyerahan bisa bertahap, koordinasikan dengan panitia.
                   </p>
                 </>
               )}

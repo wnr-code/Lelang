@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PackageCheck } from "lucide-react";
+import { PackageCheck, CalendarClock } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
 import { getAllEvents, getItemsWithStatus, getFulfillmentsWithContact, getEventProgress } from "@/lib/queries";
 import { GoodsItemCard } from "@/components/panitia-goods";
 import { EmptyState, ProgressBar } from "@/components/ui";
+import { fulfillmentDeadline, formatDeadlineWIB } from "@/lib/event-time";
 
 export const dynamic = "force-dynamic";
 
@@ -38,21 +39,41 @@ export default async function BarangPage({ searchParams }: { searchParams: Promi
       {!selected ? (
         <EmptyState icon={<PackageCheck className="h-10 w-10" />} title="Belum ada kegiatan" subtitle="Buat kegiatan dulu di menu Kelola Kegiatan." />
       ) : (
-        <GoodsView eventId={selected.id} eventTitle={selected.title} />
+        <GoodsView eventId={selected.id} eventTitle={selected.title} eventDate={selected.event_date} />
       )}
     </div>
   );
 }
 
-async function GoodsView({ eventId, eventTitle }: { eventId: number; eventTitle: string }) {
+async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; eventTitle: string; eventDate: string | null }) {
   const items = await getItemsWithStatus(eventId);
   const progress = await getEventProgress(eventId);
   const itemFuls = await Promise.all(
     items.map(async (item) => ({ item, fulfillments: await getFulfillmentsWithContact(item.id) }))
   );
+  const deadline = fulfillmentDeadline(eventDate);
+  const allFulfilled = progress.total > 0 && progress.fulfilled >= progress.total;
 
   return (
     <div>
+      {deadline && (
+        <div className="card mb-4 flex items-start gap-3 px-5 py-4">
+          <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+          <div className="min-w-0">
+            <p className="text-[13px] font-extrabold text-emerald-800">
+              Target pemenuhan: paling lambat {formatDeadlineWIB(deadline)} <span className="font-bold text-stone-400">(H+2)</span>
+            </p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-stone-500">
+              Tidak harus terkumpul semua sebelum hari acara. Pantau kesediaan, penerimaan bertahap, dan kekurangan tiap item di bawah — koordinasikan penyerahan dengan donatur.
+            </p>
+            <p className={`mt-1.5 text-[12px] font-bold ${allFulfilled ? "text-emerald-700" : "text-amber-600"}`}>
+              {allFulfilled
+                ? "Seluruh kebutuhan sudah terpenuhi. ✓"
+                : `${progress.total - progress.fulfilled} item masih perlu dipenuhi hingga batas target.`}
+            </p>
+          </div>
+        </div>
+      )}
       <div className="card mb-4 px-5 py-4">
         <div className="mb-1.5 flex items-center justify-between text-xs">
           <span className="font-bold text-stone-500">Progres pemenuhan kegiatan</span>

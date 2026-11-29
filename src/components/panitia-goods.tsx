@@ -67,7 +67,8 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
       {fulfillments.length > 1 && (
         <p className="mt-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-[11px] font-semibold leading-relaxed text-emerald-800">
           Item ini dipenuhi bersama (patungan). Semua donatur di atas tetap tercatat; setiap penyerahan ditandai
-          diterima satu per satu. Koordinator hanya penghubung, bukan pembatas jumlah donatur.
+          diterima satu per satu. Penyerahan boleh bertahap — donatur yang sama bisa dicatat lagi untuk tiap penyerahan.
+          Koordinator hanya penghubung, bukan pembatas jumlah donatur.
         </p>
       )}
 
@@ -169,13 +170,16 @@ export function GoodsItemCard({ item, fulfillments, eventTitle }: { item: ItemWi
           <input name="person_name" required maxLength={80} className="input col-span-2 py-2 text-xs" placeholder="Nama Ikhwan/Akhwat" />
           <input name="qty" type="number" min="0" step="any" className="input py-2 text-xs" placeholder={`Jumlah${item.unit ? ` (${item.unit})` : ""}`} />
           <input name="qty_label" maxLength={80} className="input py-2 text-xs" placeholder="Atau label (mis. 2 karung)" />
-          <input name="note" maxLength={1000} className="input col-span-2 py-2 text-xs" placeholder="Catatan (opsional)" />
+          <input name="note" maxLength={1000} className="input col-span-2 py-2 text-xs" placeholder="Catatan / tgl penyerahan (mis. diantar 10 Des)" />
+          <p className="col-span-2 -mb-1 text-[11px] leading-relaxed text-emerald-700">
+            Penyerahan bertahap: catat tiap batch terpisah. Donatur yang sama boleh ditambah lagi untuk penyerahan berikutnya.
+          </p>
           <button type="submit" disabled={pending} className="btn-primary py-2 text-xs">Tambah</button>
           <button type="button" onClick={() => setAdding(false)} className="btn-ghost py-2 text-xs">Batal</button>
         </form>
       ) : (
         <button onClick={() => setAdding(true)} className="btn-secondary mt-3 w-full py-2 text-xs">
-          <Plus className="h-3.5 w-3.5" /> Tambah Donatur Patungan
+          <Plus className="h-3.5 w-3.5" /> Tambah Donatur / Penyerahan
         </button>
       )}
     </div>
