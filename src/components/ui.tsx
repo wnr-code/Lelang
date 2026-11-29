@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { UserRound, Check, PackageCheck } from "lucide-react";
 import { NotifBell } from "@/components/notif-bell";
-import { FooterLeaves } from "@/components/footer-leaves";
+import { SiteFooter } from "@/components/site-footer";
 import type { ItemStatus, SubmissionStatus } from "@/lib/types";
 import { ITEM_STATUS_LABEL, SUBMISSION_STATUS_LABEL, PROPOSAL_STATUS_LABEL } from "@/lib/types";
 import type { ProposalStatus } from "@/lib/types";
@@ -34,31 +34,9 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   return <BrandMark size={compact ? "sm" : "md"} />;
 }
 
+/** Footer publik: satu blok ringkas (tagline · kredit · sponsor). */
 export function PublicFooter() {
-  return (
-    <footer className="mt-10 pb-24 sm:pb-6">
-      <div className="mx-auto max-w-3xl px-4">
-        <nav className="mb-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-bold text-emerald-700">
-          <Link href="/tentang" className="hover:underline">Tentang</Link>
-          <Link href="/narahubung" className="hover:underline">Narahubung</Link>
-          <Link href="/arsip" className="hover:underline">Arsip Kegiatan</Link>
-          <Link href="/lacak" className="hover:underline">Lacak Bantuan</Link>
-          <Link href="/panitia" className="hover:underline">Panitia</Link>
-        </nav>
-        <div className="relative overflow-hidden rounded-[22px] shadow-[0_8px_24px_rgba(7,91,53,0.18)]">
-          <FooterLeaves />
-          <div className="relative px-6 py-7 text-center">
-            <p lang="ar" dir="rtl" className="text-2xl leading-relaxed text-white">اللهُ يَجْزِيكُمْ خَيْرًا</p>
-            <p className="mt-1 text-[12px] italic text-emerald-50">“Semoga Allah membalas kebaikan Anda”</p>
-          </div>
-        </div>
-        <p className="mt-4 text-center text-[12px] leading-relaxed text-stone-400">
-          Lelang Kebaikan Cigatas · Korwil Cigatas<br />
-          Tidak ada nominal uang di halaman publik. Bantuan berbentuk barang, sembako & tenaga.
-        </p>
-      </div>
-    </footer>
-  );
+  return <SiteFooter />;
 }
 
 export function ItemStatusChip({ status }: { status: ItemStatus }) {
