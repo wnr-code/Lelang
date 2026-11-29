@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Contact, ChevronRight, ArrowUpRight, Users } from "lucide-react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { ContactDirectory } from "@/components/contact-directory";
-import { MAJELIS_PUSAT, PENGURUS_KORWIL, PENGHUBUNG_WILAYAH } from "@/lib/contacts";
+import { MAJELIS_PUSAT, PENGURUS_KORWIL, PENGHUBUNG_WILAYAH, CONTACT_SECTION_TITLE } from "@/lib/contacts";
 
 const TOTAL =
   1 + PENGURUS_KORWIL.length + PENGHUBUNG_WILAYAH.reduce((a, g) => a + g.contacts.length, 0);
@@ -19,7 +19,7 @@ export function ContactSheet() {
   const [open, setOpen] = useState(false);
   return (
     <section className="mb-8">
-      <h2 className="text-xs font-extrabold uppercase tracking-widest text-stone-400">Informasi &amp; Narahubung</h2>
+      <h2 className="text-xs font-extrabold uppercase tracking-widest text-stone-400">{CONTACT_SECTION_TITLE}</h2>
       <button
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
@@ -42,7 +42,7 @@ export function ContactSheet() {
         Ketuk tombol untuk melihat daftar narahubung beserta tombol WhatsApp masing-masing.
       </p>
 
-      <BottomSheet open={open} onClose={() => setOpen(false)} title="Informasi & Narahubung">
+      <BottomSheet open={open} onClose={() => setOpen(false)} title={CONTACT_SECTION_TITLE}>
         <ContactDirectory embedded />
         <Link
           href="/narahubung"

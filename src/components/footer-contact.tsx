@@ -5,14 +5,15 @@ import Link from "next/link";
 import { Contact, ChevronRight, Users, ArrowUpRight } from "lucide-react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { ContactDirectory } from "@/components/contact-directory";
-import { MAJELIS_PUSAT, PENGURUS_KORWIL, PENGHUBUNG_WILAYAH } from "@/lib/contacts";
+import { PENGURUS_KORWIL, PENGHUBUNG_WILAYAH, CONTACT_SECTION_TITLE } from "@/lib/contacts";
 
 export const CONTACT_TOTAL =
   1 + PENGURUS_KORWIL.length + PENGHUBUNG_WILAYAH.reduce((a, g) => a + g.contacts.length, 0);
 
 /**
- * Tombol Narahubung di atas footer. Isi daftar kontak muncul dari bawah ke atas
- * sebagai bottom sheet, jadi halaman tidak bertambah panjang.
+ * Seksi "Informasi & Narahubung" di atas footer: judul + tombol. Isi daftar
+ * kontak muncul dari bawah ke atas sebagai bottom sheet, jadi halaman tidak
+ * bertambah panjang.
  *
  * Anti-dobel: halaman yang sudah punya pintu Narahubung sendiri (/tentang punya
  * ContactSheet, /narahubung punya direktori penuh) mematikan tombol ini lewat
@@ -23,7 +24,13 @@ export function FooterContact() {
   const [open, setOpen] = useState(false);
 
   return (
-    <>
+    <section aria-labelledby="narahubung-footer-title">
+      <h2
+        id="narahubung-footer-title"
+        className="mb-2.5 text-center text-[11.5px] font-extrabold uppercase tracking-widest text-stone-400"
+      >
+        {CONTACT_SECTION_TITLE}
+      </h2>
       <button
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
@@ -43,7 +50,7 @@ export function FooterContact() {
         <ChevronRight className="h-5 w-5 shrink-0 text-emerald-600" />
       </button>
 
-      <BottomSheet open={open} onClose={() => setOpen(false)} title="Informasi & Narahubung">
+      <BottomSheet open={open} onClose={() => setOpen(false)} title={CONTACT_SECTION_TITLE}>
         <ContactDirectory embedded />
         <Link
           href="/narahubung"
@@ -53,6 +60,6 @@ export function FooterContact() {
           <ArrowUpRight className="h-4 w-4" /> Buka halaman Narahubung
         </Link>
       </BottomSheet>
-    </>
+    </section>
   );
 }

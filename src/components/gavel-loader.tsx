@@ -1,8 +1,11 @@
 import { Zap } from "lucide-react";
 import { AnimatedGavel } from "@/components/animated-gavel";
 
+/** Nama loader yang tampil ke pengguna. Satu sumber teks untuk semua tempat. */
+export const LOADER_NAME = "Palu Kebaikan";
+
 /**
- * Loader grafis "Petir Keikhlasan" — palu mengetuk bantalan, kilat emas menyambar
+ * Loader grafis "Palu Kebaikan" — palu mengetuk bantalan, kilat emas menyambar
  * tepat saat benturan, disertai gelombang denyut. Dipakai saat halaman/aksi memuat.
  *
  * Semua animasi memakai siklus 2,4s yang sama dengan ketukan palu, jadi kilat
@@ -27,11 +30,11 @@ export function GavelLoader({
       aria-label="Memuat"
     >
       <span className="relative inline-flex items-center justify-center" style={{ width: box, height: box }} aria-hidden="true">
-        {/* Gelombang keikhlasan menyebar dari bantalan */}
+        {/* Gelombang kebaikan menyebar dari bantalan */}
         <span className="animate-ikhlas-ring absolute inset-0 rounded-full bg-emerald-300/35" />
         <span className="animate-ikhlas-ring absolute inset-[14%] rounded-full bg-gold/25" style={{ animationDelay: "0.12s" }} />
         <AnimatedGavel size={size} />
-        {/* Petir Keikhlasan menyambar saat palu mengetuk */}
+        {/* Kilat emas menyambar saat palu mengetuk */}
         <Zap
           className="animate-ikhlas-bolt absolute fill-gold text-gold drop-shadow-[0_0_8px_rgba(232,184,63,0.9)]"
           style={{ width: size * 0.42, height: size * 0.42, right: size * 0.02, bottom: size * 0.3 }}
@@ -44,7 +47,7 @@ export function GavelLoader({
         />
       </span>
       <p className={`animate-ikhlas-glow font-extrabold tracking-wide text-emerald-800 ${compact ? "text-[12px]" : "text-[14px]"}`}>
-        Petir Keikhlasan
+        {LOADER_NAME}
       </p>
       {!compact && <p className="text-[12px] font-semibold text-stone-400">{label}</p>}
     </div>
