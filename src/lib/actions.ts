@@ -709,18 +709,19 @@ export async function toggleReceivedAction(id: number, received: boolean): Promi
 export async function setPicAction(itemId: number, fulfillmentId: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   if (!Number.isFinite(itemId) || itemId <= 0 || !Number.isFinite(fulfillmentId) || fulfillmentId <= 0) {
-    return fail("Data koordinator tidak valid. Muat ulang halaman lalu coba lagi.");
+    return fail("Data PJ tidak valid. Muat ulang halaman lalu coba lagi.");
   }
   // PENTING: dulu semua is_pic item di-reset lebih dulu, baru target dipasang
   // dengan syarat item_id cocok. Bila catatan bukan milik item ini (atau sudah
-  // dihapus), koordinator lama hilang tanpa penggantinya — namun tetap dilaporkan
+  // dihapus), PJ lama hilang tanpa penggantinya — namun tetap dilaporkan
   // "Penanggung jawab ditetapkan". Sekarang kepemilikan diperiksa lebih dulu.
-  const { getDb } = await loadSqliteDb();
   if (isSupabaseConfigured()) {
     const r = await sbSetPic(itemId, fulfillmentId);
     revalidateAll();
     return r;
   }
+  // node:sqlite hanya dimuat di jalur lokal — jangan sampai tersentuh di workerd.
+  const { getDb } = await loadSqliteDb();
   const db = getDb();
   const target = db.prepare("SELECT id,item_id,person_name FROM fulfillments WHERE id=?").get(fulfillmentId) as
     | { id: number; item_id: number; person_name: string }
@@ -737,7 +738,7 @@ export async function setPicAction(itemId: number, fulfillmentId: number): Promi
     throw e;
   }
   revalidateAll();
-  return ok(`${target.person_name} ditetapkan sebagai koordinator.`);
+  return ok(`${target.person_name} ditetapkan sebagai PJ (Penanggung Jawab).`);
 }
 
 export async function deleteFulfillmentAction(id: number): Promise<ActionResult> {

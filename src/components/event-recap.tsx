@@ -1,6 +1,7 @@
 import Image from "next/image";
-import { UserCheck, Recycle, Camera, PackageCheck, Heart, Users } from "lucide-react";
+import { Recycle, Camera, PackageCheck, Heart, Users } from "lucide-react";
 import { EmptyState } from "@/components/ui";
+import { PjLabel } from "@/components/pj-label";
 import { SURPLUS_DECISION_LABEL, SURPLUS_CONDITION_LABEL } from "@/lib/types";
 import type { ItemWithStatus, SurplusRow, PhotoRow } from "@/lib/types";
 
@@ -50,9 +51,7 @@ export function EventRecapBody({
                     </span>
                   )}
                   {item.pic_name && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                      <UserCheck className="h-3.5 w-3.5" /> Koordinator: {item.pic_name}
-                    </span>
+                    <PjLabel name={item.pic_name} className="text-xs font-bold text-emerald-700" />
                   )}
                 </div>
               )}
@@ -85,9 +84,7 @@ export function EventRecapBody({
                   </p>
                 )}
                 {s.pic_name && (
-                  <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-stone-500">
-                    <UserCheck className="h-3.5 w-3.5" /> {s.pic_name}
-                  </p>
+                  <PjLabel name={s.pic_name} className="mt-2 text-xs font-bold text-stone-500" />
                 )}
               </div>
             ))}

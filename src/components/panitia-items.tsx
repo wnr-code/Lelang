@@ -11,6 +11,7 @@ import {
   ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER, TENAGA_EXAMPLES,
   type ItemWithStatus, type ItemCategory,
 } from "@/lib/types";
+import { PjLabel } from "@/components/pj-label";
 import { ItemStatusChip, CommitBar, ProgressBar } from "@/components/ui";
 import { fmtQty } from "@/lib/item-status";
 import { parseTargetQty, guessUnit } from "@/lib/qty";
@@ -221,7 +222,7 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
         </span>
         <span>{item.submitted_count} pengajuan</span>
         <span>{item.approved_count} disetujui</span>
-        {item.pic_name && <span className="font-bold text-emerald-700">PJ: {item.pic_name}</span>}
+        {item.pic_name && <PjLabel name={item.pic_name} icon={false} className="font-bold text-emerald-700" />}
       </div>
       {item.note && <p className="mt-1.5 text-[12px] leading-relaxed text-stone-400">{item.note}</p>}
 

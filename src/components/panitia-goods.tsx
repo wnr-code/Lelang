@@ -11,12 +11,13 @@ import { ItemStatusChip, CommitBar } from "@/components/ui";
 import { fmtQty } from "@/lib/item-status";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
 import { useAction } from "@/components/use-action";
+import { PjLabel } from "@/components/pj-label";
 
 type Filter = "semua" | "belum" | "cukup";
 
 /**
  * Papan Barang & Patungan: ringkas di permukaan, lengkap bila dibuka.
- * Semua fungsi lama tetap ada (terima/batal, koordinator, hapus, follow up WA,
+ * Semua fungsi lama tetap ada (terima/batal, PJ, hapus, follow up WA,
  * tambah penyerahan bertahap) — hanya ditata ulang agar tidak menumpuk.
  */
 export function GoodsBoard({
@@ -96,7 +97,7 @@ export function GoodsBoard({
           <div className="mt-2 space-y-1.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[11.5px] font-semibold leading-relaxed text-emerald-800">
             <p>• Satu item bisa dipenuhi banyak orang (patungan). Semua donatur tetap tercatat.</p>
             <p>• Penyerahan boleh bertahap — donatur yang sama boleh dicatat lagi untuk tiap penyerahan.</p>
-            <p>• Tandai diterima satu per satu. Koordinator hanya penghubung, bukan pembatas jumlah donatur.</p>
+            <p>• Tandai diterima satu per satu. PJ (Penanggung Jawab) hanya penghubung, bukan pembatas jumlah donatur.</p>
             <p>• Emas = komitmen (janji), hijau = sudah diterima fisik. Janji ≠ diterima.</p>
           </div>
         )}
@@ -202,7 +203,7 @@ export function GoodsItemCard({
           <Field label="Jumlah pengajuan" value={`${item.submitted_count} pengajuan`} />
           <Field label="Jumlah disetujui" value={`${item.approved_count}${item.approved_qty > 0 ? ` (${fmtQty(item.approved_qty)}${item.unit ? " " + item.unit : ""})` : ""}`} />
           <Field label="Diterima fisik" value={item.received_label || "0"} strong />
-          <Field label="Koordinator (PJ)" value={item.pic_name || "Belum ditetapkan"} />
+          <Field label="PJ" hint="Penanggung Jawab" value={item.pic_name || "Belum ditetapkan"} />
           <Field label="Tanggal penerimaan" value={item.received_at ? shortDateTime(item.received_at) : "Belum diterima"} />
           <Field label="Status" value={ITEM_STATUS_LABEL[item.status]} />
         </dl>
@@ -284,7 +285,7 @@ export function GoodsItemCard({
                     disabled={isBusy(`pic-${f.id}`)}
                     onClick={() => run(() => setPicAction(item.id, f.id), undefined, `pic-${f.id}`)}
                     className="press inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[11.5px] font-bold text-stone-500 hover:bg-emerald-50 hover:text-emerald-700"
-                    title="Jadikan koordinator (donatur lain tetap tercatat)"
+                    title="Jadikan PJ / Penanggung Jawab (donatur lain tetap tercatat)"
                   >
                     {isBusy(`pic-${f.id}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> : <UserCheck className="h-3.5 w-3.5" />} PJ
                   </button>
@@ -336,10 +337,25 @@ export function GoodsItemCard({
   );
 }
 
-function Field({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+function Field({ label, value, strong = false, hint }: { label: string; value: string; strong?: boolean; hint?: string }) {
+  const [showHint, setShowHint] = useState(false);
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-bold uppercase tracking-wide text-stone-400">{label}</dt>
+      <dt className="text-[11px] font-bold uppercase tracking-wide text-stone-400">
+        {hint ? (
+          <button
+            type="button"
+            onClick={() => setShowHint((v) => !v)}
+            title={hint}
+            aria-expanded={showHint}
+            aria-label={`${label} — ${hint}. Ketuk untuk melihat keterangan.`}
+            className="cursor-help uppercase underline decoration-dotted decoration-from-font underline-offset-2"
+          >
+            {label}
+          </button>
+        ) : label}
+        {hint && showHint && <span className="ml-1 font-semibold normal-case tracking-normal text-stone-400">({hint})</span>}
+      </dt>
       <dd className={strong ? "font-extrabold text-emerald-700" : "font-semibold text-ink"}>{value}</dd>
     </div>
   );

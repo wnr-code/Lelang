@@ -6,6 +6,7 @@ import { getAllEvents, getItemsWithStatus, getSurplus, getPhotos, getFulfillment
 import { SurplusSection, PhotoSection } from "@/components/panitia-surplus";
 import { ExportPanel } from "@/components/panitia-export";
 import { EmptyState } from "@/components/ui";
+import { PjLabel, PJ_LEGEND } from "@/components/pj-label";
 import { SURPLUS_DECISION_LABEL } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +65,7 @@ async function LaporanView({ eventId, eventSlug, eventTitle }: { eventId: number
             <ExternalLink className="h-3.5 w-3.5" /> Pratinjau publik
           </a>
         </div>
+        <p className="mb-1.5 text-[11px] font-semibold text-stone-400">{PJ_LEGEND}</p>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead>
@@ -71,7 +73,7 @@ async function LaporanView({ eventId, eventSlug, eventTitle }: { eventId: number
                 <th className="px-4 py-3">Barang</th>
                 <th className="px-4 py-3">Target</th>
                 <th className="px-4 py-3">Terkumpul</th>
-                <th className="px-4 py-3">Penanggung Jawab</th>
+                <th className="px-4 py-3"><PjLabel icon={false} /></th>
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>

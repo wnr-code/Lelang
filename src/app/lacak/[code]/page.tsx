@@ -85,7 +85,7 @@ function SubmissionBody({ sub }: { sub: NonNullable<Awaited<ReturnType<typeof ge
           {sub.decision_note && <p className="mt-1.5 text-xs leading-relaxed text-emerald-800">“{sub.decision_note}”</p>}
           {sub.pic_name === sub.nickname && (
             <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
-              <UserCheck className="h-3.5 w-3.5" /> Kamu ditetapkan sebagai penanggung jawab item ini.
+              <UserCheck className="h-3.5 w-3.5" /> Kamu ditetapkan sebagai PJ (Penanggung Jawab) item ini.
             </p>
           )}
           <p className="mt-2 text-xs text-emerald-700">

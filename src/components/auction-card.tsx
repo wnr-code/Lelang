@@ -1,6 +1,7 @@
-import { Users, PackageCheck, UserRound, Crown, CheckCircle2, Clock3 } from "lucide-react";
+import { Users, PackageCheck, Crown, CheckCircle2, Clock3 } from "lucide-react";
 import { CommitBar } from "./ui";
 import { ItemIcon } from "./item-icon";
+import { PjLabel } from "./pj-label";
 import { HelpForm } from "./help-form";
 import { ITEM_STATUS_LABEL, type ItemStatus, type ItemWithStatus } from "@/lib/types";
 
@@ -13,7 +14,7 @@ const STATUS_STYLE: Record<ItemStatus, { chip: string; dot: string }> = {
 /**
  * Kartu lelang ringkas untuk grid / carousel. Menampilkan:
  * - progres ganda (komitmen emas + diterima fisik hijau) agar tidak selalu 0%,
- * - NAMA semua donatur patungan (bukan hanya koordinator),
+ * - NAMA semua donatur patungan (bukan hanya PJ),
  * - tombol "Ikut Lelang".
  */
 export function AuctionCard({
@@ -80,7 +81,7 @@ export function AuctionCard({
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="font-bold text-ink">{d.name}</span>
-                  {d.is_pic && <Crown className="ml-0.5 inline h-3 w-3 text-gold" aria-label="Koordinator" />}
+                  {d.is_pic && <Crown className="ml-0.5 inline h-3 w-3 text-gold" aria-label="PJ (Penanggung Jawab)" />}
                   {d.qty_label && <span className="block text-[10px] font-semibold text-stone-400">{d.qty_label}</span>}
                 </span>
               </li>
@@ -90,7 +91,7 @@ export function AuctionCard({
       ) : (
         !fulfilled && (
           <span className="chip mt-2.5 bg-amber-100 text-amber-800">
-            <UserRound className="h-3 w-3" /> Butuh koordinator
+            <PjLabel prefix="Butuh" icon={false} iconClassName="h-3 w-3" />
           </span>
         )
       )}

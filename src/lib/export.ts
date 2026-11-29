@@ -202,13 +202,13 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
   ws.getCell("C4").alignment = { vertical: "middle", horizontal: "left" };
 
   ws.mergeCells("A5:K5");
-  ws.getCell("A5").value = `Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka (dari ${data.summary.total} item)`;
+  ws.getCell("A5").value = `Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka (dari ${data.summary.total} item)  ·  PJ = Penanggung Jawab`;
   ws.getCell("A5").font = { size: 10, color: { argb: "FF78716C" } };
   ws.getCell("A5").alignment = { vertical: "middle", horizontal: "left" };
 
   // Header tabel (baris 6)
   const header = ws.getRow(6);
-  header.values = ["No", "Barang / Tenaga", "Satuan", "Target", "Pengajuan", "Disetujui", "Diterima", "Kekurangan", "Status", "Tgl Penerimaan", "Penanggung Jawab"];
+  header.values = ["No", "Barang / Tenaga", "Satuan", "Target", "Pengajuan", "Disetujui", "Diterima", "Kekurangan", "Status", "Tgl Penerimaan", "PJ"];
   header.eachCell((cell) => {
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: emerald } };
     cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
@@ -290,7 +290,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
     { label: "Kurang", w: fixed[7], align: "left" as const },
     { label: "Status", w: fixed[8], align: "left" as const },
     { label: "Tgl Terima", w: fixed[9], align: "left" as const },
-    { label: "Penanggung Jawab", w: pageW - fixed.reduce((a, b) => a + b, 0), align: "left" as const },
+    { label: "PJ", w: pageW - fixed.reduce((a, b) => a + b, 0), align: "left" as const },
   ];
 
   // Potong teks agar muat dalam kolom (pdf-lib tidak auto-truncate).
@@ -358,9 +358,11 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
   drawText(`${data.event.title} — ${data.scopeLabel}`, tx, 74, { f: bold, size: 12, color: ink, maxW: tw });
   drawText(`Tanggal kegiatan: ${fmtDate(data.event.event_date)}${data.event.location ? "  ·  " + data.event.location : ""}`, M, 104, { size: 9, color: muted, maxW: pageW });
   drawText(`${isPublic ? "Rekap publik · " : ""}Ringkasan: ${data.summary.fulfilled} terpenuhi · ${data.summary.process} dalam proses · ${data.summary.open} dibuka (dari ${data.summary.total} item)`, M, 117, { size: 9, color: muted, maxW: pageW });
+  // Keterangan singkatan supaya kolom "PJ" tetap jelas di dokumen cetak.
+  drawText("PJ = Penanggung Jawab", M, 129, { f: oblique, size: 8, color: muted, maxW: pageW });
 
   const rowH = 22;
-  let y = 138;
+  let y = 146;
 
   const drawTableHeader = () => {
     const hl = cols.map((c) => wrap(c.label, bold, SIZE, c.w - PAD_X * 2));
