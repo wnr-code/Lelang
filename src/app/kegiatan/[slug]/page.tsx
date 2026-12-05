@@ -121,7 +121,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <section className="mt-7">
           <LelangTitle />
           <div className="mt-4">
-            <AuctionBoard items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} />
+            <AuctionBoard items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} eventId={event.id} />
           </div>
         </section>
 
