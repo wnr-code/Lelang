@@ -28,7 +28,7 @@ self.addEventListener("push", (event) => {
   const options = {
     body: data.body || "Ada informasi baru dari panitia.",
     icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    badge: "/badge-96.png",
     image: data.image || undefined,
     tag: data.tag || "cigatas",
     renotify: true,
@@ -78,7 +78,7 @@ self.addEventListener("notificationclick", (event) => {
                 ? "Jazakumullah khairan. Sampai jumpa di lokasi acara."
                 : "Terima kasih sudah mengonfirmasi. Semoga bisa ikut di kegiatan berikutnya.",
             icon: "/icon-192.png",
-            badge: "/icon-192.png",
+            badge: "/badge-96.png",
             tag: "rsvp-" + d.eventId,
             data: { url: d.url || "/" },
           }

@@ -54,17 +54,34 @@ Air Mineral 10 Dus · 19:18
 - `tag` unik per aktivitas (`lelang-<id>`, `usulan-<id>`, `penuhi-<itemId>`)
   mencegah kabar ganda; riwayat `notify_log` menjadi penandanya.
 
-## 4. Onboarding PWA
+## 4. Sambutan aplikasi (onboarding PWA)
 
 `src/components/pwa-onboarding.tsx`, dipasang di `src/app/layout.tsx`.
+Semua teks ditujukan untuk **pengguna umum**: tidak ada istilah internal
+(panitia, admin, dispatcher) di layar sambutan.
 
-1. **Perkenalan** — ilustrasi papan lelang hidup (`AuctionIllustration`): palu
-   mengetuk (komponen `AnimatedGavel` yang sudah ada), kartu kebutuhan melayang
-   dengan bar progres terisi, label LIVE berdenyut.
-2. **Contoh kabar** — dua notifikasi tiruan persis seperti yang akan diterima.
-3. **Gerbang notifikasi (wajib)** — isi nama, tekan *Izinkan Notifikasi*.
-   Aplikasi baru terbuka setelah izin diberikan dan langganan tersimpan.
-4. **Selesai** — konfirmasi dan tombol masuk aplikasi.
+1. **Sambutan** — logo brand, tagline "Satu Kepedulian, Banyak Kebaikan",
+   penjelasan singkat wadah gotong royong, dan tiga nilai utama.
+   Ajakan: *Lihat Cara Ikut Lelang*. Catatan: gratis, tanpa akun.
+2. **Tutorial tiga langkah** — Pilih kebutuhan → Tekan "Ikut Lelang" →
+   Serahkan & pantau. Masing-masing bernomor, berikon, satu kalimat penjelasan.
+3. **Kabar kebaikan + aktivasi** — dua contoh notifikasi nyata, kolom nama
+   panggilan, lalu tombol *Aktifkan Notifikasi*. Selama izin belum diberikan,
+   aplikasi menampilkan langkah ini.
+4. **Siap berbagi** — konfirmasi dan ajakan *Mulai Ikut Lelang*.
+
+### Ilustrasi
+
+`src/components/auction-illustration.tsx` menampilkan **miniatur layar aplikasi
+yang sebenarnya**, bukan gambar hiasan: kepala aplikasi dengan palu brand, papan
+"Kebutuhan sedang dibuka" berlabel LIVE, kartu kebutuhan dengan badge status
+("Dalam proses", "Terpenuhi"), bar progres ganda (komitmen emas + diterima
+hijau) dan tombol "Ikut Lelang" yang berdenyut, lalu kabar notifikasi meluncur
+masuk di bagian bawah.
+
+Cara mengubahnya: cukup sunting daftar `MiniItemCard` (nama, target, status,
+persentase). Tidak perlu membuat gambar baru — semua CSS + komponen yang sudah
+ada, dan otomatis berhenti pada `prefers-reduced-motion: reduce`.
 
 Perilaku penting:
 
@@ -82,7 +99,30 @@ Ajakan pasang menangkap `beforeinstallprompt` (`src/lib/pwa-client.ts`);
 iOS diberi petunjuk *Bagikan → Tambahkan ke Layar Utama* karena tidak punya
 dialog pasang otomatis.
 
-## 5. Yang berubah di perangkat & skema
+## 5. Ikon aplikasi (branding)
+
+Ikon dibuat dari **palu lelang resmi** (`public/images/gavel.webp`) — gambar yang
+sama dengan loader, banner Lelang Live, dan menu utama — di atas latar gradasi
+brand dengan lingkaran krem dan cincin emas.
+
+```bash
+npm run icons
+```
+
+Berkas yang dihasilkan:
+
+| Berkas | Kegunaan |
+| --- | --- |
+| `icon-192.png`, `icon-512.png` | Ikon standar (sudut membulat) |
+| `icon-maskable-512.png` | Ikon maskable Android, palu di zona aman 80% |
+| `apple-touch-icon.png` | iOS, persegi penuh tanpa transparansi |
+| `badge-96.png` | Siluet putih untuk badge notifikasi Android |
+
+`public/manifest.webmanifest` memakai `short_name` "Lelang Kebaikan",
+`theme_color` `#078A48`, dan pintasan **Ikut Lelang** serta **Lacak Bantuan Saya**
+(menu tekan-lama ikon di Android).
+
+## 6. Yang berubah di perangkat & skema
 
 - `push_subscriptions.role` — `'anggota' | 'panitia'`, bawaan `'anggota'`.
   Langganan lama otomatis dianggap anggota (tidak bocor ke kabar internal).
@@ -91,7 +131,7 @@ dialog pasang otomatis.
 - SQLite preview: `SCHEMA_VERSION` 9 (`src/lib/db.ts`).
 - Supabase: `supabase/migrations/20261205_notif_aktivitas.sql` (sudah diterapkan).
 
-## 6. Service worker
+## 7. Service worker
 
 `public/sw.js`:
 
@@ -102,7 +142,7 @@ dialog pasang otomatis.
   `Uint8Array` sebelum `pushManager.subscribe` (sebelumnya string mentah
   ditolak browser, sehingga perpanjangan langganan gagal diam-diam).
 
-## 7. Cara memeriksa
+## 8. Cara memeriksa
 
 ```bash
 npm test          # termasuk blok "Notifikasi aktivitas" (matriks, format WIB, struktur)

@@ -464,7 +464,26 @@ button,
   }
 }
 
+/* Ketukan pada tombol "Ikut Lelang" di ilustrasi: menarik perhatian sebentar. */
+@keyframes cigatasBidTap {
+  0%, 62%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(232, 184, 63, 0);
+  }
+  70% {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 3px rgba(232, 184, 63, 0.55);
+  }
+  80% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 5px rgba(232, 184, 63, 0);
+  }
+}
+
 @layer components {
+  .animate-bid-tap {
+    animation: cigatasBidTap 3.8s ease-in-out infinite;
+  }
   .animate-bid-float {
     animation: cigatasBidFloat 3.6s ease-in-out infinite;
   }

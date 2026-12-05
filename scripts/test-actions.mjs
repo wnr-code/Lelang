@@ -2736,11 +2736,21 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("sw menampilkan waktu aktivitas", sw.includes("options.timestamp = data.timestamp"));
   check("sw memperbaiki kunci VAPID saat perpanjangan", sw.includes("function vapidKeyBytes(") && sw.includes("applicationServerKey: vapidKeyBytes(publicKey)"));
   check("onboarding hanya untuk aplikasi terpasang", onb.includes("isStandalone()") && onb.includes("onboardingDone()"));
-  check("onboarding mewajibkan notifikasi", onb.includes("Wajib: nyalakan notifikasi") && onb.includes("await enablePush(clean)"));
+  check("onboarding mengajak mengaktifkan notifikasi", onb.includes("Aktifkan Notifikasi") && onb.includes("await enablePush(clean)"));
   check("onboarding menandai selesai hanya setelah aktif", onb.includes("markOnboardingDone();") && onb.includes("setStep(3)"));
   check("onboarding memberi jalan keluar bila diblokir", onb.includes("snoozeOnboarding()") && onb.includes('status === "denied"'));
-  check("onboarding menjelaskan usulan hanya ke panitia", onb.includes("Usulan item baru hanya masuk ke panitia"));
-  check("ilustrasi lelang memakai palu beranimasi", ilus.includes("AnimatedGavel") && ilus.includes("animate-bid-float"));
+  // Bahasa untuk umum: tidak ada istilah internal (panitia/admin/dispatcher).
+  check("onboarding bebas istilah internal", !/panitia|admin|dispatcher|subscriber/i.test(onb));
+  check("onboarding menyapa pengguna umum", onb.includes("Selamat Datang") && onb.includes("Lelang Kebaikan Cigatas") && onb.includes("Satu Kepedulian, Banyak Kebaikan"));
+  check("onboarding punya tutorial tiga langkah", onb.includes("Tiga Langkah Ikut Lelang") && onb.includes("Pilih kebutuhan") && onb.includes("Serahkan & pantau"));
+  check("onboarding punya ajakan bertindak", onb.includes("Lihat Cara Ikut Lelang") && onb.includes("Mulai Ikut Lelang"));
+  check("onboarding menyebut gratis tanpa akun", onb.includes("Gratis · Tanpa akun · Cukup nama panggilan"));
+  check("ajakan pasang memakai nama brand", onb.includes("Pasang Lelang Kebaikan") && onb.includes("Ikut lelang lebih cepat"));
+  check("ilustrasi meniru layar aplikasi lelang", ilus.includes("Lelang Kebaikan") && ilus.includes("Kebutuhan sedang dibuka") && ilus.includes("Ikut Lelang"));
+  check("ilustrasi memakai palu brand beranimasi", ilus.includes("/images/gavel.webp") && ilus.includes("animate-gavel") && ilus.includes("animate-bid-float"));
+  check("ilustrasi memakai bar progres ganda asli", ilus.includes("bg-amber-300") && ilus.includes("from-emerald-700 to-emerald-500"));
+  check("ilustrasi punya badge status seperti aplikasi", ilus.includes("Dalam proses") && ilus.includes("Terpenuhi"));
+  check("ilustrasi menampilkan kabar masuk ke layar", ilus.includes("animate-notif-in") && ilus.includes("/icon-192.png"));
   check("ilustrasi punya contoh notifikasi", ilus.includes("NotificationPreview") && ilus.includes("19:20:02 · Sabtu, 5 Desember 2026"));
   check("animasi baru punya keyframes", css.includes("@keyframes cigatasBidFloat") && css.includes("@keyframes cigatasNotifIn"));
   check("animasi tetap hormati kurangi animasi", css.includes("@media (prefers-reduced-motion: reduce)"));
@@ -2758,6 +2768,20 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("gerbang muncul lagi bila izin dicabut", onb.includes('if (st === "off" || st === "denied")') && onb.includes("setStep(2)"));
   check("pengaturan anggota menyebut kabar lelang", rd("src/components/notification-settings.tsx").includes("kabar lelang (ada yang ikut lelang"));
   check("dokumentasi notifikasi tersedia", rd("docs/NOTIFIKASI-PWA.md").includes("Pengajuan item baru  |   ya    |  tidak"));
+
+  // --- Ikon PWA memakai branding palu lelang ---
+  const iconScript = rd("scripts/generate-icons.mjs");
+  const manifest = JSON.parse(rd("public/manifest.webmanifest"));
+  check("ikon dibuat dari palu brand", iconScript.includes('images", "gavel.webp"') && !iconScript.includes("M12 21.35"));
+  check("ikon memakai palet resmi", iconScript.includes('const BRAND = "#078A48"') && iconScript.includes('const GOLD = "#E8B83F"'));
+  check("ikon maskable terpisah zona aman", iconScript.includes("icon-maskable-512.png") && manifest.icons.some((i) => i.purpose === "maskable" && i.src === "/icon-maskable-512.png"));
+  check("badge notifikasi siluet satu warna", iconScript.includes("badge-96.png") && iconScript.includes('extractChannel("alpha")'));
+  check("sw memakai badge siluet", (sw.match(/badge: "\/badge-96.png"/g) || []).length === 2);
+  check("manifest bernama brand lelang", manifest.short_name === "Lelang Kebaikan" && manifest.theme_color === "#078A48");
+  check("manifest punya pintasan ikut lelang", manifest.shortcuts.some((s) => s.name === "Ikut Lelang") && manifest.shortcuts.some((s) => s.url === "/lacak"));
+  for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "badge-96.png"]) {
+    check(`berkas ikon ${f} ada`, fs.existsSync("public/" + f) && fs.statSync("public/" + f).size > 200);
+  }
   check("migrasi menambah peran aman", migN.includes("add column if not exists role text not null default 'anggota'"));
   check("migrasi membatasi nilai peran", migN.includes("check (role in ('anggota', 'panitia'))"));
   check("riwayat hanya untuk server", migN.includes("revoke all on public.notify_log from public, anon, authenticated") && migN.includes("grant select, insert on public.notify_log to service_role"));
