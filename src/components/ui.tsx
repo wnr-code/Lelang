@@ -42,7 +42,22 @@ export function PublicFooter({ contact = true }: { contact?: boolean } = {}) {
   return <SiteFooter contact={contact} />;
 }
 
-export function ItemStatusChip({ status }: { status: ItemStatus }) {
+/**
+ * Badge status kebutuhan. Tulisannya SELALU utuh ("Dalam proses", bukan
+ * "Dalam pro…"): tidak ada truncate, dan teks tidak boleh pecah di tengah kata.
+ * Ukuran `sm` dipakai kartu grid 2 kolom di HP — padding & huruf mengecil lebih
+ * dulu supaya tetap satu baris; bila lebar tetap tidak cukup, pemanggil membuat
+ * barisnya flex-wrap sehingga badge turun utuh, bukan terpotong.
+ */
+export function ItemStatusChip({
+  status,
+  size = "md",
+  className = "",
+}: {
+  status: ItemStatus;
+  size?: "sm" | "md";
+  className?: string;
+}) {
   const styles: Record<ItemStatus, string> = {
     fulfilled: "bg-emerald-100 text-emerald-800",
     process: "bg-amber-100 text-amber-800",
@@ -55,9 +70,10 @@ export function ItemStatusChip({ status }: { status: ItemStatus }) {
     open: "bg-sky-500",
     closed: "bg-stone-400",
   };
+  const sizing = size === "sm" ? "gap-1 px-2 py-0.5 text-[10px] sm:px-2.5 sm:py-1 sm:text-[11px]" : "";
   return (
-    <span className={`chip ${styles[status]}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dots[status]}`} />
+    <span className={`chip shrink-0 whitespace-nowrap ${sizing} ${styles[status]} ${className}`}>
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dots[status]}`} />
       {ITEM_STATUS_LABEL[status]}
     </span>
   );

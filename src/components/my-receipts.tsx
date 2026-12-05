@@ -57,7 +57,7 @@ export function MyReceipts() {
               {r.kind === "usulan" ? <Lightbulb className="h-4 w-4" /> : <Package className="h-4 w-4" />}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-extrabold leading-tight text-ink">{r.itemName}</p>
+              <p className="break-words text-[13px] font-extrabold leading-tight text-ink">{r.itemName}</p>
               <p className="font-mono text-[11.5px] font-bold tracking-wider text-emerald-700">{r.code}</p>
             </div>
             <Link

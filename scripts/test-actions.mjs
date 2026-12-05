@@ -2056,6 +2056,68 @@ console.log("== Audit lanjutan: stepper, terima manual, dan pengumuman ==");
   check("item uji audit dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.name === "Uji Audit Manual"));
 }
 
+console.log("== Kerapian kartu Android: badge utuh, donatur ringkas, progres jelas ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const card = rd("src/components/auction-card.tsx");
+  const ui = rd("src/components/ui.tsx");
+  const dl = rd("src/components/donor-list.tsx");
+
+  // 1. Badge status: tulisan lengkap, ukuran responsif, tidak pernah dipotong.
+  const chip = ui.slice(ui.indexOf("export function ItemStatusChip"), ui.indexOf("export function SubmissionStatusChip"));
+  check("badge status punya ukuran responsif", chip.includes('size?: "sm" | "md"') && chip.includes("sm:text-[11px]"));
+  check("badge status tidak dipotong", chip.includes("whitespace-nowrap") && !chip.includes("truncate"));
+  check("badge status tidak menyusut sampai teks pecah", chip.includes("shrink-0"));
+  check("kartu memakai badge bersama (bukan gaya ganda)", card.includes('<ItemStatusChip status={item.status} size="sm"') && !card.includes("STATUS_STYLE"));
+  check("baris badge boleh turun baris, bukan terpotong", card.includes('className="flex flex-wrap items-center gap-x-2 gap-y-1.5"'));
+  check("ikon kartu mengecil dulu di HP", card.includes('className="h-8 w-8 shrink-0 sm:h-10 sm:w-10"'));
+  check("tidak ada truncate/line-clamp di kartu lelang", !card.includes("truncate") && !card.includes("line-clamp"));
+  check("nama item & target ditulis utuh", (card.match(/break-words/g) ?? []).length >= 2);
+  check("label status tetap satu sumber", rd("src/lib/types.ts").includes('process: "Dalam proses"'));
+
+  // 2. Progres: bar tetap, dua angka tidak bertabrakan, warna dibedakan.
+  check("kartu tetap memakai CommitBar", card.includes("<CommitBar committed={barCommitted} received={barReceived} max={barMax} />"));
+  check("legenda progres boleh turun baris", card.includes('className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-bold"'));
+  check("tiap angka progres utuh (tidak pecah di tengah)", (card.match(/whitespace-nowrap/g) ?? []).length >= 2);
+  check("angka progres selebar tetap", (card.match(/tabular-nums/g) ?? []).length >= 2);
+  check("komitmen diberi swatch emas", card.includes("rounded-full bg-amber-300"));
+  check("diterima diberi swatch hijau", card.includes("rounded-full bg-gradient-to-r from-emerald-700 to-emerald-500"));
+  check("rincian jumlah tetap tampil", card.includes("komitmen ·") && card.includes("penyerahan diterima"));
+
+  // 3. Donatur & patungan: maksimal 2–3 di kartu, sisanya lewat "Lihat semua".
+  check("daftar donatur komponen client", dl.includes('"use client"'));
+  check("batas tampil di kartu 2 kontributor", dl.includes("const INLINE_LIMIT = 2") && dl.includes("donors.slice(0, Math.max(1, limit))"));
+  check("batas bisa diatur 2-3", dl.includes("limit = INLINE_LIMIT"));
+  check("tombol Lihat semua hanya bila ada sisanya", dl.includes("hidden > 0 &&") && dl.includes("Lihat semua ({donors.length})"));
+  check("Lihat semua membuka bottom sheet", dl.includes("<BottomSheet open={open}") && dl.includes('aria-haspopup="dialog"'));
+  check("tombol punya label aksesibel", dl.includes("aria-label={`Lihat semua ${donors.length} donatur untuk ${itemName}`}"));
+  check("nama & keterangan donatur tidak dipotong", !dl.includes("truncate") && !dl.includes("line-clamp") && (dl.match(/break-words/g) ?? []).length >= 4);
+  check("keterangan komitmen multi-baris tetap utuh", (dl.match(/whitespace-pre-line/g) ?? []).length >= 2);
+  check("jumlah/komitmen tetap tampil di kartu", dl.includes("{d.qty_label}"));
+  check("sheet memuat semua donatur", dl.includes("{donors.map((d, i) => ("));
+  check("status terima dibedakan di sheet", dl.includes("Diterima panitia") && dl.includes("Menunggu penyerahan"));
+  check("PJ tetap ditandai", dl.includes("<Crown") && dl.includes("<PjLabel icon={false} />"));
+  check("daftar kosong tidak render apa pun", dl.includes("if (!donors || donors.length === 0) return null"));
+  check("tidak membocorkan kontak di publik", !dl.includes("wa.me") && !/\.contact|contact=|contact:|panitiaWa/.test(dl));
+  check("kartu mengirim data donatur apa adanya", card.includes("donors={item.donors}") && card.includes("donorCount={item.donor_count}"));
+  check("kartu tidak lagi merender semua donatur inline", !card.includes("item.donors.map"));
+  check("PJ tetap teratas sehingga terlihat di kartu", rd("src/lib/item-status.ts").includes("(b.is_pic - a.is_pic) || (b.received - a.received)"));
+  check("judul patungan tetap menyebut jumlah orang", dl.includes("`Patungan · ${donorCount} orang`"));
+
+  // 4. Fitur lama tidak hilang.
+  check("tombol Ikut Lelang tetap ada", card.includes("<HelpForm item={item} eventSlug={slug} panitiaWa={panitiaWa} compact />"));
+  check("chip catatan tetap ada", card.includes("<ItemNote"));
+  check("chip Butuh PJ tetap ada", card.includes('<PjLabel prefix="Butuh"'));
+  check("pesan terpenuhi & ditutup tetap ada", card.includes("Terpenuhi, terima kasih!") && card.includes("Ditutup panitia — belum ada yang diterima"));
+  check("papan tetap grid 2 kolom + carousel", rd("src/components/auction-board.tsx").includes("grid grid-cols-2 gap-3") && rd("src/components/auction-board.tsx").includes("snap-x snap-mandatory"));
+  check("badge panitia ikut kebal terhadap potong teks", rd("src/components/panitia-goods.tsx").includes("<ItemStatusChip status={item.status} />"));
+  const succ = rd("src/components/submission-success.tsx");
+  check("kode resi tidak dipotong", succ.includes("min-w-0 break-all") && !succ.includes("truncate"));
+  check("baris kode resi boleh turun baris", succ.includes('className="mt-3 flex flex-wrap items-center gap-2"'));
+  check("riwayat: nama kebutuhan utuh", rd("src/components/my-receipts.tsx").includes("break-words text-[13px] font-extrabold"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
