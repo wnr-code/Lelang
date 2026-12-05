@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MapPin, CalendarPlus, Clock3 } from "lucide-react";
 import { EventCountdown } from "@/components/event-countdown";
@@ -17,33 +18,84 @@ function dateBlock(dateStr: string | null) {
   };
 }
 
+/** Lebar satu kartu + jarak antar kartu (px) — dipakai menghitung panjang loop. */
+const CARD_STEP = 260;
+/** Jumlah kartu minimal pada satu set agar layar lebar tetap terisi penuh. */
+const MIN_CARDS = 6;
+
 /**
- * Daftar kegiatan berjalan otomatis dari pinggir (marquee horizontal),
- * bukan list ke bawah. Berhenti saat disentuh/hover agar mudah diklik.
+ * Daftar kegiatan berjalan otomatis (marquee horizontal), bukan list ke bawah.
+ *
+ * Tetap berjalan walau hanya ada SATU acara: kartunya digandakan sampai cukup
+ * mengisi layar, lalu set itu diulang dua kali supaya sambungan loop mulus
+ * (animasi digeser -50%). Berhenti saat disentuh, di-hover, atau difokuskan
+ * agar mudah diklik, dan mati bila perangkat memilih "kurangi animasi".
  */
 export function EventCarousel({ events }: { events: EventRow[] }) {
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    setReduced(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
   if (events.length === 0) return null;
-  // Duplikasi konten agar loop mulus; animasi digeser -50%.
-  const loop = events.length > 1 ? [...events, ...events] : events;
-  const duration = Math.max(18, events.length * 9);
+
+  // Gandakan bila acara sedikit supaya pita tetap penuh dan bisa berjalan.
+  const repeats = Math.max(1, Math.ceil(MIN_CARDS / events.length));
+  const base: EventRow[] = [];
+  for (let i = 0; i < repeats; i++) base.push(...events);
+  const loop = [...base, ...base];
+  // Kecepatan tetap ±40 px/dtk agar terasa sama berapapun jumlah acara.
+  const duration = Math.round((base.length * CARD_STEP) / 40);
+  const animate = !reduced && !paused;
+
+  function holdBriefly() {
+    setPaused(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPaused(false), 2500);
+  }
 
   return (
-    <div className="group relative -mx-4 overflow-hidden">
-      {/* tepi memudar */}
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-white to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-white to-transparent" />
+    <div
+      className="group relative -mx-4 overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={holdBriefly}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      {/* tepi memudar mengikuti warna latar halaman */}
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[#f7fcf8] to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[#f7fcf8] to-transparent" />
       <div
-        className="flex w-max gap-3 px-4 py-1 group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused] motion-reduce:animate-none"
-        style={events.length > 1 ? { animation: `cigatasMarquee ${duration}s linear infinite` } : undefined}
+        className="flex w-max gap-3 px-4 py-1"
+        style={{
+          animation: `cigatasMarquee ${duration}s linear infinite`,
+          animationPlayState: animate ? "running" : "paused",
+        }}
       >
         {loop.map((ev, idx) => {
           const db = dateBlock(ev.event_date);
           const starts = eventStartsAt(ev);
+          // Hanya set pertama yang bisa difokus; duplikatnya dekoratif agar
+          // navigasi keyboard tidak mengulang kartu yang sama berkali-kali.
+          const duplicate = idx >= base.length;
           return (
             <Link
               key={`${ev.id}-${idx}`}
               href={`/kegiatan/${ev.slug}`}
-              className="flex w-[248px] shrink-0 flex-col rounded-2xl bg-white p-3.5 ring-1 ring-emerald-900/10 shadow-[0_4px_14px_rgba(7,91,53,0.06)] transition hover:shadow-md"
+              tabIndex={duplicate ? -1 : 0}
+              aria-hidden={duplicate || undefined}
+              className="flex w-[248px] shrink-0 flex-col rounded-2xl bg-white p-3.5 shadow-[0_4px_14px_rgba(7,91,53,0.06)] ring-1 ring-emerald-900/10 transition hover:shadow-md"
             >
               <div className="flex items-center gap-2.5">
                 <div className="flex w-[54px] shrink-0 flex-col items-center rounded-xl bg-emerald-100/70 py-1.5">

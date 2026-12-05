@@ -10,6 +10,7 @@ import { getActiveEvents, getLatestAnnouncement, getPublicImpact } from "@/lib/q
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
 import { EventCountdown } from "@/components/event-countdown";
 import { EventCarousel } from "@/components/event-carousel";
+import { AnimatedGavel } from "@/components/animated-gavel";
 import { ShareBanner } from "@/components/share-banner";
 import { PublicImpactStrip } from "@/components/public-impact";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
@@ -65,18 +66,11 @@ export default async function HomePage() {
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-r from-emerald-50 via-emerald-50/85 to-transparent sm:via-emerald-50/55" />
-          <div className="relative min-h-[344px] px-4 pt-7 pb-20">
+          <div className="relative px-4 pt-8 pb-6">
             <div className="max-w-[72%] sm:max-w-[56%]">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">CIGATAS · Korwil Cigatas</p>
-              <div className="mt-1.5 flex items-start gap-2">
-                <Image
-                  src="/images/gavel.webp"
-                  alt=""
-                  width={112}
-                  height={112}
-                  className="mt-1 h-10 w-10 shrink-0 object-contain drop-shadow sm:h-14 sm:w-14"
-                  aria-hidden
-                />
+              <div className="flex items-start gap-2">
+                {/* Palu mengetuk beranimasi — sama dengan loader & banner Lelang Live. */}
+                <AnimatedGavel size={48} className="mt-1" />
                 <h1 className="text-[38px] font-extrabold leading-[0.98] tracking-tight text-emerald-900 sm:text-[54px]">
                   Lelang<br /><span className="text-emerald-700">Kebaikan</span>
                 </h1>
@@ -85,22 +79,23 @@ export default async function HomePage() {
               <p className="mt-1 text-[12px] font-medium leading-relaxed text-ink/70 sm:text-[13px]">
                 Dari Kita Untuk Kita — Berbagi, Menguatkan, Meraih Ridha Allah
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
                 <Link
                   href="/tentang"
                   className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-600 px-4 py-2 text-[12px] font-extrabold text-white shadow-md shadow-emerald-800/25 transition active:scale-[0.98]"
                 >
-                  Korwil Cigatas <ChevronRight className="h-3.5 w-3.5" />
+                  Tentang <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
                 <ShareBanner url="/" label="Bagikan" className="rounded-full" />
               </div>
             </div>
 
-            {/* Pin otomatis: acara terdekat */}
+            {/* Acara terdekat: mengalir di bawah tombol dengan jarak lega (mt-7),
+                bukan menempel absolut — di layar pendek dulu keduanya berdempetan. */}
             {nearest && (
               <Link
                 href={`/kegiatan/${nearest.slug}`}
-                className="absolute inset-x-4 bottom-3 flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-[0_8px_24px_rgba(7,91,53,0.18)] ring-1 ring-emerald-900/10 backdrop-blur transition active:scale-[0.99]"
+                className="mt-7 flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-3 shadow-[0_8px_24px_rgba(7,91,53,0.18)] ring-1 ring-emerald-900/10 backdrop-blur transition active:scale-[0.99]"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold/20 text-emerald-800">
                   <CalendarPlus className="h-5 w-5" />

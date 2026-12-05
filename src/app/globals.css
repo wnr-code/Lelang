@@ -139,6 +139,17 @@ button,
   }
 }
 
+/* Pita kegiatan berjalan: digeser setengah panjang (satu set penuh) lalu
+   mengulang mulus karena kontennya digandakan dua kali. */
+@keyframes cigatasMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* Denyut titik LIVE ala flash sale. */
 @keyframes cigatasLivePulse {
   0%, 100% {
