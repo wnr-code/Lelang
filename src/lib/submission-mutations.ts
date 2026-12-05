@@ -107,19 +107,33 @@ export async function setFulfillmentReceived(id: number, received: boolean): Pro
     if (!f) return fail("Catatan pemenuhan tidak ditemukan.");
     if (f.submission_id != null) return sbTransition(Number(f.submission_id), received ? "receive" : "undo_receive", "");
     const receivedAt = received ? ((f.received_at as string | null) ?? nowISO()) : null;
-    const { error: upErr } = await sb.from("fulfillments").update({ received, received_at: receivedAt }).eq("id", id);
+    const { data: upData, error: upErr } = await sb.from("fulfillments").update({ received, received_at: receivedAt }).eq("id", id).select("id");
     throwIfError(upErr, "setFulfillmentReceived");
+    // Baris bisa hilang di antara baca & tulis (panitia lain menghapus).
+    if (!upData || upData.length === 0) return fail("Catatan pemenuhan sudah tidak ada. Muat ulang halaman.");
     return ok(received ? "Barang ditandai diterima." : "Tanda diterima dibatalkan.", { receivedAt });
   }
 
   const { getDb } = await loadSqliteDb();
   const db = getDb();
-  const f = db.prepare("SELECT id, submission_id FROM fulfillments WHERE id=?").get(id) as FulRow | undefined;
-  if (!f) return fail("Catatan pemenuhan tidak ditemukan.");
-  if (f.submission_id != null) return sqliteTransition(f.submission_id, received ? "receive" : "undo_receive", "");
+  const awal = db.prepare("SELECT id, submission_id FROM fulfillments WHERE id=?").get(id) as FulRow | undefined;
+  if (!awal) return fail("Catatan pemenuhan tidak ditemukan.");
+  if (awal.submission_id != null) return sqliteTransition(awal.submission_id, received ? "receive" : "undo_receive", "");
+  // Baca + tulis dibungkus transaksi: tanpa ini catatan bisa dihapus panitia lain
+  // di antara keduanya, lalu UPDATE melaporkan sukses padahal 0 baris berubah.
   const now = sqliteNow();
-  db.prepare("UPDATE fulfillments SET received=?, received_at=CASE WHEN ? THEN COALESCE(received_at, ?) ELSE NULL END WHERE id=?")
-    .run(received ? 1 : 0, received ? 1 : 0, now, id);
+  db.exec("BEGIN IMMEDIATE");
+  let changed = 0;
+  try {
+    const r = db.prepare("UPDATE fulfillments SET received=?, received_at=CASE WHEN ? THEN COALESCE(received_at, ?) ELSE NULL END WHERE id=?")
+      .run(received ? 1 : 0, received ? 1 : 0, now, id);
+    changed = Number(r.changes);
+    db.exec("COMMIT");
+  } catch (e) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw e;
+  }
+  if (changed === 0) return fail("Catatan pemenuhan sudah tidak ada. Muat ulang halaman.");
   return ok(received ? "Barang ditandai diterima." : "Tanda diterima dibatalkan.");
 }
 

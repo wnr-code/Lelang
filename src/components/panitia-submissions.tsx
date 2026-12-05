@@ -12,6 +12,7 @@ import { primaryActionLabel, statusHint } from "@/lib/submission-flow";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
 import { reportActionError } from "@/lib/action-error";
 import type { SubmissionRow, SubmissionStatus } from "@/lib/types";
+import { SubmissionEditSheet, EditTrigger } from "@/components/donor-edit";
 
 type SubWithMeta = SubmissionRow & {
   item_name: string;
@@ -36,6 +37,7 @@ export function SubmissionCard({ sub }: { sub: SubWithMeta }) {
   const [note, setNote] = useState("");
   const [showOptions, setShowOptions] = useState(false);
   const [showNote, setShowNote] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
@@ -161,6 +163,7 @@ export function SubmissionCard({ sub }: { sub: SubWithMeta }) {
                   <Undo2 className="h-3.5 w-3.5" /> Batalkan diterima
                 </button>
               )}
+              <EditTrigger onClick={() => setEditing(true)} label="Edit atas nama donatur" />
               <button onClick={() => setShowNote(!showNote)} className="btn-ghost px-3 py-1.5 text-[11px]">
                 <MessageSquare className="h-3.5 w-3.5" /> Catatan
               </button>
@@ -193,6 +196,10 @@ export function SubmissionCard({ sub }: { sub: SubWithMeta }) {
           </div>
         )}
       </div>
+
+      {editing && (
+        <SubmissionEditSheet open={editing} onClose={() => setEditing(false)} sub={sub} />
+      )}
     </div>
   );
 }

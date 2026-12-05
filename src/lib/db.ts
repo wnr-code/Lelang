@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 function submissionsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -72,6 +72,18 @@ function surplusDDL(name: string): string {
     outcome TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     resolved_at TEXT
+  );`;
+}
+
+function statusLogsDDL(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('submission','proposal','fulfillment')),
+    entity_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    actor TEXT NOT NULL DEFAULT 'sistem' CHECK (actor IN ('anggota','panitia','sistem')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );`;
 }
 
@@ -112,9 +124,11 @@ function upgrade(db: DatabaseSync) {
   addColumn(db, "fulfillments", "received_at", "TEXT");
   rebuild(db, "submissions", submissionsDDL, "needs_confirmation");
   rebuild(db, "surplus", surplusDDL, "disalurkan");
+  rebuild(db, "status_logs", statusLogsDDL, "'fulfillment'");
   db.exec("CREATE INDEX IF NOT EXISTS idx_submissions_event ON submissions(event_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_submissions_item ON submissions(item_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_surplus_event ON surplus(event_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_status_logs_entity ON status_logs(entity_type, entity_id)");
   db.exec("UPDATE fulfillments SET received_at = created_at WHERE received = 1 AND received_at IS NULL");
   // Kategori awal untuk data lama: tenaga, sembako (bahan pokok), lainnya, sisanya barang.
   db.exec("UPDATE items SET category = 'tenaga' WHERE kind = 'tenaga'");
@@ -271,7 +285,7 @@ function migrate(db: DatabaseSync) {
 
   CREATE TABLE IF NOT EXISTS status_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    entity_type TEXT NOT NULL CHECK (entity_type IN ('submission','proposal')),
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('submission','proposal','fulfillment')),
     entity_id INTEGER NOT NULL,
     status TEXT NOT NULL,
     note TEXT NOT NULL DEFAULT '',

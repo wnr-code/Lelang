@@ -1837,6 +1837,225 @@ console.log("== Resi: jumlah diterima vs janji awal (SQLite) ==");
   check("item uji dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.id === item.id));
 }
 
+console.log("== Edit data donatur: validasi & wording (murni) ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const DE = await import("../src/lib/donor-edit.ts");
+
+  // Nama wajib; jumlah boleh tanpa angka asal ada keterangan.
+  check("nama kosong ditolak", DE.parseFulfillmentEdit({ person_name: "  ", qty: 1 }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).ok === false);
+  check("tanpa jumlah & tanpa keterangan ditolak", DE.parseFulfillmentEdit({ person_name: "Aep", qty: "", qty_label: "" }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).ok === false);
+  const tanpaAngka = DE.parseFulfillmentEdit({ person_name: "H ARIS", qty: "", qty_label: "Team Randegan" }, { unit: "Team", currentItemId: 1, hasSubmission: false });
+  check("bantuan tanpa angka boleh", tanpaAngka.ok === true && tanpaAngka.value.patch.qty === null && tanpaAngka.value.patch.qty_label === "Team Randegan");
+  const labelKosong = DE.parseFulfillmentEdit({ person_name: "Aep", qty: "1", qty_label: "" }, { unit: "Baner", currentItemId: 1, hasSubmission: false });
+  check("label kosong dibangun dari jumlah + satuan", labelKosong.value.patch.qty_label === "1 Baner");
+  const ribuan = DE.parseFulfillmentEdit({ person_name: "Aep", qty: "1.000", qty_label: "" }, { unit: "Pcs", currentItemId: 1, hasSubmission: false });
+  check("ribuan Indonesia terbaca 1000", ribuan.value.patch.qty === 1000);
+  check("jumlah negatif ditolak", DE.parseFulfillmentEdit({ person_name: "Aep", qty: "-3" }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).ok === false);
+
+  // Kontak hanya wajib bila catatan terhubung ke pengajuan.
+  check("catatan manual tidak minta kontak", DE.parseFulfillmentEdit({ person_name: "Rendi", qty: 100, qty_label: "K" }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).value.contact === null);
+  check("kontak kosong boleh (pengajuan lama tanpa nomor)", DE.parseFulfillmentEdit({ person_name: "Aep", qty: 1, contact: "" }, { unit: "Baner", currentItemId: 1, hasSubmission: true }).ok === true);
+  check("kontak terlalu pendek ditolak", DE.parseFulfillmentEdit({ person_name: "Aep", qty: 1, contact: "0812" }, { unit: "Baner", currentItemId: 1, hasSubmission: true }).ok === false);
+  check("kontak valid diterima", DE.parseFulfillmentEdit({ person_name: "Aep", qty: 1, contact: "081234567890" }, { unit: "Baner", currentItemId: 1, hasSubmission: true }).value.contact === "081234567890");
+
+  // Pengajuan tenaga wajib waktu tersedia.
+  check("tenaga: menghapus waktu yang sudah ada ditolak", DE.parseSubmissionEdit({ nickname: "Aep", contact: "081234567890", qty_label: "Siap membantu", availability: "" }, { isTenaga: true, fallbackUnit: "Orang", hadAvailability: true }).ok === false);
+  check("tenaga lama tanpa waktu tetap bisa disunting", DE.parseSubmissionEdit({ nickname: "H ARIS", contact: "", qty_label: "Team Randegan" }, { isTenaga: true, fallbackUnit: "Team", hadAvailability: false }).ok === true);
+  check("tenaga dengan waktu diterima", DE.parseSubmissionEdit({ nickname: "Aep", contact: "081234567890", qty_label: "Siap membantu", availability: "Sabtu 07.00-12.00" }, { isTenaga: true, fallbackUnit: "Orang", hadAvailability: false }).ok === true);
+  check("satuan kosong pakai satuan item", DE.parseSubmissionEdit({ nickname: "Aep", contact: "081234567890", qty: 5 }, { isTenaga: false, fallbackUnit: "Dus", hadAvailability: false }).value.unit === "Dus");
+
+  // Wording audit spesifik, bukan sekadar "diperbarui".
+  const ch = DE.fulfillmentChanges({ person_name: "AEP", qty: 2, qty_label: "2", note: "", item_id: 5 }, { person_name: "AEP", qty: 1, qty_label: "1 Baner", note: "", item_id: 5 });
+  check("audit menyebut perubahan jumlah", DE.describeEdit(ch).includes('jumlah "2" menjadi "1"'));
+  check("audit menyebut perubahan keterangan", DE.describeEdit(ch).includes("keterangan jumlah"));
+  check("tanpa perubahan -> wording khusus", DE.describeEdit([]).includes("tanpa mengubah isi"));
+  check("audit pindah kebutuhan disebut", DE.fulfillmentChanges({ person_name: "A", qty: 1, qty_label: "1", note: "", item_id: 5 }, { person_name: "A", qty: 1, qty_label: "1", note: "", item_id: 9 }, { itemLabel: "Gula Pasir" }).some((c) => c.includes("dipindah ke Gula Pasir")));
+
+  // Aturan sinkron jumlah: hanya sebelum diterima fisik.
+  check("belum diterima -> jumlah boleh diselaraskan", DE.maySyncQty(false) === true);
+  check("sudah diterima -> jumlah terverifikasi tidak ditimpa", DE.maySyncQty(true) === false);
+
+  // Satu sumber aturan untuk kedua backend.
+  const dm = rd("src/lib/donor-mutations.ts");
+  check("SQLite memakai aturan sinkron yang sama", dm.includes("maySyncQty(f.received === 1)"));
+  check("SQLite menjaga transaksi", dm.includes("BEGIN IMMEDIATE") && dm.includes("ROLLBACK"));
+  check("pindah kebutuhan melepas PJ", dm.includes("moved ? 0 : f.is_pic"));
+  const sql = rd("supabase/migrations/20261127_edit_donatur.sql");
+  check("RPC Supabase menjaga jumlah terverifikasi", sql.includes("v_sync_qty := not f.received"));
+  check("RPC Supabase melepas PJ saat pindah", sql.includes("case when v_moved then false else f.is_pic end"));
+  check("RPC Supabase membatasi pindah satu kegiatan", sql.includes("v_event_asal is distinct from v_event_tujuan"));
+  check("RPC Supabase menyelaraskan satuan saat pindah", sql.includes("case when v_moved and p_unit is not null then p_unit else s.unit end"));
+  check("SQLite menyelaraskan satuan saat pindah", dm.includes("moved && targetUnit != null ? targetUnit : s.unit"));
+  check("RPC hanya untuk service-role", sql.includes("grant execute on function public.panitia_update_fulfillment") && sql.includes("to service_role"));
+  const gx = rd("src/components/panitia-goods.tsx");
+  check("panel Barang punya tombol edit donatur", gx.includes("<EditTrigger onClick={() => setEditFor(f)} />"));
+  check("form edit di-remount per donatur", gx.includes("key={editFor.id}"));
+  const sx = rd("src/components/panitia-submissions.tsx");
+  check("kartu pengajuan punya edit atas nama donatur", sx.includes('label="Edit atas nama donatur"'));
+}
+
+console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
+{
+  const A = await import("../src/lib/actions.ts");
+  const Q = await import("../src/lib/queries.ts");
+  const SL = await import("../src/lib/status-log.ts");
+  const ev = (await Q.getActiveEvents())[0];
+  await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Edit Beras", target_label: "40 Kg", unit: "Kg", category: "sembako" }));
+  await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Edit Gula", target_label: "10 Kg", unit: "Kg", category: "sembako" }));
+  const items = await Q.getItemsWithStatus(ev.id);
+  const beras = items.find((i) => i.name === "Uji Edit Beras");
+  const gula = items.find((i) => i.name === "Uji Edit Gula");
+
+  const sub = await A.submitHelpAction(null, fd({ item_id: beras.id, nickname: "Nama Salah", qty: 20, unit: "Kg", contact: "081234567890" }));
+  check("pengajuan uji terkirim", sub.ok === true);
+
+  // Sunting pengajuan SEBELUM disetujui: nama & jumlah berubah, belum ada pemenuhan.
+  let e = await A.updateSubmissionAction(null, fd({ id: sub.id, nickname: "Nama Benar", qty: 25, qty_label: "25 Kg", unit: "Kg", contact: "081299998888", message: "diantar Sabtu" }));
+  check("edit pengajuan menunggu berhasil", e.ok === true);
+  let tracked = await Q.getSubmissionByCode(sub.code);
+  check("nama pengajuan diperbarui", tracked.nickname === "Nama Benar");
+  check("jumlah pengajuan diperbarui", tracked.qty === 25);
+  check("kontak pengajuan diperbarui", tracked.contact === "081299998888");
+
+  // Setujui -> catatan pemenuhan dibuat dari data terbaru.
+  await A.decideSubmissionAction(sub.id, "approved", "");
+  let f = (await Q.getFulfillments(beras.id))[0];
+  check("pemenuhan memakai nama terbaru", f.person_name === "Nama Benar");
+  check("pemenuhan memakai jumlah terbaru", f.qty === 25);
+
+  // Edit catatan donatur SEBELUM diterima: jumlah ikut ke pengajuan (masih satu angka kesediaan).
+  e = await A.updateFulfillmentAction(null, fd({ id: f.id, person_name: "Nama Final", qty: 30, qty_label: "30 Kg", note: "diantar 10 Des", contact: "081211112222", item_id: beras.id }));
+  check("edit catatan donatur berhasil", e.ok === true);
+  f = (await Q.getFulfillments(beras.id))[0];
+  tracked = await Q.getSubmissionByCode(sub.code);
+  check("nama selaras ke pengajuan", f.person_name === "Nama Final" && tracked.nickname === "Nama Final");
+  check("kontak selaras ke pengajuan", tracked.contact === "081211112222");
+  check("jumlah selaras sebelum diterima", f.qty === 30 && tracked.qty === 30);
+  check("catatan panitia tersimpan", f.note === "diantar 10 Des");
+
+  // Tandai diterima, lalu koreksi jumlah nyata menjadi 12.
+  await A.toggleReceivedAction(f.id, true);
+  e = await A.updateFulfillmentAction(null, fd({ id: f.id, person_name: "Nama Final", qty: 12, qty_label: "12 Kg", note: "diantar 10 Des", contact: "081211112222", item_id: beras.id }));
+  check("koreksi jumlah diterima berhasil", e.ok === true);
+  f = (await Q.getFulfillments(beras.id))[0];
+  tracked = await Q.getSubmissionByCode(sub.code);
+  check("jumlah terverifikasi berubah", f.qty === 12);
+  check("janji awal TIDAK ditimpa setelah diterima", tracked.qty === 30);
+  check("resi menunjukkan jumlah diterima", tracked.received_qty === 12 && tracked.received_flag === 1);
+  let rows = await Q.getItemsWithStatus(ev.id);
+  check("progres ikut jumlah terkoreksi", rows.find((i) => i.id === beras.id).received_label === "12 Kg");
+
+  // Edit pengajuan SETELAH diterima: nama ikut, jumlah terverifikasi tetap.
+  e = await A.updateSubmissionAction(null, fd({ id: sub.id, nickname: "Nama Resi", qty: 99, qty_label: "99 Kg", unit: "Kg", contact: "081211112222", message: "diantar Sabtu" }));
+  check("edit pengajuan selesai berhasil", e.ok === true);
+  f = (await Q.getFulfillments(beras.id))[0];
+  check("nama ikut ke catatan penerimaan", f.person_name === "Nama Resi");
+  check("jumlah terverifikasi tidak ditimpa janji", f.qty === 12);
+  rows = await Q.getItemsWithStatus(ev.id);
+  check("progres tetap 12 Kg", rows.find((i) => i.id === beras.id).received_label === "12 Kg");
+
+  // Jejak audit tercatat dan bisa dibaca donatur.
+  const logs = await SL.getStatusLogs("submission", sub.id);
+  check("jejak audit suntingan tercatat", logs.some((l) => l.note.includes("Disunting panitia")));
+  check("jejak audit menyebut aktor panitia", logs.filter((l) => l.note.includes("Disunting panitia")).every((l) => l.actor === "panitia"));
+  const before = logs.length;
+  e = await A.updateSubmissionAction(null, fd({ id: sub.id, nickname: "Nama Resi", qty: 99, qty_label: "99 Kg", unit: "Kg", contact: "081211112222", message: "diantar Sabtu" }));
+  check("simpan tanpa perubahan diterima", e.ok === true);
+  check("tanpa perubahan tidak menambah log", (await SL.getStatusLogs("submission", sub.id)).length === before);
+
+  // Pindah kebutuhan dalam satu kegiatan: PJ dilepas, satuan ikut item tujuan.
+  await A.setPicAction(beras.id, f.id);
+  f = (await Q.getFulfillments(beras.id))[0];
+  check("PJ ditetapkan sebelum pindah", f.is_pic === 1);
+  e = await A.updateFulfillmentAction(null, fd({ id: f.id, person_name: "Nama Resi", qty: 12, qty_label: "", note: "", contact: "081211112222", item_id: gula.id }));
+  check("pindah kebutuhan berhasil", e.ok === true);
+  check("catatan hilang dari item asal", (await Q.getFulfillments(beras.id)).length === 0);
+  const pindah = (await Q.getFulfillments(gula.id))[0];
+  check("catatan muncul di item tujuan", pindah != null && pindah.id === f.id);
+  check("PJ dilepas saat pindah", pindah.is_pic === 0);
+  check("label memakai satuan item tujuan", pindah.qty_label === "12 Kg");
+  check("satuan pengajuan ikut item tujuan", (await Q.getSubmissionByCode(sub.code)).unit === "Kg");
+  tracked = await Q.getSubmissionByCode(sub.code);
+  check("pengajuan ikut pindah item", tracked.item_name === "Uji Edit Gula");
+  rows = await Q.getItemsWithStatus(ev.id);
+  check("progres item asal kembali nol", rows.find((i) => i.id === beras.id).received_qty === 0);
+  check("progres item tujuan bertambah", rows.find((i) => i.id === gula.id).received_qty === 12);
+
+  // Pindah lintas kegiatan ditolak.
+  const ev2 = (await Q.getAllEvents()).find((x) => x.id !== ev.id);
+  const other = (await Q.getItemsWithStatus(ev2.id))[0];
+  e = await A.updateFulfillmentAction(null, fd({ id: pindah.id, person_name: "Nama Resi", qty: 12, qty_label: "12 Kg", note: "", contact: "081211112222", item_id: other.id }));
+  check("pindah lintas kegiatan ditolak", e.ok === false);
+  check("catatan tetap di item semula", (await Q.getFulfillments(gula.id)).length === 1);
+
+  // Validasi id & guard.
+  check("id tidak valid ditolak", (await A.updateFulfillmentAction(null, fd({ id: 0, person_name: "X", qty: 1 }))).ok === false);
+  check("id hantu ditolak", (await A.updateFulfillmentAction(null, fd({ id: 999999, person_name: "X", qty: 1 }))).ok === false);
+  check("pengajuan hantu ditolak", (await A.updateSubmissionAction(null, fd({ id: 999999, nickname: "X", contact: "081234567890", qty: 1 }))).ok === false);
+  const jar2 = globalThis.__cookieJar;
+  jar2.clear();
+  check("edit tanpa login ditolak", (await A.updateFulfillmentAction(null, fd({ id: pindah.id, person_name: "X", qty: 1 }))).ok === false);
+  check("edit pengajuan tanpa login ditolak", (await A.updateSubmissionAction(null, fd({ id: sub.id, nickname: "X", contact: "081234567890", qty: 1 }))).ok === false);
+  try { await A.loginAction(null, fd({ password: "cigatas-berbagi" })); } catch {}
+
+  // Catatan manual (tanpa pengajuan) tetap bisa disunting & punya jejak sendiri.
+  await A.addFulfillmentAction(null, fd({ item_id: gula.id, person_name: "Manual Salah", qty: 3, qty_label: "3 Kg" }));
+  const manual = (await Q.getFulfillments(gula.id)).find((x) => x.submission_id == null);
+  e = await A.updateFulfillmentAction(null, fd({ id: manual.id, person_name: "Manual Benar", qty: 4, qty_label: "4 Kg", note: "titip masjid" }));
+  check("catatan manual bisa disunting", e.ok === true);
+  const manualAfter = (await Q.getFulfillments(gula.id)).find((x) => x.id === manual.id);
+  check("nama manual diperbarui", manualAfter.person_name === "Manual Benar" && manualAfter.qty === 4);
+  const mlogs = await SL.getStatusLogs("fulfillment", manual.id);
+  check("catatan manual punya jejak audit sendiri", mlogs.length > 0 && mlogs[0].actor === "panitia");
+
+  await A.deleteItemAction(beras.id);
+  await A.deleteItemAction(gula.id);
+  check("item uji edit dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.name.startsWith("Uji Edit")));
+}
+
+console.log("== Audit lanjutan: stepper, terima manual, dan pengumuman ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const A = await import("../src/lib/actions.ts");
+  const Q = await import("../src/lib/queries.ts");
+
+  // Stepper: donatur manual (tanpa pengajuan) tetap dihitung sebagai kesediaan masuk.
+  const dash = rd("src/app/panitia/page.tsx");
+  check("stepper menghitung catatan manual", dash.includes("eventSubs.length > 0 || fuls.length > 0"));
+
+  // Terima/batal pada catatan manual: baca+tulis dalam transaksi & lapor bila 0 baris.
+  const sm = rd("src/lib/submission-mutations.ts");
+  check("terima manual SQLite ditransaksikan", sm.includes('db.exec("BEGIN IMMEDIATE");\n  let changed = 0;'));
+  check("terima manual lapor bila baris hilang", sm.includes('if (changed === 0) return fail'));
+  check("terima manual Supabase lapor bila baris hilang", sm.includes('if (!upData || upData.length === 0) return fail'));
+
+  // Perilaku nyata: catatan manual diterima lalu dibatalkan, tanggal ikut bersih.
+  const ev = (await Q.getActiveEvents())[0];
+  await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Audit Manual", target_label: "5 Kg", unit: "Kg", category: "sembako" }));
+  const item = (await Q.getItemsWithStatus(ev.id)).find((i) => i.name === "Uji Audit Manual");
+  await A.addFulfillmentAction(null, fd({ item_id: item.id, person_name: "Manual Audit", qty: 5, qty_label: "5 Kg" }));
+  const f = (await Q.getFulfillments(item.id))[0];
+  check("catatan manual belum diterima", f.received === 0);
+  check("terima manual berhasil", (await A.toggleReceivedAction(f.id, true)).ok === true);
+  let after = (await Q.getFulfillments(item.id))[0];
+  check("tanggal penerimaan terisi", after.received === 1 && after.received_at != null);
+  check("batal terima manual berhasil", (await A.toggleReceivedAction(f.id, false)).ok === true);
+  after = (await Q.getFulfillments(item.id))[0];
+  check("tanggal penerimaan dibersihkan", after.received === 0 && after.received_at == null);
+  check("catatan hantu ditolak", (await A.toggleReceivedAction(999999, true)).ok === false);
+
+  // Pengumuman: image_path null pada baris lama tidak boleh membuat aksi crash.
+  const acts = rd("src/lib/actions.ts");
+  check("image_path null aman", acts.includes('old?.image_path?.startsWith("/api/uploads/")'));
+  check("id tujuan edit divalidasi sebelum kueri", acts.includes('if (!validId(targetId)) return fail'));
+
+  await A.deleteItemAction(item.id);
+  check("item uji audit dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.name === "Uji Audit Manual"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
