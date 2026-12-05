@@ -2381,6 +2381,8 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   // --- Satuan berbeda ditandai, tidak diam-diam mengubah data ---
   check("satuan beda dengan target ditandai", QY.unitConflict("250 Mter", "Persegi") === "Mter");
   check("satuan beda huruf besar/kecil dianggap sama", QY.unitConflict("10 kg", "Kg") === "");
+  check("satuan dengan keterangan tambahan bukan konflik", QY.unitConflict("5 Tabung 3 Kg", "Tabung") === "");
+  check("satuan kosong tidak ditandai", QY.unitConflict("250 Mter", "") === "");
   check("satuan sama tidak ditandai", QY.unitConflict("250 Mter", "Mter") === "");
   check("target tanpa satuan tidak ditandai", QY.unitConflict("Secukupnya", "Pcs") === "");
 
@@ -2462,6 +2464,7 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   check("PDF panitia valid", pdfAdm.subarray(0, 4).toString() === "%PDF");
   check("PDF panitia memuat nama donatur manual", teksAdm.includes("Donatur Manual Panitia"));
   check("PDF panitia memuat lampiran donatur", teksAdm.includes("Rincian Donatur & Penyerahan"));
+  check("lampiran menjelaskan catatan vs kesediaan", teksAdm.includes("catatan penyerahan dari") && teksAdm.includes("kesediaan"));
   check("PDF panitia memuat jejak audit", teksAdm.includes("Jejak Audit"));
   check("PDF panitia memuat catatan data", teksAdm.includes("Catatan Data"));
   check("PDF panitia memuat tautan verifikasi", teksAdm.includes(adm.publicUrl));
