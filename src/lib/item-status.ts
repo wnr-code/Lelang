@@ -148,6 +148,25 @@ export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
   };
 }
 
+/** Saringan status papan lelang publik: "all" = tab Semua. */
+export type StatusFilter = ItemStatus | "all";
+
+/**
+ * Saring kebutuhan menurut status. Tab "Semua" mengembalikan daftar apa adanya
+ * (tidak menyalin & tidak mengurutkan ulang) supaya urutan panitia tetap.
+ * "fulfilled" = barang/tenaga sudah diterima panitia — lihat deriveItemStatus.
+ */
+export function filterItemsByStatus(items: ItemWithStatus[], status: StatusFilter): ItemWithStatus[] {
+  return status === "all" ? items : items.filter((i) => i.status === status);
+}
+
+/** Jumlah kebutuhan per status, untuk angka pada tab status. */
+export function countItemStatuses(items: ItemWithStatus[]): Record<ItemStatus, number> {
+  const m: Record<ItemStatus, number> = { open: 0, process: 0, fulfilled: 0, closed: 0 };
+  for (const i of items) m[i.status] += 1;
+  return m;
+}
+
 /**
  * Urutan tampil papan lelang publik: kebutuhan yang BELUM punya PJ
  * (penanggung jawab) ditaruh paling atas agar segera terlihat & dibantu,

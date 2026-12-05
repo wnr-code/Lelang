@@ -2121,6 +2121,71 @@ console.log("== Kerapian kartu Android: badge utuh, donatur ringkas, progres jel
   check("riwayat: nama kebutuhan utuh", rd("src/components/my-receipts.tsx").includes("break-words text-[13px] font-extrabold"));
 }
 
+console.log("== Tab status (Semua & sudah diterima) + tombol usulan ringkas ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const board = rd("src/components/auction-board.tsx");
+  const pf = rd("src/components/proposal-form.tsx");
+  const page = rd("src/app/kegiatan/[slug]/page.tsx");
+
+  // 1. Saringan status.
+  check("tipe saringan status satu sumber", rd("src/lib/item-status.ts").includes('export type StatusFilter = ItemStatus | "all"') && board.includes("type StatusFilter }"));
+  check("bawaan membuka tab Semua", board.includes('useState<StatusFilter>("all")'));
+  check("tab Semua selalu ada dengan jumlah total", board.includes('{ key: "all", label: "Semua", count: items.length }'));
+  check("ada tab barang yang sudah diterima", board.includes('const STATUS_ORDER: ItemStatus[] = ["open", "process", "fulfilled", "closed"]'));
+  check("label status satu sumber dengan badge", board.includes("label: ITEM_STATUS_LABEL[s]"));
+  check("tab Ditutup hanya bila memang ada", board.includes('s !== "closed" || statusCounts.closed > 0'));
+  check("jumlah per status dihitung dari data", rd("src/lib/item-status.ts").includes("for (const i of items) m[i.status] += 1") && board.includes("countItemStatuses(items)"));
+  check("grid disaring menurut status", board.includes("filterItemsByStatus(items, status)"));
+  {
+    const IS = await import("../src/lib/item-status.ts");
+    const nyata = await Q.getItemsWithStatus(1);
+    const semua = IS.filterItemsByStatus(nyata, "all");
+    check("tab Semua mengembalikan seluruh kebutuhan", semua.length === nyata.length && semua === nyata);
+    const hitung = IS.countItemStatuses(nyata);
+    check("jumlah per status cocok dengan data", Object.values(hitung).reduce((a, b) => a + b, 0) === nyata.length);
+    for (const st of ["open", "process", "fulfilled", "closed"]) {
+      const hasil = IS.filterItemsByStatus(nyata, st);
+      check(`saringan ${st}: hanya status itu`, hasil.every((i) => i.status === st));
+      check(`saringan ${st}: jumlahnya cocok dengan tab`, hasil.length === hitung[st]);
+    }
+    const terpenuhi = IS.filterItemsByStatus(nyata, "fulfilled");
+    check("tab Terpenuhi = sudah diterima panitia", terpenuhi.every((i) => (i.target_qty != null ? i.received_qty >= i.target_qty : i.received_count > 0)));
+    check("saringan tidak mengubah data asli", nyata.length === semua.length && IS.filterItemsByStatus(nyata, "all") === nyata);
+  }
+  check("saringan punya peran tablist sendiri", board.includes('aria-label="Status kebutuhan"') && board.includes("aria-selected={on}"));
+  check("status kosong menampilkan pesan, bukan panel kosong", board.includes("filtered.length === 0 ?") && board.includes("<EmptyState"));
+  check("pesan kosong spesifik per status", board.includes('fulfilled: { title: "Belum ada yang terpenuhi"'));
+  check("keterangan status hanya saat disaring", board.includes('status !== "all" &&'));
+  check("kategori jatuh ke yang tersedia saat disaring", board.includes("available.includes(active) ? active : available[0] ?? active"));
+  check("tab kategori memakai kategori aktif hasil fallback", board.includes("const isActiveTab = c === activeCat") && board.includes("{DESC[activeCat]}"));
+  check("hitungan kategori menyesuaikan saringan", board.includes('status === "all" ? `${butuh}/${list.length}` : list.length'));
+  check("warna titik status sama dengan badge", board.includes("fulfilled: \"bg-emerald-500\"") && board.includes("process: \"bg-amber-500\""));
+
+  // 2. Tombol usulan ringkas di samping Butuh PJ.
+  check("papan menerima eventId", board.includes("eventId?: number"));
+  check("halaman mengirim eventId", page.includes("eventId={event.id}"));
+  check("tombol usulan ringkas dipasang di papan", board.includes("<ProposalForm eventId={eventId} panitiaWa={panitiaWa} compact />"));
+  check("tombol hanya untuk kegiatan aktif", board.includes("isActive && eventId ?"));
+  check("tombol satu baris dengan judul Butuh PJ", board.includes("ml-auto flex shrink-0 items-center gap-1.5") && board.includes("{needCoordinator.length} item"));
+  check("tombol tetap ada walau tidak ada yang butuh PJ", board.includes("(showButuh || usulkan) &&"));
+  check("judul Butuh PJ tetap memakai PjLabel", board.includes('<PjLabel prefix="Butuh" icon={false} />'));
+  check("form punya varian ringkas", pf.includes("compact?: boolean") && pf.includes("compact = false"));
+  check("tombol ringkas berlabel singkat", pf.includes('compact ? "Usulkan Item" : "Usulkan Item Baru"'));
+  check("tombol ringkas tetap membuka sheet yang sama", pf.includes("<BottomSheet open={open} onClose={close}"));
+  check("tombol ringkas punya aria dialog", pf.includes('aria-haspopup="dialog"') && pf.includes("aria-expanded={open}"));
+  check("id field unik per instance", pf.includes("const uid = useId()") && pf.includes('const fid = (n: string) => `${uid}-${n}`'));
+  check("tidak ada id field statis tersisa", !pf.includes('id="prop-') && !pf.includes('htmlFor="prop-'));
+  check("form usulan bawah tidak dihapus", page.includes("<ProposalForm eventId={event.id} panitiaWa={panitiaWa} />") && page.includes("Tidak menemukan yang kamu cari?"));
+
+  // 3. Fitur lama papan tetap utuh.
+  check("carousel butuh PJ tetap ada", board.includes("snap-x snap-mandatory") && board.includes("w-[190px] shrink-0 snap-start"));
+  check("grid 2 kolom tetap ada", board.includes("grid grid-cols-2 gap-3"));
+  check("tab kategori tetap 4 kategori", board.includes("ITEM_CATEGORY_ORDER.filter((c) => (groups.get(c)?.length ?? 0) > 0)"));
+  check("kartu tetap dikirim slug & WA panitia", board.includes("slug={slug} panitiaWa={panitiaWa}"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
