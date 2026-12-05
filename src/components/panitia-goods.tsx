@@ -12,6 +12,7 @@ import { fmtQty, fulfillmentQtyLabel, staleQtyLabel } from "@/lib/item-status";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
 import { useAction } from "@/components/use-action";
 import { PjLabel } from "@/components/pj-label";
+import { DonorEditSheet, EditTrigger } from "@/components/donor-edit";
 
 type Filter = "semua" | "belum" | "cukup";
 
@@ -104,7 +105,14 @@ export function GoodsBoard({
       </div>
 
       {visible.map(({ item, fulfillments }) => (
-        <GoodsItemCard key={item.id} item={item} fulfillments={fulfillments} eventTitle={eventTitle} eventId={eventId} />
+        <GoodsItemCard
+          key={item.id}
+          item={item}
+          fulfillments={fulfillments}
+          eventTitle={eventTitle}
+          eventId={eventId}
+          siblingItems={rows.map((r) => ({ id: r.item.id, name: r.item.name }))}
+        />
       ))}
 
       {visible.length === 0 && (
@@ -122,15 +130,19 @@ export function GoodsBoard({
 }
 
 export function GoodsItemCard({
-  item, fulfillments, eventTitle,
+  item, fulfillments, eventTitle, siblingItems = [],
 }: {
   item: ItemWithStatus;
   fulfillments: FulfillmentWithContact[];
   eventTitle?: string;
   eventId?: number;
+  /** Kebutuhan lain satu kegiatan — dipakai sebagai tujuan pindah donatur. */
+  siblingItems?: Array<{ id: number; name: string }>;
 }) {
   const [adding, setAdding] = useState(false);
   const [detail, setDetail] = useState(false);
+  // Catatan donatur yang sedang disunting (bottom sheet).
+  const [editFor, setEditFor] = useState<FulfillmentWithContact | null>(null);
   // Baris yang sedang diisi jumlah nyatanya (lihat peringatan tanpa angka).
   const [qtyFor, setQtyFor] = useState<number | null>(null);
   const [qtyInput, setQtyInput] = useState("");
@@ -310,6 +322,7 @@ export function GoodsItemCard({
                     <MessageCircle className="h-3.5 w-3.5" /> WA
                   </a>
                 )}
+                <EditTrigger onClick={() => setEditFor(f)} />
                 {f.is_pic !== 1 && (
                   <button
                     disabled={isBusy(`pic-${f.id}`)}
@@ -386,6 +399,17 @@ export function GoodsItemCard({
         <button onClick={() => setAdding(true)} className="btn-secondary mt-2.5 w-full py-2 text-xs">
           <Plus className="h-3.5 w-3.5" /> Tambah Donatur / Penyerahan
         </button>
+      )}
+
+      {editFor && (
+        <DonorEditSheet
+          key={editFor.id}
+          open={editFor != null}
+          onClose={() => setEditFor(null)}
+          fulfillment={editFor}
+          item={item}
+          items={siblingItems.length > 0 ? siblingItems : [{ id: item.id, name: item.name }]}
+        />
       )}
     </div>
   );

@@ -2,7 +2,7 @@ export type EventStatus = "draft" | "active" | "completed" | "archived";
 export type SubmissionStatus = "pending" | "approved" | "needs_confirmation" | "rejected" | "done";
 /** Status usulan item baru dari anggota (terpisah dari pengajuan infaq). */
 export type ProposalStatus = "pending" | "approved" | "rejected";
-export type StatusEntity = "submission" | "proposal";
+export type StatusEntity = "submission" | "proposal" | "fulfillment";
 export type ItemKind = "barang" | "tenaga";
 export type ItemCategory = "sembako" | "barang" | "tenaga" | "lainnya";
 export type ItemStatus = "open" | "process" | "fulfilled" | "closed";

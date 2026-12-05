@@ -41,6 +41,8 @@ import { isWorkerd } from "./storage";
 import { SUBMISSION_DECISIONS, SURPLUS_DECISION_LABEL } from "./types";
 import type { SubmissionStatus, SurplusDecision, ItemCategory, ProposalStatus } from "./types";
 import { transitionSubmission, setFulfillmentReceived, deleteFulfillmentConsistent } from "./submission-mutations";
+import { parseFulfillmentEdit, parseSubmissionEdit, describeEdit, fulfillmentChanges, submissionChanges } from "./donor-edit";
+import { updateFulfillmentConsistent, updateSubmissionConsistent, getFulfillmentById, getSubmissionById, getItemEvent } from "./donor-mutations";
 import { decisionToAction } from "./submission-flow";
 
 export type ActionResult = {
@@ -420,7 +422,7 @@ export async function updateAnnouncementAction(_prev: unknown, formData: FormDat
     let r;
     if (imagePath !== undefined) {
       const old = db.prepare("SELECT image_path FROM announcements WHERE id=?").get(id) as { image_path: string } | undefined;
-      if (old?.image_path.startsWith("/api/uploads/")) {
+      if (old?.image_path?.startsWith("/api/uploads/")) {
         const fs = await import("node:fs");
         const path = await import("node:path");
         const p = path.join(process.cwd(), "data", "uploads", path.basename(old.image_path));
@@ -802,6 +804,105 @@ export async function setPicAction(itemId: number, fulfillmentId: number): Promi
   }
   revalidateAll();
   return ok(`${target.person_name} ditetapkan sebagai PJ (Penanggung Jawab).`);
+}
+
+/**
+ * Sunting satu catatan donatur (nama, jumlah, keterangan, catatan, kontak,
+ * atau pindah kebutuhan) — panitia menyunting atas nama donatur.
+ *
+ * Aturan yang dijaga:
+ *  - Nama & kontak selalu selaras dengan pengajuan terkait, supaya resi donatur
+ *    dan pesan WhatsApp tidak menyebut data lama.
+ *  - Jumlah yang sudah diterima fisik TIDAK ditimpa ke janji awal; sebelum
+ *    diterima, keduanya masih satu angka kesediaan sehingga ikut diselaraskan.
+ *  - Pindah kebutuhan hanya dalam satu kegiatan dan melepas status PJ.
+ *  - Setiap perubahan menulis jejak audit yang bisa dibaca donatur di resi.
+ */
+export async function updateFulfillmentAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const id = Number(formData.get("id"));
+  if (!validId(id)) return fail("Data donatur tidak valid. Muat ulang halaman lalu coba lagi.");
+  const f = await getFulfillmentById(id);
+  if (!f) return fail("Catatan donatur sudah tidak ada (mungkin dihapus panitia lain).");
+  const item = await getItemEvent(f.item_id);
+  if (!item) return fail("Kebutuhan asal tidak ditemukan.");
+
+  // Tujuan pindah diperiksa SEBELUM validasi jumlah: satuan yang dipakai harus
+  // satuan item tujuan. Kalau tidak, label otomatis bisa tertulis "5 Kg" padahal
+  // kebutuhan tujuan bersatuan "Dus".
+  const requestedItem = String(formData.get("item_id") ?? "").trim();
+  const targetId = requestedItem ? Number(requestedItem) : f.item_id;
+  if (!validId(targetId)) return fail("Kebutuhan tujuan tidak valid. Muat ulang halaman lalu coba lagi.");
+  let target = item;
+  let itemLabel: string | undefined;
+  if (targetId !== f.item_id) {
+    const tujuan = await getItemEvent(targetId);
+    if (!tujuan) return fail("Kebutuhan tujuan tidak ditemukan.");
+    if (tujuan.event_id !== item.event_id) {
+      return fail("Donatur hanya bisa dipindah ke kebutuhan lain pada kegiatan yang sama.");
+    }
+    target = tujuan;
+    itemLabel = tujuan.name;
+  }
+
+  const parsed = parseFulfillmentEdit(
+    {
+      person_name: formData.get("person_name"),
+      qty: formData.get("qty"),
+      qty_label: formData.get("qty_label"),
+      note: formData.get("note"),
+      item_id: formData.get("item_id"),
+      contact: formData.get("contact"),
+    },
+    { unit: target.unit, currentItemId: f.item_id, hasSubmission: f.submission_id != null }
+  );
+  if (!parsed.ok) return fail(parsed.error);
+  const { patch, contact } = parsed.value;
+
+  const sub = f.submission_id != null ? await getSubmissionById(f.submission_id) : null;
+  const changes = fulfillmentChanges(f, patch, { itemLabel, contactBefore: sub?.contact ?? "", contactAfter: contact });
+  // Tanpa perubahan nyata: jangan menulis log "disunting" yang mengotori riwayat donatur.
+  if (changes.length === 0) return ok("Tidak ada perubahan untuk disimpan.");
+  const audit = describeEdit(changes);
+  const r = await updateFulfillmentConsistent(id, patch, contact, audit, itemLabel ? target.unit : null);
+  revalidateAll();
+  return r;
+}
+
+/**
+ * Sunting pengajuan anggota atas nama donatur (nama, jumlah, satuan, waktu
+ * tersedia, pesan, kontak). Jumlah pada catatan yang SUDAH diterima fisik tidak
+ * ikut berubah — jumlah terverifikasi hanya bisa diubah lewat panel Barang.
+ */
+export async function updateSubmissionAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const id = Number(formData.get("id"));
+  if (!validId(id)) return fail("Pengajuan tidak valid. Muat ulang halaman lalu coba lagi.");
+  const s = await getSubmissionById(id);
+  if (!s) return fail("Pengajuan sudah tidak ada (mungkin dihapus panitia lain).");
+  const item = await getItemEvent(s.item_id);
+  if (!item) return fail("Kebutuhan pengajuan tidak ditemukan.");
+
+  const parsed = parseSubmissionEdit(
+    {
+      nickname: formData.get("nickname"),
+      qty: formData.get("qty"),
+      qty_label: formData.get("qty_label"),
+      unit: formData.get("unit"),
+      availability: formData.get("availability"),
+      message: formData.get("message"),
+      contact: formData.get("contact"),
+    },
+    { isTenaga: item.kind === "tenaga", fallbackUnit: item.unit, hadAvailability: Boolean(s.availability.trim()) }
+  );
+  if (!parsed.ok) return fail(parsed.error);
+
+  const changes = submissionChanges(s, parsed.value);
+  if (changes.length === 0) return ok("Tidak ada perubahan untuk disimpan.");
+  const audit = describeEdit(changes);
+  const r = await updateSubmissionConsistent(id, parsed.value, audit);
+  revalidateAll();
+  return r;
 }
 
 export async function deleteFulfillmentAction(id: number): Promise<ActionResult> {

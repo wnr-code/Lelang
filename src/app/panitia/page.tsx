@@ -64,7 +64,10 @@ export default async function PanitiaDashboard() {
   const stagesDone = [
     !!event && event.status !== "draft",
     totalItems > 0,
-    eventSubs.length > 0,
+    // Kesediaan bisa masuk lewat pengajuan anggota ATAU dicatat manual oleh
+    // panitia. Dulu hanya menghitung pengajuan, sehingga kegiatan yang semua
+    // donaturnya dicatat manual tertahan di tahap 3 walau barang sudah diterima.
+    eventSubs.length > 0 || fuls.length > 0,
     receivedCount > 0,
     !!event && (event.status === "completed" || event.status === "archived"),
   ];
