@@ -46,14 +46,16 @@ sehari. Berlaku untuk tanggal terima, waktu audit, waktu pembuatan, dan nama ber
    nama, jumlah/keterangan, status (Diterima / Menunggu penyerahan), tanggal terima
    WIB, dan tanda PJ. Urut mengikuti urutan kebutuhan panitia.
 2. **Kelebihan Barang & Pemanfaatannya** — jumlah, kondisi, keputusan, pemanfaatan, PJ.
-3. **Dokumentasi Kegiatan** — keterangan + tautan foto (gambar tidak dicetak agar
-   berkas ringan dan tetap terbaca di HP).
-4. **Jejak Audit** — *hanya laporan panitia*, tidak pernah di rekap publik.
-5. **Catatan Data** — penjelasan agar angka tidak salah ditafsirkan: satuan berbeda
+3. **Jejak Audit** — *hanya laporan panitia*, tidak pernah di rekap publik.
+4. **Catatan Data** — penjelasan agar angka tidak salah ditafsirkan: satuan berbeda
    dengan target, penyerahan tanpa angka, donatur manual, pengajuan ditolak.
 
 Excel mendapat lembar yang sama: `Laporan`, `Donatur`, `Sisa Barang`, `Jejak Audit`,
-`Info` (cakupan, legenda, tautan verifikasi, catatan data, daftar foto).
+`Info` (cakupan, legenda, tautan verifikasi, catatan data).
+
+**Dokumentasi foto tidak ikut ke dokumen** (permintaan panitia): gambarnya tidak
+dicetak dan daftar tautannya hanya memperpanjang berkas. Foto tetap tersimpan dan
+tampil utuh di halaman rekap web `/rekap/[slug]` serta `/arsip/[slug]`.
 
 ### Cakupan yang membagi habis (P2 — temuan F)
 
@@ -138,7 +140,7 @@ kebutuhan yang ditutup panitia.
 
 | Berkas | Peran |
 | --- | --- |
-| `src/lib/export.ts` | isi laporan: baris, lampiran, catatan, PDF & Excel |
+| `src/lib/export.ts` | isi laporan: baris, lampiran, catatan, PDF & Excel (tanpa tautan foto) |
 | `src/lib/item-status.ts` | `receivedDisplay`, `ReportScope`, `filterForReportScope` |
 | `src/lib/event-time.ts` | `parseAppTimestamp`, `formatWIBDate/DateTime`, `wibDateKey` |
 | `src/lib/audit.ts` | `getAuditTrail`, `getDetachedAudit`, `detachedForEvent` |
@@ -160,7 +162,7 @@ berubah (25 pengajuan & 61 log tetap utuh).
 
 ## 5. Pengujian
 
-- `npm test`: **1153 pemeriksaan lulus** (sebelumnya 1001). Tambahan menguji
+- `npm test`: **1157 pemeriksaan lulus** (sebelumnya 1001). Tambahan menguji
   tampilan "tanpa angka", pembagian cakupan, konversi WIB, sensor kontak,
   catatan hapus, lampiran, dan **isi teks PDF yang benar-benar tercetak**
   (bukan sekadar berkas valid).
@@ -184,7 +186,7 @@ kini memuat:
 - **Diterima** menulis `Belum ada` (bukan `0`) untuk yang belum ada penyerahan.
 - **Team Parkir** tanggal terima `29 Nov 2026` (sebelumnya `28 Nov` karena dibaca UTC).
 - Lampiran **22 catatan penyerahan dari 21 kesediaan (19 donatur)** + penjelasan penyerahan bertahap.
-- Lampiran Kelebihan Barang, Dokumentasi (3 foto), dan Catatan Data.
+- Lampiran Kelebihan Barang dan Catatan Data (tanpa tautan foto, sesuai permintaan).
 - Catatan satuan hanya menandai konflik nyata (Tenda `Persegi` vs `250 Mter`), bukan `5 Tabung 3 Kg`.
 - Footer: `Data per <waktu WIB> · Verifikasi: https://lelang.cgs.my.id/rekap/liqo-akbar`.
 - Jejak audit **tidak** muncul di dokumen publik.

@@ -7,8 +7,9 @@ import "server-only";
 //   * nomor WhatsApp anggota tidak pernah ikut ke dokumen;
 //   * tidak ada nominal uang;
 //   * kegiatan draft tidak bisa diunduh publik;
-//   * jejak audit hanya untuk laporan panitia, bukan rekap publik.
-import { getEventById, getEventBySlug, getItemsWithStatus, getFulfillmentsForEvent, getSurplus, getPhotos, getSubmissions } from "./queries";
+//   * jejak audit hanya untuk laporan panitia, bukan rekap publik;
+//   * tautan foto dokumentasi tidak dicantumkan (cukup di halaman rekap web).
+import { getEventById, getEventBySlug, getItemsWithStatus, getFulfillmentsForEvent, getSurplus, getSubmissions } from "./queries";
 import { getAuditTrail, getDetachedAudit, detachedForEvent } from "./audit";
 import {
   ITEM_STATUS_LABEL,
@@ -107,7 +108,6 @@ export interface ExportData {
   /** Rincian per donatur + tanggal penyerahan (lampiran akuntabilitas). */
   donorRows: DonorExportRow[];
   surplusRows: SurplusExportRow[];
-  photoRows: { no: number; caption: string; url: string }[];
   /** Hanya laporan panitia; rekap publik tidak memuat jejak internal. */
   auditRows: AuditExportRow[];
   detachedAuditRows: AuditExportRow[];
@@ -212,11 +212,12 @@ export function wrapLines(text: string, maxW: number, measure: (s: string) => nu
 export async function buildExportData(eventId: number, scope: ExportScope): Promise<ExportData | null> {
   const event = await getEventById(eventId);
   if (!event) return null;
-  const [items, fulfillments, surplus, photos, submissions] = await Promise.all([
+  // Foto tidak ikut ke dokumen: gambarnya tidak dicetak dan tautannya hanya
+  // menambah panjang berkas. Dokumentasi tetap utuh di halaman rekap web.
+  const [items, fulfillments, surplus, submissions] = await Promise.all([
     getItemsWithStatus(eventId),
     getFulfillmentsForEvent(eventId),
     getSurplus(eventId),
-    getPhotos(eventId),
     getSubmissions(eventId),
   ]);
 
@@ -292,12 +293,6 @@ export async function buildExportData(eventId: number, scope: ExportScope): Prom
     pic: s.pic_name || "—",
   }));
 
-  const photoRows = photos.map((p, idx) => ({
-    no: idx + 1,
-    caption: p.caption || "Tanpa keterangan",
-    url: p.file_path.startsWith("http") ? p.file_path : `${publicRecapUrl(event.slug).split("/rekap/")[0]}${p.file_path}`,
-  }));
-
   // Catatan kejujuran data — supaya pembaca tidak salah menafsirkan angka.
   const notes: string[] = [];
   const konflik = items.filter((i) => unitConflict(i.target_label, i.unit));
@@ -322,7 +317,6 @@ export async function buildExportData(eventId: number, scope: ExportScope): Prom
     summary,
     donorRows,
     surplusRows,
-    photoRows,
     auditRows: [],
     detachedAuditRows: [],
     notes,
@@ -568,16 +562,6 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
       row.alignment = { vertical: "top", wrapText: true };
     });
   }
-  if (data.photoRows.length) {
-    wi.addRow([]);
-    const t = wi.addRow(["Dokumentasi", `${data.photoRows.length} foto`]);
-    t.getCell(1).font = { bold: true, color: { argb: emerald } };
-    data.photoRows.forEach((p) => {
-      const row = wi.addRow([p.caption, p.url]);
-      row.alignment = { vertical: "top", wrapText: true };
-    });
-  }
-
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);
 }
@@ -830,19 +814,6 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
       paragraph("Catatan yang datanya sudah dihapus (tidak lagi tertaut kegiatan):", { f: bold, size: 8.5, color: muted, gap: 3 });
       table(auditCols, data.detachedAuditRows.map((r) => [String(r.no), r.time, r.actor, r.entity, r.status, r.note]));
     }
-  }
-
-  // ---- Lampiran: dokumentasi ----
-  if (data.photoRows.length) {
-    sectionTitle("Dokumentasi Kegiatan", `${data.photoRows.length} foto. Gambar tidak dicetak agar berkas ringan; tautannya bisa dibuka.`);
-    table(
-      [
-        { label: "No", w: 24, align: "center" },
-        { label: "Keterangan", w: 260 },
-        { label: "Tautan", w: pageW - 284 },
-      ],
-      data.photoRows.map((r) => [String(r.no), r.caption, r.url])
-    );
   }
 
   // ---- Catatan data ----
