@@ -2186,6 +2186,142 @@ console.log("== Tab status (Semua & sudah diterima) + tombol usulan ringkas ==")
   check("kartu tetap dikirim slug & WA panitia", board.includes("slug={slug} panitiaWa={panitiaWa}"));
 }
 
+console.log("== Hapus massal pengajuan DITOLAK (ikon sampah) ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const db = getDb();
+  const item = (await Q.getItemsWithStatus(1))[0];
+
+  // Tiga pengajuan baru: satu ditolak, satu disetujui, satu diterima fisik.
+  const buat = async (nama, keputusan) => {
+    const rr = await A.submitHelpAction(null, fd({ item_id: item.id, nickname: nama, qty: 3, message: "Uji hapus ditolak", contact: "081200009911" }));
+    assert.ok(rr.ok, rr.error);
+    const sub = await Q.getSubmissionByCode(rr.code);
+    if (keputusan === "done") {
+      // Alur nyata: setujui dulu, baru tandai diterima fisik.
+      await A.decideSubmissionAction(sub.id, "approved", "Uji");
+      await A.decideSubmissionAction(sub.id, "done", "Uji");
+    } else if (keputusan) {
+      await A.decideSubmissionAction(sub.id, keputusan, "Uji");
+    }
+    return sub;
+  };
+  const subTolak = await buat("Uji Ditolak Satu", "rejected");
+  const subTolak2 = await buat("Uji Ditolak Dua", "rejected");
+  const subSetuju = await buat("Uji Disetujui", "approved");
+  const subTerima = await buat("Uji Diterima", "done");
+  const sebelum = await Q.getItemsWithStatus(1);
+  const itemSebelum = sebelum.find((i) => i.id === item.id);
+
+  // Tanpa login tidak boleh menghapus.
+  const sesi = jar.get("cigatas_panitia");
+  jar.clear();
+  const tanpaLogin = await A.purgeRejectedSubmissionsAction("aktif");
+  check("hapus ditolak tanpa login ditolak", tanpaLogin.ok === false);
+  jar.set("cigatas_panitia", sesi);
+
+  // Cakupan tidak valid / id kegiatan tidak valid.
+  check("cakupan tidak valid ditolak", (await A.purgeRejectedSubmissionsAction("semua")).ok === false);
+  check("id kegiatan tidak valid ditolak", (await A.purgeRejectedSubmissionsAction("aktif", Number.NaN)).ok === false);
+
+  // Kegiatan arsip: pengajuan ditolak di sana tidak boleh ikut terhapus.
+  // Pakai aturan arsip yang sama dengan aplikasi (draft bukan arsip).
+  const EA = await import("../src/lib/event-archive.ts");
+  const evArsip = (await Q.getAllEvents()).find((e) => EA.archiveReason(e, new Date()) != null);
+  let itemArsip = (await Q.getItemsWithStatus(evArsip.id))[0];
+  if (!itemArsip) {
+    // Uji sebelumnya bisa saja sudah menghapus kebutuhan kegiatan arsip.
+    const tambah = await A.addItemAction(null, fd({ event_id: evArsip.id, name: "Uji Kebutuhan Arsip", target_label: "5 Pcs", unit: "Pcs", category: "barang" }));
+    assert.ok(tambah.ok, tambah.error);
+    itemArsip = (await Q.getItemsWithStatus(evArsip.id)).find((i) => i.name === "Uji Kebutuhan Arsip");
+  }
+  // Kegiatan arsip tidak menerima pengajuan publik, jadi fixture ditulis langsung.
+  const idArsip = Number(db.prepare(
+    `INSERT INTO submissions (event_id,item_id,nickname,qty,qty_label,message,contact,status,track_code)
+     VALUES (?,?,?,?,?,?,?,?,?)`
+  ).run(evArsip.id, itemArsip.id, "Uji Ditolak Arsip", 1, "1 Pcs", "Uji arsip", "081200009912", "rejected", "CGT-UJI-ARSIP").lastInsertRowid);
+  const subArsip = { id: idArsip };
+
+  const logsSebelum = db.prepare("SELECT COUNT(*) c FROM status_logs").get().c;
+  const rPurge = await A.purgeRejectedSubmissionsAction("aktif");
+  check("hapus ditolak berhasil", rPurge.ok === true);
+  check("pesan menyebut jumlah yang dihapus", /pengajuan ditolak dihapus permanen/.test(rPurge.message ?? ""));
+  check("pengajuan ditolak hilang dari database", db.prepare("SELECT COUNT(*) c FROM submissions WHERE id IN (?,?)").get(subTolak.id, subTolak2.id).c === 0);
+  check("pengajuan disetujui TIDAK ikut terhapus", db.prepare("SELECT status FROM submissions WHERE id=?").get(subSetuju.id).status === "approved");
+  const rowTerima = db.prepare("SELECT status FROM submissions WHERE id=?").get(subTerima.id);
+  check("pengajuan diterima TIDAK ikut terhapus", rowTerima != null && rowTerima.status === "done");
+  check("pengajuan menunggu TIDAK ikut terhapus", db.prepare("SELECT COUNT(*) c FROM submissions WHERE status='pending'").get().c > 0);
+  check("ditolak di kegiatan arsip tidak ikut terhapus", db.prepare("SELECT status FROM submissions WHERE id=?").get(subArsip.id).status === "rejected");
+  check("catatan pemenuhan yang sah tetap ada", db.prepare("SELECT COUNT(*) c FROM fulfillments WHERE submission_id IN (?,?)").get(subSetuju.id, subTerima.id).c === 2);
+  const itemSesudah = (await Q.getItemsWithStatus(1)).find((i) => i.id === item.id);
+  check("jumlah diterima tidak berubah", itemSesudah.received_qty === itemSebelum.received_qty);
+  check("jumlah komitmen tidak berubah", itemSesudah.committed_qty === itemSebelum.committed_qty);
+  check("jejak audit penghapusan ditulis", db.prepare("SELECT COUNT(*) c FROM status_logs WHERE entity_id IN (?,?) AND note LIKE '%Dihapus permanen dari daftar ditolak%'").get(subTolak.id, subTolak2.id).c === 2);
+  check("jejak audit bertambah", db.prepare("SELECT COUNT(*) c FROM status_logs").get().c > logsSebelum);
+  check("kode lacak yang dihapus tidak ditemukan", (await Q.getSubmissionByCode(subTolak.track_code)) == null);
+
+  // Idempoten: tidak ada lagi yang ditolak di cakupan aktif.
+  const lagi = await A.purgeRejectedSubmissionsAction("aktif");
+  check("panggilan kedua tidak menghapus apa pun", lagi.ok === true && /Tidak ada/.test(lagi.message ?? ""));
+
+  // Data lama yang menyimpang: ditolak tapi masih tercatat diterima → dilewati.
+  const aneh = await buat("Uji Ditolak Terima", "approved");
+  const fulAneh = db.prepare("SELECT id FROM fulfillments WHERE submission_id=?").get(aneh.id);
+  db.prepare("UPDATE fulfillments SET received=1, received_at=? WHERE id=?").run("2026-11-01 10:00:00", fulAneh.id);
+  db.prepare("UPDATE submissions SET status='rejected' WHERE id=?").run(aneh.id);
+  const rAneh = await A.purgeRejectedSubmissionsAction("aktif");
+  check("ditolak yang masih diterima fisik dilewati", /dilewati karena masih tercatat diterima fisik/.test(rAneh.message ?? ""));
+  check("datanya tetap utuh", db.prepare("SELECT status FROM submissions WHERE id=?").get(aneh.id).status === "rejected");
+  check("catatan diterimanya tidak dihapus", db.prepare("SELECT received FROM fulfillments WHERE id=?").get(fulAneh.id).received === 1);
+  // Bersihkan fixture menyimpang itu lewat jalur normal.
+  db.prepare("UPDATE fulfillments SET received=0, received_at=NULL WHERE id=?").run(fulAneh.id);
+  await A.purgeRejectedSubmissionsAction("aktif");
+
+  // Data lama: ditolak tapi masih punya catatan pemenuhan BELUM diterima →
+  // catatan yatim itu ikut dibersihkan, dan progres komitmen turun karenanya.
+  const yatim = await buat("Uji Yatim Belum Terima", "approved");
+  const fulYatim = db.prepare("SELECT id FROM fulfillments WHERE submission_id=?").get(yatim.id);
+  const sebelumYatim = (await Q.getItemsWithStatus(1)).find((i) => i.id === item.id);
+  db.prepare("UPDATE submissions SET status='rejected' WHERE id=?").run(yatim.id);
+  const rYatim = await A.purgeRejectedSubmissionsAction("aktif");
+  check("ditolak dengan catatan belum-diterima ikut dihapus", rYatim.ok === true && db.prepare("SELECT COUNT(*) c FROM submissions WHERE id=?").get(yatim.id).c === 0);
+  check("catatan pemenuhan yatimnya ikut hilang", db.prepare("SELECT COUNT(*) c FROM fulfillments WHERE id=?").get(fulYatim.id).c === 0);
+  const sesudahYatim = (await Q.getItemsWithStatus(1)).find((i) => i.id === item.id);
+  check("komitmen berkurang sesuai catatan yang dihapus", sesudahYatim.committed_qty === sebelumYatim.committed_qty - 3);
+  check("jumlah diterima tetap tidak berubah", sesudahYatim.received_qty === sebelumYatim.received_qty);
+
+  // Cakupan arsip + filter satu kegiatan.
+  const rArsip = await A.purgeRejectedSubmissionsAction("arsip", evArsip.id);
+  check("hapus ditolak cakupan arsip berhasil", rArsip.ok === true);
+  check("ditolak arsip terhapus saat cakupannya arsip", db.prepare("SELECT COUNT(*) c FROM submissions WHERE id=?").get(subArsip.id).c === 0);
+  const rKegiatanLain = await A.purgeRejectedSubmissionsAction("aktif", evArsip.id);
+  check("filter kegiatan di luar cakupan tidak menghapus apa pun", rKegiatanLain.ok === true && /Tidak ada/.test(rKegiatanLain.message ?? ""));
+
+  // Struktur: dua backend memakai aturan yang sama.
+  const sm = rd("src/lib/submission-mutations.ts");
+  const sql = rd("supabase/migrations/20261128_hapus_ditolak.sql");
+  const comp = rd("src/components/purge-rejected.tsx");
+  const page = rd("src/app/panitia/pengajuan/page.tsx");
+  check("SQLite hanya menyentuh status rejected", sm.includes("WHERE status='rejected' AND event_id IN") && sm.includes("DELETE FROM submissions WHERE id=? AND status='rejected'"));
+  check("SQLite ditransaksikan", /sqlitePurgeRejected[\s\S]{0,900}BEGIN IMMEDIATE/.test(sm));
+  check("SQLite melewati yang sudah diterima", sm.includes("if (f && f.received) { skipped += 1; continue; }"));
+  check("RPC hanya menyentuh status rejected", sql.includes("where status = 'rejected' and event_id = any(p_event_ids)") && sql.includes("delete from public.submissions where id = s.id and status = 'rejected'"));
+  check("RPC mengunci baris", sql.includes("for update"));
+  check("RPC melewati yang sudah diterima", sql.includes("if v_ful_id is not null and v_received then"));
+  check("RPC hanya untuk service_role", sql.includes("grant execute on function public.panitia_purge_rejected(bigint[]) to service_role") && sql.includes("revoke all on function public.panitia_purge_rejected(bigint[]) from public, anon, authenticated"));
+  check("aksi menurunkan cakupan di server", rd("src/lib/actions.ts").includes("const scoped = events.filter((e) => (archiveReason(e, now) != null) === wantArchive)"));
+  check("aksi menolak cakupan & id tak valid", rd("src/lib/actions.ts").includes('if (scope !== "aktif" && scope !== "arsip")') && rd("src/lib/actions.ts").includes("if (eventId != null && !validId(eventId))"));
+  check("tombol memakai ikon sampah", comp.includes("<Trash2") && comp.includes("Hapus {count} ditolak"));
+  check("tombol hanya muncul bila ada yang ditolak", comp.includes("if (!count || count <= 0) return null"));
+  check("konfirmasi lewat bottom sheet", comp.includes("<BottomSheet open={open}"));
+  check("hapus perlu centang paham", comp.includes("disabled={!paham || busy}") && comp.includes("Saya paham data yang dihapus tidak bisa dikembalikan."));
+  check("tombol sibuk tidak bisa diketuk ganda", comp.includes("if (!paham || busy) return") && comp.includes('isBusy("purge")'));
+  check("halaman mengirim cakupan & jumlah nyata", page.includes("<PurgeRejectedButton count={rejectedCount} scope={scope} eventId={eventId} eventTitle={eventTitle} />"));
+  check("jumlah ditolak dihitung sebelum saringan status", page.includes('const rejectedCount = inScope.filter((s) => s.status === "rejected").length'));
+  check("kartu pengajuan lama tetap ada", page.includes("<SubmissionCard key={s.id} sub={s} />"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
