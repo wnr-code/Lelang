@@ -2087,8 +2087,10 @@ console.log("== Kerapian kartu Android: badge utuh, donatur ringkas, progres jel
 
   // 3. Donatur & patungan: maksimal 2–3 di kartu, sisanya lewat "Lihat semua".
   check("daftar donatur komponen client", dl.includes('"use client"'));
-  check("batas tampil di kartu 2 kontributor", dl.includes("const INLINE_LIMIT = 2") && dl.includes("donors.slice(0, Math.max(1, limit))"));
-  check("batas bisa diatur 2-3", dl.includes("limit = INLINE_LIMIT"));
+  check("kartu hanya menampilkan 1 nama", dl.includes("const INLINE_LIMIT = 1") && dl.includes("urut.slice(0, Math.max(1, limit))"));
+  check("yang tampil adalah PJ, bukan sekadar urutan pertama", dl.includes("donors.find((d) => d.is_pic) ?? donors[0]"));
+  check("PJ ditaruh paling depan tanpa menghapus yang lain", dl.includes("const urut = [utama, ...donors.filter((d) => d !== utama)]"));
+  check("jumlah nama di kartu bisa diatur", dl.includes("limit = INLINE_LIMIT"));
   check("tombol Lihat semua hanya bila ada sisanya", dl.includes("hidden > 0 &&") && dl.includes("Lihat semua ({donors.length})"));
   check("Lihat semua membuka bottom sheet", dl.includes("<BottomSheet open={open}") && dl.includes('aria-haspopup="dialog"'));
   check("tombol punya label aksesibel", dl.includes("aria-label={`Lihat semua ${donors.length} donatur untuk ${itemName}`}"));
@@ -2102,6 +2104,7 @@ console.log("== Kerapian kartu Android: badge utuh, donatur ringkas, progres jel
   check("tidak membocorkan kontak di publik", !dl.includes("wa.me") && !/\.contact|contact=|contact:|panitiaWa/.test(dl));
   check("kartu mengirim data donatur apa adanya", card.includes("donors={item.donors}") && card.includes("donorCount={item.donor_count}"));
   check("kartu tidak lagi merender semua donatur inline", !card.includes("item.donors.map"));
+  check("kartu tidak menampilkan dua donatur sekaligus", !dl.includes("INLINE_LIMIT = 2"));
   check("PJ tetap teratas sehingga terlihat di kartu", rd("src/lib/item-status.ts").includes("(b.is_pic - a.is_pic) || (b.received - a.received)"));
   check("judul patungan tetap menyebut jumlah orang", dl.includes("`Patungan · ${donorCount} orang`"));
 

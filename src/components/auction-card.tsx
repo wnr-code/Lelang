@@ -11,8 +11,8 @@ import type { ItemWithStatus } from "@/lib/types";
 /**
  * Kartu lelang ringkas untuk grid / carousel. Menampilkan:
  * - progres ganda (komitmen emas + diterima fisik hijau) agar tidak selalu 0%,
- * - NAMA donatur patungan (PJ tetap paling atas), maksimal 2 di kartu dan
- *   sisanya lewat "Lihat semua" — nama & jumlah tidak pernah dipotong,
+ * - SATU nama di kartu: penanggung jawab (PJ) kebutuhan itu, sisanya lewat
+ *   "Lihat semua" — nama & jumlah tidak pernah dipotong,
  * - tombol "Ikut Lelang".
  *
  * Kerapian di HP: badge status, nama item, dan target ditulis UTUH, tidak
@@ -89,7 +89,7 @@ export function AuctionCard({
         )}
       </div>
 
-      {/* Nama donatur patungan: 2 teratas utuh, sisanya lewat "Lihat semua" */}
+      {/* Nama donatur: cukup PJ di kartu, sisanya lewat "Lihat semua" */}
       {item.donors.length > 0 ? (
         <DonorList
           itemName={item.name}
