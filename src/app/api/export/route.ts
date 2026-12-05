@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isPanitia } from "@/lib/auth";
-import { buildExportData, generateExcel, generatePdf, exportFileName } from "@/lib/export";
+import { buildAdminExportData, generateExcel, generatePdf, exportFileName, EXPORT_SCOPES } from "@/lib/export";
 import type { ExportScope, ExportFormat } from "@/lib/export";
 
 export const runtime = "nodejs";
@@ -18,14 +18,14 @@ export async function GET(req: NextRequest) {
   if (!Number.isFinite(eventId) || eventId <= 0) {
     return NextResponse.json({ error: "Kegiatan tidak valid." }, { status: 400 });
   }
-  if (!["all", "collected", "pending"].includes(scope)) {
+  if (!EXPORT_SCOPES.includes(scope)) {
     return NextResponse.json({ error: "Pilihan data tidak valid." }, { status: 400 });
   }
   if (!["pdf", "xlsx"].includes(format)) {
     return NextResponse.json({ error: "Format tidak valid." }, { status: 400 });
   }
 
-  const data = await buildExportData(eventId, scope);
+  const data = await buildAdminExportData(eventId, scope);
   if (!data) return NextResponse.json({ error: "Kegiatan tidak ditemukan." }, { status: 404 });
 
   try {
@@ -48,6 +48,8 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    return NextResponse.json({ error: "Gagal membuat file ekspor." }, { status: 500 });
+    // Pesan asli dicatat di server; pengguna cukup tahu bahwa unduhan gagal.
+    console.error("[export] gagal membuat berkas", e);
+    return NextResponse.json({ error: "Gagal membuat file laporan. Coba lagi sebentar." }, { status: 500 });
   }
 }

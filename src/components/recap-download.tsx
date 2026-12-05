@@ -1,99 +1,96 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Download, Loader2, ShieldCheck } from "lucide-react";
+import { FileText, Download, Loader2, ShieldCheck, CheckCircle2, Info } from "lucide-react";
+import { downloadFile } from "@/lib/client-download";
+import { REPORT_SCOPE_LABEL, REPORT_SCOPE_DESC, type ReportScope } from "@/lib/item-status";
 
-type Scope = "all" | "collected" | "pending";
-
-const SCOPES: Array<{ value: Scope; label: string }> = [
-  { value: "all", label: "Semua" },
-  { value: "collected", label: "Sudah Terkumpul" },
-  { value: "pending", label: "Belum Terkumpul" },
-];
+const SCOPES: ReportScope[] = ["all", "collected", "partial", "pending", "closed"];
 
 /**
  * Unduh rekap publik ke PDF — tanpa login, seperti laporan di dashboard panitia.
- * Memakai endpoint /api/rekap/export yang hanya mengeluarkan data publik.
+ * Memakai endpoint /api/rekap/export yang hanya mengeluarkan data publik:
+ * tanpa nomor WhatsApp, tanpa nominal uang, tanpa jejak audit internal.
+ * Nama berkas mengikuti server (bertanggal WIB) supaya arsip tidak tertimpa.
  */
 export function RecapDownload({ slug, eventTitle }: { slug: string; eventTitle: string }) {
-  const [scope, setScope] = useState<Scope>("all");
+  const [scope, setScope] = useState<ReportScope>("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState("");
 
   async function download() {
+    if (busy) return;
     setBusy(true);
     setError("");
-    setDone(false);
-    try {
-      const res = await fetch(`/api/rekap/export?slug=${encodeURIComponent(slug)}&scope=${scope}`);
-      if (!res.ok) {
-        let msg = "Gagal mengunduh PDF. Coba lagi sebentar.";
-        try {
-          const j = await res.json();
-          if (j?.error) msg = String(j.error);
-        } catch {}
-        setError(msg);
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `rekap-${slug}-${scope}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      // Beri jeda agar unduhan mulai sebelum object URL dilepas (Safari/Android).
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setDone(true);
-    } catch {
-      setError("Koneksi bermasalah. Periksa internet lalu coba lagi.");
-    } finally {
-      setBusy(false);
-    }
+    setDone("");
+    const res = await downloadFile(
+      `/api/rekap/export?slug=${encodeURIComponent(slug)}&scope=${scope}`,
+      `rekap-${slug}-${scope}.pdf`
+    );
+    if (res.ok) setDone(res.filename);
+    else setError(res.error || "Gagal mengunduh PDF.");
+    setBusy(false);
   }
 
   return (
     <section className="card mt-3 px-5 py-4">
       <div className="flex items-center gap-2">
-        <FileText className="h-4 w-4 text-emerald-600" />
-        <h2 className="text-sm font-extrabold text-ink">Unduh Rekap (PDF)</h2>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-50 ring-1 ring-emerald-100">
+          <FileText className="h-4 w-4 text-emerald-700" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-sm font-extrabold text-ink">Unduh Rekap (PDF)</h2>
+          <p className="text-[11px] font-semibold text-stone-400">Bisa disimpan &amp; dibagikan ke jamaah</p>
+        </div>
       </div>
-      <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
-        Simpan atau bagikan rekap <b>{eventTitle}</b> sebagai PDF — berisi target, terkumpul, kekurangan, status,
-        dan PJ (Penanggung Jawab) tiap kebutuhan.
+      <p className="mt-2.5 text-[12px] leading-relaxed text-stone-500">
+        Rekap <b className="text-ink">{eventTitle}</b>: target, jumlah diterima, kekurangan, status, dan PJ tiap
+        kebutuhan — lengkap dengan rincian donatur, penyerahan, kelebihan barang, dan dokumentasi.
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <p className="mt-3 text-[11px] font-extrabold uppercase tracking-wide text-stone-400">Cakupan data</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
         {SCOPES.map((s) => (
           <button
-            key={s.value}
-            onClick={() => { setScope(s.value); setDone(false); }}
+            key={s}
+            type="button"
+            onClick={() => { setScope(s); setDone(""); setError(""); }}
             disabled={busy}
-            className={`rounded-lg px-3 py-1.5 text-[12px] font-bold ring-1 transition ${
-              scope === s.value ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-stone-500 ring-stone-200 hover:bg-emerald-50"
+            aria-pressed={scope === s}
+            title={REPORT_SCOPE_DESC[s]}
+            className={`rounded-full px-3 py-1.5 text-[12px] font-bold ring-1 transition active:scale-[0.96] disabled:opacity-50 ${
+              scope === s ? "bg-emerald-700 text-white ring-emerald-700" : "bg-white text-stone-500 ring-stone-200 hover:bg-emerald-50"
             }`}
           >
-            {s.label}
+            {REPORT_SCOPE_LABEL[s]}
           </button>
         ))}
       </div>
+      <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50/70 px-3 py-2 text-[11px] leading-relaxed text-emerald-900 ring-1 ring-emerald-100">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+        <span>{REPORT_SCOPE_DESC[scope]}</span>
+      </p>
 
       <button onClick={download} disabled={busy} className="btn-primary mt-3 w-full py-2.5 text-sm">
         {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyiapkan PDF…</> : <><Download className="h-4 w-4" /> Unduh PDF</>}
       </button>
 
-      {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-600">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700 ring-1 ring-rose-100">
+          {error}
+        </p>
+      )}
       {done && !error && (
-        <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-[12px] font-semibold text-emerald-800">
-          PDF siap. Bila tidak otomatis terunduh, periksa folder Unduhan di perangkat Anda.
+        <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-semibold text-emerald-800 ring-1 ring-emerald-100">
+          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{done} siap. Bila tidak otomatis terunduh, periksa folder Unduhan perangkat Anda.</span>
         </p>
       )}
 
       <p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-stone-400">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-        Tanpa login. PDF tidak memuat nomor WhatsApp anggota maupun nominal uang.
+        Tanpa login. Semua waktu dalam WIB. PDF tidak memuat nomor WhatsApp anggota maupun nominal uang.
       </p>
     </section>
   );

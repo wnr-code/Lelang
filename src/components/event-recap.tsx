@@ -5,6 +5,7 @@ import { PjLabel } from "@/components/pj-label";
 import { SURPLUS_DECISION_LABEL, SURPLUS_CONDITION_LABEL } from "@/lib/types";
 import type { ItemWithStatus, SurplusRow, PhotoRow } from "@/lib/types";
 import { ItemNoteText } from "./item-note";
+import { receivedDisplay } from "@/lib/item-status";
 
 /**
  * Body rekap publik bersama (dipakai halaman /arsip/[slug] dan /rekap/[slug]).
@@ -33,7 +34,8 @@ export function EventRecapBody({
                   <p className="text-sm font-extrabold text-ink">{item.name}</p>
                   <p className="text-xs text-stone-400">
                     Target {item.target_label}
-                    {item.received_label && <> · terkumpul {item.received_label}</>}
+                    {/* Sama dengan PDF: penyerahan tanpa angka ditulis apa adanya, bukan "0". */}
+                    {item.received_count > 0 && <> · diterima {receivedDisplay(item).text}</>}
                   </p>
                   <ItemNoteText note={item.note} />
                 </div>

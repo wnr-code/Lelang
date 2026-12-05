@@ -1,6 +1,7 @@
 // Alur status pengajuan infaq — satu sumber kebenaran (dipakai SQLite & Supabase).
 // Prinsip: disetujui ≠ diterima fisik. Hanya aksi penerimaan yang menambah jumlah diterima.
 import type { SubmissionStatus } from "./types";
+import { fmtQty } from "./item-status";
 
 export type SubmissionAction =
   | "advance" // satu tombol: maju ke tahap berikutnya sesuai status saat ini
@@ -106,4 +107,23 @@ export function statusHint(status: SubmissionStatus): string {
     case "rejected": return "Ditolak — bisa disetujui kembali bila diperlukan.";
     case "done": return "Sudah diterima fisik dan terverifikasi panitia.";
   }
+}
+
+/**
+ * Catatan audit untuk penghapusan pengajuan ditolak.
+ *
+ * Dulu hanya "Dihapus permanen dari daftar ditolak oleh panitia." — setelah
+ * barisnya hilang tidak ada cara mengetahui SIAPA yang dihapus. Sekarang nama,
+ * kebutuhan, dan jumlahnya ikut tercatat sehingga jejaknya tetap bermakna.
+ * Format ini dipakai SQLite; RPC Supabase memakai format yang sama.
+ */
+export function describePurge(
+  nickname: string,
+  itemName: string,
+  qty: number | null,
+  qtyLabel: string,
+  unit: string
+): string {
+  const jumlah = qty != null ? `${fmtQty(qty)}${unit ? ` ${unit}` : ""}` : String(qtyLabel ?? "").trim();
+  return `Dihapus permanen (ditolak): "${nickname}" pada "${itemName}"${jumlah ? ` — ${jumlah}` : ""}.`.slice(0, 300);
 }

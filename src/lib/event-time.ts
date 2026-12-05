@@ -104,3 +104,51 @@ export function countdownLabel(target: Date, now = new Date()): string {
   if (c.minutes > 0) return `${c.minutes} menit lagi`;
   return "sebentar lagi";
 }
+
+/**
+ * Baca timestamp aplikasi jadi waktu absolut.
+ *
+ * Bentuk penyimpanan: "YYYY-MM-DD HH:MM:SS" dalam UTC (SQLite & hasil normTs
+ * Supabase), atau ISO berzona. Tanggal saja ("YYYY-MM-DD") dibaca sebagai awal
+ * hari WIB — bukan UTC — supaya tidak mundur sehari saat ditampilkan.
+ */
+export function parseAppTimestamp(v: string | null | undefined): Date | null {
+  const raw = String(v ?? "").trim();
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return new Date(`${raw}T00:00:00${WIB_OFFSET}`);
+  const tanpaZona = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?(\.\d+)?$/.test(raw);
+  const d = new Date(tanpaZona ? `${raw.replace(" ", "T")}Z` : raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** "5 Desember 2026" / "5 Des 2026" dalam WIB. "-" bila kosong/rusak. */
+export function formatWIBDate(v: string | null | undefined, short = false): string {
+  const d = parseAppTimestamp(v);
+  if (!d) return "-";
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: short ? "short" : "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+}
+
+/** "5 Desember 2026 pukul 20.13 WIB" — selalu WIB, apa pun zona server. */
+export function formatWIBDateTime(v: string | Date | null | undefined): string {
+  const d = v instanceof Date ? v : parseAppTimestamp(v);
+  if (!d) return "-";
+  return `${d.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB`;
+}
+
+/** "2026-12-05" menurut WIB — untuk nama berkas arsip. */
+export function wibDateKey(v: string | Date | null | undefined): string {
+  const d = v instanceof Date ? v : parseAppTimestamp(v);
+  if (!d) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+  return parts;
+}
