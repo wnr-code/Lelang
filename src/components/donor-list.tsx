@@ -9,17 +9,18 @@ import type { ItemDonor } from "@/lib/types";
 /**
  * Daftar donatur/patungan pada kartu lelang publik.
  *
- * Kartu grid 2 kolom di HP hanya selebar ±150 px, jadi menempelkan semua nama
- * membuat kartu sangat tinggi dan tidak seragam. Sekarang kartu menampilkan
- * maksimal 2 kontributor UTUH (nama + jumlah/keterangan komitmen, tanpa
- * dipotong), sisanya lewat tombol "Lihat semua" yang membuka bottom sheet —
- * pola yang sama dengan chip Catatan dan tombol bantu.
+ * Kartu grid 2 kolom di HP hanya selebar ±150 px, jadi menempelkan banyak nama
+ * membuat kartu sangat tinggi dan tidak seragam. Kartu cukup menampilkan SATU
+ * nama: penanggung jawab (PJ) kebutuhan itu, utuh beserta jumlah/keterangan
+ * komitmennya. Semua donatur lain lewat tombol "Lihat semua" yang membuka
+ * bottom sheet — pola yang sama dengan chip Catatan dan tombol bantu.
  *
- * Urutan donors sudah PJ lebih dulu (lihat computeItemsWithStatus), jadi
- * penanggung jawab tetap terlihat di kartu walau daftar diringkas.
+ * PJ dipilih eksplisit dari data (is_pic), bukan sekadar urutan pertama, jadi
+ * tetap benar walau urutan donors berubah. Bila belum ada PJ, yang tampil
+ * kontributor pertama supaya kartu tidak kosong.
  * Tidak ada nomor WhatsApp di sini: data publik hanya nama + komitmen.
  */
-const INLINE_LIMIT = 2;
+const INLINE_LIMIT = 1;
 
 export function DonorList({
   itemName,
@@ -34,14 +35,17 @@ export function DonorList({
   /** Jumlah ORANG unik (bisa lebih kecil dari jumlah catatan kesediaan). */
   donorCount: number;
   targetLabel?: string;
-  /** Berapa kontributor yang tampil langsung di kartu (2–3). */
+  /** Berapa nama yang tampil langsung di kartu. Bawaan 1: PJ saja. */
   limit?: number;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (!donors || donors.length === 0) return null;
 
-  const shown = donors.slice(0, Math.max(1, limit));
+  // PJ lebih dulu: kartu hanya menampilkan satu nama, dan itu harus PJ-nya.
+  const utama = donors.find((d) => d.is_pic) ?? donors[0];
+  const urut = [utama, ...donors.filter((d) => d !== utama)];
+  const shown = urut.slice(0, Math.max(1, limit));
   const hidden = donors.length - shown.length;
   const receivedCount = donors.filter((d) => d.received).length;
   const title = donorCount > 1 ? `Patungan · ${donorCount} orang` : "Donatur";
