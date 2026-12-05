@@ -40,7 +40,9 @@ import {
 import { isWorkerd } from "./storage";
 import { SUBMISSION_DECISIONS, SURPLUS_DECISION_LABEL } from "./types";
 import type { SubmissionStatus, SurplusDecision, ItemCategory, ProposalStatus } from "./types";
-import { transitionSubmission, setFulfillmentReceived, deleteFulfillmentConsistent } from "./submission-mutations";
+import { transitionSubmission, setFulfillmentReceived, deleteFulfillmentConsistent, purgeRejectedSubmissions } from "./submission-mutations";
+import { archiveReason } from "./event-archive";
+import { getAllEvents } from "./queries";
 import { parseFulfillmentEdit, parseSubmissionEdit, describeEdit, fulfillmentChanges, submissionChanges } from "./donor-edit";
 import { updateFulfillmentConsistent, updateSubmissionConsistent, getFulfillmentById, getSubmissionById, getItemEvent } from "./donor-mutations";
 import { decisionToAction } from "./submission-flow";
@@ -680,6 +682,30 @@ export async function decideSubmissionAction(id: number, decision: SubmissionSta
   const r = await transitionSubmission(id, action, note);
   revalidateAll();
   return r;
+}
+
+/**
+ * Hapus permanen SEMUA pengajuan berstatus "Ditolak" pada cakupan yang sedang
+ * dibuka panitia (aktif atau arsip, dan satu kegiatan bila sedang difilter).
+ *
+ * Cakupan dihitung ulang di server dari data kegiatan — bukan dari angka yang
+ * dikirim browser — supaya tombol tidak bisa dipakai menghapus di luar layar
+ * yang sedang dilihat. Pengajuan yang masih tercatat diterima fisik dilewati.
+ */
+export async function purgeRejectedSubmissionsAction(scope: "aktif" | "arsip", eventId?: number): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (scope !== "aktif" && scope !== "arsip") return fail("Cakupan tidak valid. Muat ulang halaman.");
+  if (eventId != null && !validId(eventId)) return fail("Kegiatan tidak valid. Muat ulang halaman.");
+  const events = await getAllEvents();
+  const now = new Date();
+  const wantArchive = scope === "arsip";
+  const scoped = events.filter((e) => (archiveReason(e, now) != null) === wantArchive);
+  const targets = eventId != null ? scoped.filter((e) => e.id === Number(eventId)) : scoped;
+  if (targets.length === 0) return ok("Tidak ada pengajuan ditolak pada cakupan ini.");
+  const r = await purgeRejectedSubmissions(targets.map((e) => e.id));
+  revalidateAll();
+  if (!r.ok) return r;
+  return ok(r.message);
 }
 
 /** Satu tombol: majukan status pengajuan ke tahap berikutnya di tempat (tanpa pindah tab). */

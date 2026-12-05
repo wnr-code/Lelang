@@ -4,6 +4,7 @@ import { isPanitia } from "@/lib/auth";
 import { getSubmissions, getAllEvents } from "@/lib/queries";
 import { SubmissionCard } from "@/components/panitia-submissions";
 import { SubmissionFilters } from "@/components/submission-filters";
+import { PurgeRejectedButton } from "@/components/purge-rejected";
 import { ArchiveNoticeCard, ArchiveBanner, ArchivedSubmissionCard, ArsipGroupBadge } from "@/components/pengajuan-arsip";
 import { EmptyState, formatDate } from "@/components/ui";
 import { archiveReason, archiveReasonLabel, NEEDS_ACTION } from "@/lib/event-archive";
@@ -59,6 +60,10 @@ export default async function PengajuanPage({
   }, {});
   const filters = FILTERS.map((f) => ({ ...f, count: f.key === "all" ? inScope.length : counts[f.key] ?? 0 }));
   const pendingCount = counts.pending ?? 0;
+  // Jumlah ditolak pada cakupan yang sedang dilihat (sebelum saringan status),
+  // jadi tombol sampah tetap terlihat walau tab yang dibuka bukan "Ditolak".
+  const rejectedCount = inScope.filter((s) => s.status === "rejected").length;
+  const eventTitle = eventId ? events.find((e) => e.id === eventId)?.title ?? "" : "";
 
   // Ringkasan lintas cakupan (tanpa filter) untuk saklar dan kartu arsip.
   const archivedAll = all.filter((s) => isArchived(s.event_id));
@@ -74,16 +79,19 @@ export default async function PengajuanPage({
 
   return (
     <div>
-      <div className="mb-4">
-        <h1 className="text-xl font-extrabold text-ink">{wantArchive ? "Pengajuan Arsip" : "Kelola Pengajuan"}</h1>
-        <p className="mt-0.5 text-sm text-stone-500">
-          {wantArchive
-            ? "Kegiatan yang sudah lewat atau diarsipkan. Dipisah dari dasbor aktif."
-            : `${pendingCount > 0 ? `${pendingCount} menunggu konfirmasi.` : "Tidak ada yang menunggu."} Satu tombol memajukan status — kartu tetap di sini.`}
-        </p>
-        <p className="mt-1 text-[12px] text-stone-400">
-          Disetujui ≠ diterima fisik. Jumlah diterima hanya bertambah saat ditandai diterima.
-        </p>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-extrabold text-ink">{wantArchive ? "Pengajuan Arsip" : "Kelola Pengajuan"}</h1>
+          <p className="mt-0.5 text-sm text-stone-500">
+            {wantArchive
+              ? "Kegiatan yang sudah lewat atau diarsipkan. Dipisah dari dasbor aktif."
+              : `${pendingCount > 0 ? `${pendingCount} menunggu konfirmasi.` : "Tidak ada yang menunggu."} Satu tombol memajukan status — kartu tetap di sini.`}
+          </p>
+          <p className="mt-1 text-[12px] text-stone-400">
+            Disetujui ≠ diterima fisik. Jumlah diterima hanya bertambah saat ditandai diterima.
+          </p>
+        </div>
+        <PurgeRejectedButton count={rejectedCount} scope={scope} eventId={eventId} eventTitle={eventTitle} />
       </div>
 
       <SubmissionFilters

@@ -137,6 +137,78 @@ export async function setFulfillmentReceived(id: number, received: boolean): Pro
   return ok(received ? "Barang ditandai diterima." : "Tanda diterima dibatalkan.");
 }
 
+// ---------- Hapus massal pengajuan DITOLAK ----------
+
+export type PurgeResult =
+  | { ok: true; deleted: number; skipped: number; message: string }
+  | { ok: false; error: string };
+
+/**
+ * Hapus permanen semua pengajuan berstatus "rejected" pada kegiatan yang dikirim.
+ *
+ * Pengaman:
+ * - HANYA status rejected yang disentuh; pending/approved/done tidak pernah ikut.
+ * - Bila masih ada catatan pemenuhan yang menempel (data lama), catatan itu ikut
+ *   dihapus supaya tidak menjadi yatim — KECUALI bila sudah ditandai diterima
+ *   fisik: yang seperti itu DILEWATI, bukan dihapus, karena barangnya nyata ada.
+ * - Jejak audit ditulis sebelum baris dihapus (status_logs tidak ber-FK).
+ * - SQLite: satu transaksi. Supabase: RPC atomik.
+ */
+export async function purgeRejectedSubmissions(eventIds: number[]): Promise<PurgeResult> {
+  const ids = [...new Set(eventIds.filter((n) => Number.isInteger(n) && n > 0))];
+  if (ids.length === 0) return { ok: true, deleted: 0, skipped: 0, message: "Tidak ada pengajuan ditolak pada cakupan ini." };
+  if (isSupabaseConfigured()) return sbPurgeRejected(ids);
+  return sqlitePurgeRejected(ids);
+}
+
+function purgeMessage(deleted: number, skipped: number): string {
+  if (deleted === 0 && skipped === 0) return "Tidak ada pengajuan ditolak untuk dihapus.";
+  const base = deleted > 0 ? `${deleted} pengajuan ditolak dihapus permanen.` : "Tidak ada yang dihapus.";
+  return skipped > 0 ? `${base} ${skipped} dilewati karena masih tercatat diterima fisik.` : base;
+}
+
+async function sbPurgeRejected(ids: number[]): Promise<PurgeResult> {
+  const { data, error } = await getSupabase().rpc("panitia_purge_rejected", { p_event_ids: ids });
+  throwIfError(error, "purgeRejectedSubmissions");
+  const r = data as { ok?: boolean; error?: string; deleted?: number; skipped?: number } | null;
+  if (!r?.ok) return { ok: false, error: r?.error || "Gagal menghapus pengajuan ditolak." };
+  const deleted = Number(r.deleted ?? 0);
+  const skipped = Number(r.skipped ?? 0);
+  return { ok: true, deleted, skipped, message: purgeMessage(deleted, skipped) };
+}
+
+async function sqlitePurgeRejected(ids: number[]): Promise<PurgeResult> {
+  const { getDb } = await loadSqliteDb();
+  const db = getDb();
+  const marks = ids.map(() => "?").join(",");
+  let deleted = 0;
+  let skipped = 0;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const rows = db.prepare(`SELECT id FROM submissions WHERE status='rejected' AND event_id IN (${marks}) ORDER BY id`).all(...ids) as { id: number }[];
+    const findFul = db.prepare("SELECT id, received FROM fulfillments WHERE submission_id=?");
+    const delFul = db.prepare("DELETE FROM fulfillments WHERE id=?");
+    const log = db.prepare("INSERT INTO status_logs (entity_type,entity_id,status,note,actor) VALUES ('submission',?,'rejected',?,'panitia')");
+    const delSub = db.prepare("DELETE FROM submissions WHERE id=? AND status='rejected'");
+    for (const row of rows) {
+      const f = findFul.get(row.id) as { id: number; received: number } | undefined;
+      if (f && f.received) { skipped += 1; continue; }
+      // Induk dulu dengan penjaga status: bila baris sudah bukan "rejected"
+      // (disetujui panitia lain), tidak ada anak/log yang ikut terhapus.
+      const r = delSub.run(row.id);
+      if (Number(r.changes) === 0) { skipped += 1; continue; }
+      if (f) delFul.run(f.id);
+      log.run(row.id, "Dihapus permanen dari daftar ditolak oleh panitia.");
+      deleted += 1;
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw e;
+  }
+  return { ok: true, deleted, skipped, message: purgeMessage(deleted, skipped) };
+}
+
 // ---------- Hapus catatan pemenuhan (jaga konsistensi status pengajuan) ----------
 
 export async function deleteFulfillmentConsistent(id: number): Promise<MutResult> {
