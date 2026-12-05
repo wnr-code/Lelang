@@ -8,7 +8,7 @@ import {
 import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction, setFulfillmentQtyAction } from "@/lib/actions";
 import { ITEM_CATEGORY_LABEL, ITEM_STATUS_LABEL, type ItemWithStatus, type FulfillmentWithContact } from "@/lib/types";
 import { ItemStatusChip, CommitBar } from "@/components/ui";
-import { fmtQty } from "@/lib/item-status";
+import { fmtQty, fulfillmentQtyLabel, staleQtyLabel } from "@/lib/item-status";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
 import { useAction } from "@/components/use-action";
 import { PjLabel } from "@/components/pj-label";
@@ -234,7 +234,8 @@ export function GoodsItemCard({
         )}
         {sorted.map((f) => {
           const received = f.received === 1;
-          const qtyText = f.qty_label || (f.qty != null ? `${fmtQty(f.qty)}${item.unit ? " " + item.unit : ""}` : "");
+          const qtyText = fulfillmentQtyLabel(f, item.unit);
+          const labelLama = staleQtyLabel(f, item.unit);
           const waMsg = followUpMessage({ name: f.person_name, itemName: item.name, qty: qtyText, eventTitle, purpose: "penyerahan" });
           return (
             <div
@@ -253,6 +254,7 @@ export function GoodsItemCard({
                   </p>
                   <p className="mt-0.5 text-[12px] font-semibold text-stone-500">
                     {qtyText || "Jumlah tidak dicatat"}
+                    {labelLama && <span className="font-normal text-stone-400"> (semula ditulis: {labelLama})</span>}
                     {f.note ? <span className="font-normal text-stone-400"> · {f.note}</span> : null}
                   </p>
                   <p className={`mt-0.5 text-[11px] font-bold ${received ? "text-emerald-700" : "text-amber-700"}`}>

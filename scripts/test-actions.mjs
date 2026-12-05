@@ -1755,6 +1755,88 @@ console.log("== Catatan item tersimpan & terbaca kembali (SQLite) ==");
   check("item uji dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.id === uji.id));
 }
 
+console.log("== Jumlah tercatat mengalahkan label janji yang berbeda ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const IS = await import("../src/lib/item-status.ts");
+  const L = IS.fulfillmentQtyLabel;
+  const S = IS.staleQtyLabel;
+
+  // Kasus nyata produksi: baner diajukan "2", yang dibuat & dipasang 1.
+  const baner = { qty: 1, qty_label: "2" };
+  check("baner: jumlah tercatat menang atas label", L(baner, "Baner") === "1 Baner");
+  check("baner: label lama dilaporkan untuk panitia", S(baner, "Baner") === "2");
+
+  // Label yang angkanya cocok & membawa keterangan harus DIPERTAHANKAN.
+  check("merek tetap tampil (1 Pak Esse)", L({ qty: 1, qty_label: "1 Pak Esse" }, "Pak") === "1 Pak Esse");
+  check("merek tetap tampil (4 Pak Samsu)", L({ qty: 4, qty_label: "4 Pak Samsu" }, "Pak") === "4 Pak Samsu");
+  check("ukuran tetap tampil (5 Tabung 3 Kg)", L({ qty: 5, qty_label: "5 Tabung 3 Kg" }, "Tabung") === "5 Tabung 3 Kg");
+  check("ribuan Indonesia tetap tampil", L({ qty: 1000, qty_label: "1.000 Pcs" }, "Pcs") === "1.000 Pcs");
+  check("label cocok tidak dianggap basi", S({ qty: 1, qty_label: "1 Pak Esse" }, "Pak") === "");
+
+  // Bantuan tanpa angka: label satu-satunya keterangan.
+  check("tanpa angka: label dipakai apa adanya", L({ qty: null, qty_label: "Team Randegan" }, "Team") === "Team Randegan");
+  check("tanpa angka: tidak ada label basi", S({ qty: null, qty_label: "Team Randegan" }, "Team") === "");
+  check("label tanpa angka tidak dianggap bertentangan", L({ qty: 100, qty_label: "K" }, "Kg") === "K");
+  check("label kosong -> jumlah tercatat", L({ qty: 1, qty_label: "" }, "Baner") === "1 Baner");
+  check("label kosong & tanpa angka -> kosong", L({ qty: null, qty_label: "  " }, "Kg") === "");
+  check("satuan kosong tetap rapi", L({ qty: 2, qty_label: "5" }, "") === "2");
+  check("desimal dibulatkan rapi", L({ qty: 1.5, qty_label: "3" }, "Kg") === "1.5 Kg");
+
+  // Kartu publik memakai helper yang sama.
+  const rows = IS.computeItemsWithStatus(
+    [{ id: 1, event_id: 1, kind: "barang", category: "barang", name: "Baner", target_qty: 1, target_label: "1", unit: "Baner", note: "", sort_order: 0, is_open: 1, created_at: "" }],
+    [{ id: 1, item_id: 1, submission_id: 1, person_name: "AEP", qty: 1, qty_label: "2", note: "", received: 1, received_at: "2026-12-05 08:21:04", is_pic: 1, created_at: "" }],
+    []
+  );
+  check("kartu: donatur menulis jumlah tercatat", rows[0].donors[0].qty_label === "1 Baner");
+  check("kartu: progres tetap 1 Baner", rows[0].received_label === "1 Baner");
+  check("kartu: angka donatur & progres tidak bertentangan", rows[0].donors[0].qty_label === rows[0].received_label);
+  check("kartu: status terpenuhi", rows[0].status === "fulfilled");
+
+  // Satu sumber untuk kartu, panel panitia, dan pesan WhatsApp.
+  const goods = rd("src/components/panitia-goods.tsx");
+  check("panel panitia memakai helper yang sama", goods.includes("const qtyText = fulfillmentQtyLabel(f, item.unit)"));
+  check("panel panitia menampilkan label semula", goods.includes("(semula ditulis: {labelLama})"));
+  check("pesan WA ikut jumlah yang benar", goods.includes("qty: qtyText"));
+  const lacak = rd("src/app/lacak/[code]/page.tsx");
+  check("resi menampilkan jumlah diterima panitia", lacak.includes('label="Diterima panitia"') && lacak.includes("fulfillmentQtyLabel("));
+  check("resi hanya bila benar-benar diterima", lacak.includes("sub.received_flag === 1"));
+  check("SQLite resi membawa jumlah diterima", rd("src/lib/queries.ts").includes("AS received_qty"));
+  const sq = rd("src/lib/supabase-queries.ts");
+  check("Supabase resi membawa jumlah diterima", sq.includes("received_qty:") && sq.includes("received_flag:"));
+  check("Supabase tidak lagi membatasi ke is_pic saja", sq.includes('.select("person_name, is_pic, qty, qty_label, received")'));
+}
+
+console.log("== Resi: jumlah diterima vs janji awal (SQLite) ==");
+{
+  const A = await import("../src/lib/actions.ts");
+  const Q = await import("../src/lib/queries.ts");
+  const ev = (await Q.getActiveEvents())[0];
+  await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Baner", target_label: "1 Baner", unit: "Baner", category: "barang" }));
+  const item = (await Q.getItemsWithStatus(ev.id)).find((i) => i.name === "Uji Baner");
+  // Anggota menjanjikan "2" lewat label teks.
+  const sub = await A.submitHelpAction(null, fd({ item_id: item.id, nickname: "Penguji Baner", contact: "081234567899", qty: 2, unit: "Baner" }));
+  check("pengajuan baner terkirim", sub.ok === true);
+  await A.decideSubmissionAction(sub.id, "approved", "");
+  await A.decideSubmissionAction(sub.id, "done", "");
+  const f = (await Q.getFulfillments(item.id))[0];
+  // Panitia mencatat jumlah nyata = 1 (yang dibuat & dipasang).
+  const catat = await A.setFulfillmentQtyAction(f.id, "1");
+  check("panitia mencatat jumlah nyata 1", catat.ok === true);
+  const tracked = await Q.getSubmissionByCode(sub.code);
+  check("resi: janji awal tetap terlihat", tracked.qty_label === "2 Baner" || tracked.qty_label === "2");
+  check("resi: jumlah diterima = 1", tracked.received_qty === 1);
+  check("resi: ditandai sudah diterima", tracked.received_flag === 1);
+  const rows = await Q.getItemsWithStatus(ev.id);
+  const uji = rows.find((i) => i.id === item.id);
+  check("kartu: donatur & progres sama-sama 1 Baner", uji.donors[0].qty_label === "1 Baner" && uji.received_label === "1 Baner");
+  check("kartu: terpenuhi walau janji awal 2", uji.status === "fulfilled");
+  await A.deleteItemAction(item.id);
+  check("item uji dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.id === item.id));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));

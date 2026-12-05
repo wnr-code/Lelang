@@ -1,6 +1,7 @@
 // Helper murni (tanpa backend) untuk menghitung status kebutuhan.
 // Dipakai oleh jalur SQLite maupun Supabase agar logika status konsisten.
 import type { ItemRow, ItemWithStatus, ItemStatus, FulfillmentRow, SubmissionRow } from "./types";
+import { parseTargetQty } from "./qty";
 
 /**
  * Status kebutuhan. `receivedCount` = jumlah catatan yang sudah diterima fisik.
@@ -53,6 +54,45 @@ export function itemPercents(item: ItemWithStatus): { committed: number; receive
     committed: item.donor_count > 0 ? 100 : 0,
     received: item.received_count > 0 ? 100 : 0,
   };
+}
+
+/**
+ * Jumlah yang ditampilkan untuk satu penyerahan.
+ *
+ * `qty_label` adalah teks kesediaan awal dari anggota (mis. "2", "1 Pak Esse",
+ * "Team Randegan"), sedangkan `qty` adalah jumlah yang DICATAT PANITIA setelah
+ * barang benar-benar diterima. Keduanya bisa berbeda: contoh nyata, baner
+ * diajukan dengan label "2" tetapi yang dibuat & dipasang hanya 1, sehingga
+ * panitia mencatat qty = 1.
+ *
+ * Dulu label selalu menang, jadi kartu menulis "2" padahal progres menghitung
+ * "1 Baner" — dan pesan follow up WhatsApp ikut menyebut jumlah yang salah.
+ * Sekarang: bila angka pada label bertentangan dengan jumlah tercatat, jumlah
+ * tercatat yang dipakai. Label yang membawa keterangan tambahan (merek, ukuran)
+ * tetap dipertahankan karena angkanya cocok.
+ */
+export function fulfillmentQtyLabel(
+  f: Pick<FulfillmentRow, "qty" | "qty_label">,
+  unit: string
+): string {
+  const tercatat = f.qty != null ? `${fmtQty(f.qty)}${unit ? ` ${unit}` : ""}` : "";
+  const label = String(f.qty_label ?? "").trim();
+  if (!label) return tercatat;
+  if (f.qty == null) return label; // bantuan tanpa angka: label satu-satunya keterangan
+  const angkaLabel = parseTargetQty(label);
+  if (angkaLabel != null && angkaLabel !== f.qty) return tercatat;
+  return label;
+}
+
+/** Label asli bila berbeda dari jumlah tercatat — untuk keterangan kecil panitia. */
+export function staleQtyLabel(
+  f: Pick<FulfillmentRow, "qty" | "qty_label">,
+  unit: string
+): string {
+  const label = String(f.qty_label ?? "").trim();
+  if (!label || f.qty == null) return "";
+  const angkaLabel = parseTargetQty(label);
+  return angkaLabel != null && angkaLabel !== f.qty ? label : "";
 }
 
 export function fmtQty(n: number): string {
@@ -171,7 +211,7 @@ export function computeItemsWithStatus(
       .sort((a, b) => (b.is_pic - a.is_pic) || (b.received - a.received) || a.id - b.id)
       .map((f) => ({
         name: f.person_name,
-        qty_label: f.qty_label || (f.qty != null ? `${fmtQty(f.qty)}${unitStr}` : ""),
+        qty_label: fulfillmentQtyLabel(f, item.unit),
         received: !!f.received,
         is_pic: !!f.is_pic,
       }));

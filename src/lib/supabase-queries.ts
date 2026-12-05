@@ -301,6 +301,10 @@ export type SubmissionTracked = SubmissionRow & {
   event_slug: string;
   event_status: string;
   pic_name: string;
+  /** Jumlah yang benar-benar dicatat panitia saat menerima (bukan janji awal). */
+  received_qty: number | null;
+  received_qty_label: string;
+  received_flag: number;
 };
 
 export async function sbGetSubmissionByCode(code: string): Promise<SubmissionTracked | undefined> {
@@ -316,14 +320,16 @@ export async function sbGetSubmissionByCode(code: string): Promise<SubmissionTra
   const item = (r.items ?? {}) as Raw;
   const event = (r.events ?? {}) as Raw;
   const base = mapSubmission(r);
-  const { data: picData, error: picErr } = await sb
+  // Satu pengajuan punya tepat satu catatan pemenuhan. Diambil utuh supaya resi
+  // bisa menunjukkan jumlah yang benar-benar diterima, bukan hanya janji awal.
+  const { data: fulData, error: fulErr } = await sb
     .from(TABLES.fulfillments)
-    .select("person_name")
+    .select("person_name, is_pic, qty, qty_label, received")
     .eq("submission_id", base.id)
-    .eq("is_pic", true)
     .limit(1)
     .maybeSingle();
-  throwIfError(picErr, "getSubmissionByCode(pic)");
+  throwIfError(fulErr, "getSubmissionByCode(fulfillment)");
+  const ful = (fulData ?? null) as Raw | null;
   return {
     ...base,
     item_name: String(item.name ?? ""),
@@ -334,7 +340,10 @@ export async function sbGetSubmissionByCode(code: string): Promise<SubmissionTra
     event_title: String(event.title ?? ""),
     event_slug: String(event.slug ?? ""),
     event_status: String(event.status ?? ""),
-    pic_name: picData ? String((picData as Raw).person_name ?? "") : "",
+    pic_name: ful && ful.is_pic ? String(ful.person_name ?? "") : "",
+    received_qty: ful && ful.qty != null ? Number(ful.qty) : null,
+    received_qty_label: ful ? String(ful.qty_label ?? "") : "",
+    received_flag: ful && ful.received ? 1 : 0,
   };
 }
 
