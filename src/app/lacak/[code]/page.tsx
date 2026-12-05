@@ -7,6 +7,7 @@ import { StatusTimeline } from "@/components/status-timeline";
 import { getSubmissionByCode, getProposalByCode } from "@/lib/queries";
 import { getStatusLogs } from "@/lib/status-log";
 import { SUBMISSION_STATUS_LABEL, PROPOSAL_STATUS_LABEL, ITEM_CATEGORY_LABEL } from "@/lib/types";
+import { fulfillmentQtyLabel } from "@/lib/item-status";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,12 @@ function SubmissionBody({ sub }: { sub: NonNullable<Awaited<ReturnType<typeof ge
         <Row label="Kegiatan" value={sub.event_title} />
         <Row label={sub.item_kind === "tenaga" ? "Jenis bantuan" : "Barang"} value={sub.item_name} />
         <Row label="Kesediaanmu" value={sub.qty_label || "Secukupnya"} />
+        {sub.received_flag === 1 && (
+          <Row
+            label="Diterima panitia"
+            value={fulfillmentQtyLabel({ qty: sub.received_qty, qty_label: sub.received_qty_label }, sub.item_unit) || "Sudah diterima"}
+          />
+        )}
         {(sub.unit || sub.item_unit) && <Row label="Satuan" value={sub.unit || sub.item_unit} />}
         {sub.item_note?.trim() && <Row label="Catatan panitia" value={sub.item_note} />}
         {sub.availability && <Row label="Waktu tersedia" value={sub.availability} />}
