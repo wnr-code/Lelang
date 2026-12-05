@@ -2787,6 +2787,42 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("riwayat hanya untuk server", migN.includes("revoke all on public.notify_log from public, anon, authenticated") && migN.includes("grant select, insert on public.notify_log to service_role"));
 }
 
+console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const home = rd("src/app/page.tsx");
+  const carousel = rd("src/components/event-carousel.tsx");
+  const css = rd("src/app/globals.css");
+
+  // --- Banner header elegan & tombol ---
+  check("baris CIGATAS · Korwil dihapus dari banner", !home.includes("CIGATAS · Korwil Cigatas"));
+  check("tombol diganti Tentang", home.includes("Tentang <ChevronRight") && !home.includes("Korwil Cigatas <ChevronRight"));
+  check("tombol tetap menuju halaman tentang", home.includes('href="/tentang"'));
+  check("tombol berbagi tetap ada", home.includes('<ShareBanner url="/" label="Bagikan"'));
+  check("palu banner beranimasi", home.includes("<AnimatedGavel") && home.includes('from "@/components/animated-gavel"'));
+  check("palu banner tidak lagi gambar diam", !home.includes('src="/images/gavel.webp"\n                  alt=""'));
+
+  // --- Jarak tombol dengan kartu acara ---
+  check("kartu acara tidak lagi menempel absolut", !home.includes("absolute inset-x-4 bottom-3"));
+  check("kartu acara mengalir dengan jarak lega", home.includes('className="mt-7 flex items-center gap-3 rounded-2xl bg-white/95'));
+  check("banner tidak lagi memakai tinggi paksa", !home.includes("min-h-[344px]") && !home.includes("pb-20"));
+  check("baris tombol punya jarak antar tombol", home.includes('mt-4 flex flex-wrap items-center gap-2.5'));
+
+  // --- Pita acara berjalan walau satu acara ---
+  check("keyframes pita acara benar-benar ada", css.includes("@keyframes cigatasMarquee") && css.includes("translateX(-50%)"));
+  check("pita tidak lagi bersyarat lebih dari satu", !carousel.includes("events.length > 1 ?"));
+  check("acara tunggal digandakan agar pita penuh", carousel.includes("MIN_CARDS") && carousel.includes("Math.ceil(MIN_CARDS / events.length)"));
+  check("loop digandakan dua kali agar sambungan mulus", carousel.includes("const loop = [...base, ...base]"));
+  check("animasi selalu dipasang", carousel.includes("animation: `cigatasMarquee ${duration}s linear infinite`"));
+  check("kecepatan pita tetap", carousel.includes("(base.length * CARD_STEP) / 40"));
+  check("pita berhenti saat disentuh", carousel.includes("onTouchStart={holdBriefly}") && carousel.includes("animationPlayState"));
+  check("pita berhenti saat hover & fokus", carousel.includes("onMouseEnter") && carousel.includes("onFocusCapture"));
+  check("pita hormati kurangi animasi", carousel.includes("prefers-reduced-motion: reduce") && carousel.includes("!reduced && !paused"));
+  check("duplikat tidak mengganggu keyboard", carousel.includes("tabIndex={duplicate ? -1 : 0}") && carousel.includes("aria-hidden={duplicate || undefined}"));
+  check("tepi pudar mengikuti latar halaman", carousel.includes("from-[#f7fcf8]"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
