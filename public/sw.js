@@ -1,4 +1,4 @@
-/* Service Worker Lelang Kebaikan Cigatas — push notification Android + aksi Hadir/Tidak. */
+/* Service Worker Lelang Kebaikan Cigatas — push Android: aktivitas lelang + RSVP acara. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
@@ -20,8 +20,11 @@ self.addEventListener("push", (event) => {
     data = { body: event.data ? event.data.text() : "" };
   }
   const title = data.title || "Lelang Kebaikan Cigatas";
+  const isActivity = data.type === "activity";
   const hasEvent = Boolean(data.eventId);
-  const askRsvp = hasEvent && data.askRsvp !== false;
+  // Tombol Hadir/Tidak hanya untuk pengingat acara. Kabar aktivitas lelang
+  // (ikut lelang, usulan, disetujui, terpenuhi) cukup dibuka — bukan RSVP.
+  const askRsvp = !isActivity && hasEvent && data.askRsvp !== false;
   const options = {
     body: data.body || "Ada informasi baru dari panitia.",
     icon: "/icon-192.png",
@@ -31,14 +34,18 @@ self.addEventListener("push", (event) => {
     renotify: true,
     requireInteraction: true,
     vibrate: [200, 100, 200],
-    data: { url: data.url || "/", eventId: data.eventId || null, type: data.type || "info" },
+    data: { url: data.url || "/", eventId: data.eventId || null, type: data.type || "info", kind: data.kind || null },
     actions: askRsvp
       ? [
           { action: "hadir", title: "✅ Hadir" },
           { action: "tidak", title: "🙏 Tidak" },
         ]
-      : [{ action: "buka", title: "Buka" }],
+      : [{ action: "buka", title: isActivity ? "Lihat Lelang" : "Buka" }],
   };
+  // Waktu aktivitas ikut ditampilkan Android (mis. 19:20:02 · Sabtu, 5 Desember 2026).
+  if (typeof data.timestamp === "number" && Number.isFinite(data.timestamp)) {
+    options.timestamp = data.timestamp;
+  }
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
@@ -89,6 +96,15 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 /* Langganan kedaluwarsa / diganti browser: daftar ulang otomatis. */
+/* Kunci VAPID base64url harus jadi Uint8Array; string mentah ditolak browser. */
+function vapidKeyBytes(base64url) {
+  const pad = "=".repeat((4 - (base64url.length % 4)) % 4);
+  const raw = atob((base64url + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
 self.addEventListener("pushsubscriptionchange", (event) => {
   event.waitUntil(
     (async () => {
@@ -97,7 +113,7 @@ self.addEventListener("pushsubscriptionchange", (event) => {
         const { publicKey } = await res.json();
         const sub = await self.registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: publicKey,
+          applicationServerKey: vapidKeyBytes(publicKey),
         });
         const nickname = await getNickname();
         await fetch("/api/push/subscribe", {

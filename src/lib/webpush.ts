@@ -114,6 +114,12 @@ export async function sendWebPush(sub: PushSubscriptionData, payload: unknown, k
   try {
     const body = await encryptPayload(sub, JSON.stringify(payload));
     const jwt = await vapidJwt(sub.endpoint, keys);
+    // Batas waktu: layanan push yang menggantung tidak boleh menahan aksi
+    // anggota/panitia (pengiriman kabar bersifat pelengkap).
+    const signal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(10_000)
+        : undefined;
     const res = await fetch(sub.endpoint, {
       method: "POST",
       headers: {
@@ -124,6 +130,7 @@ export async function sendWebPush(sub: PushSubscriptionData, payload: unknown, k
         Authorization: `vapid t=${jwt}, k=${keys.publicKey}`,
       },
       body: body as unknown as BodyInit,
+      signal,
     });
     return { ok: res.ok, status: res.status, gone: res.status === 404 || res.status === 410 };
   } catch (e) {

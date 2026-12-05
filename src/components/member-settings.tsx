@@ -6,9 +6,10 @@ import {
   UserRound, Phone, Save, Trash2, SearchCheck, Megaphone, Info, Archive, ShieldCheck, ChevronRight, Check,
 } from "lucide-react";
 import { NotificationSettings } from "@/components/notification-settings";
+import { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs";
 
-export const NICKNAME_KEY = "cigatas.nickname";
-export const CONTACT_KEY = "cigatas.contact";
+// Sumber kunci ada di lib agar onboarding/push tidak menarik seluruh layar ini.
+export { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs";
 
 const LINKS = [
   { href: "/lacak", title: "Lacak Bantuan Saya", desc: "Cek status dengan kode CGT-xxxxxx", icon: SearchCheck },

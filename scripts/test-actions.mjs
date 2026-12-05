@@ -2615,6 +2615,154 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   check("kegiatan uji laporan dibersihkan", !(await Q.getAllEvents()).some((e) => e.id === evLap.id));
 }
 
+console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const NT = await import("../src/lib/notify-types.ts");
+  const N = await import("../src/lib/notify.ts");
+  const ET = await import("../src/lib/event-time.ts");
+  const P = await import("../src/lib/push.ts");
+
+  // --- Format waktu persis seperti contoh layar Android ---
+  const contoh = new Date("2026-12-05T12:20:02Z"); // 19:20:02 WIB
+  check("jam WIB memakai titik dua + detik", ET.formatWIBClock(contoh) === "19:20:02");
+  check("jam pendek tanpa detik", ET.formatWIBClock(contoh, false) === "19:20");
+  check("hari + tanggal lengkap WIB", ET.formatWIBDayDate(contoh) === "Sabtu, 5 Desember 2026");
+  check("baris waktu notifikasi", ET.formatWIBStamp(contoh) === "19:20:02 · Sabtu, 5 Desember 2026");
+  check("waktu naive UTC dibaca sebagai UTC", ET.formatWIBStamp("2026-12-05 12:20:02") === "19:20:02 · Sabtu, 5 Desember 2026");
+  check("waktu kosong tidak melempar", ET.formatWIBStamp(null) === "-");
+
+  // --- Bentuk kabar sesuai contoh pengguna ---
+  const bid = N.buildActivityPayload("bid", { nickname: "Aep Saepuloh", itemName: "Tisu Makan & Tisu Halus", eventSlug: "liqo-akbar", refId: 77, at: contoh });
+  check("judul ikut lelang sesuai contoh", bid.title === "🎯 Aep Saepuloh Ikut Lelang Tisu Makan & Tisu Halus!");
+  check("isi ikut lelang = jam + tanggal WIB", bid.body === "19:20:02 · Sabtu, 5 Desember 2026");
+  check("kabar ikut lelang menuju kegiatan", bid.url === "/kegiatan/liqo-akbar");
+  check("kabar membawa timestamp Android", bid.timestamp === contoh.getTime());
+  check("jenis kabar ditandai activity", bid.type === "activity" && bid.kind === "bid");
+  check("tag kabar unik per kesediaan", bid.tag === "lelang-77");
+
+  const prop = N.buildActivityPayload("proposal", { nickname: "Zainal Arifin", itemName: "Air Mineral", qtyLabel: "10 Dus", refId: 12, at: new Date("2026-12-05T12:18:00Z") });
+  check("judul usulan sesuai contoh", prop.title === "📦 Pengajuan Item Baru dari Zainal Arifin");
+  check("isi usulan = item · jam WIB", prop.body === "Air Mineral 10 Dus · 19:18");
+  check("usulan menuju halaman panitia", prop.url === "/panitia/usulan");
+
+  const apr = N.buildActivityPayload("approved", { nickname: "Aep Saepuloh", itemName: "Tisu Makan", qtyLabel: "2 Pack", refId: 77, at: contoh });
+  check("judul kesediaan disetujui", apr.title === "✅ Kesediaan Aep Saepuloh Disetujui");
+  const aprItem = N.buildActivityPayload("approved", { nickname: "Zainal Arifin", itemName: "Air Mineral", refId: 12, source: "proposal", at: contoh });
+  check("judul item baru disetujui", aprItem.title === "✅ Item Baru Disetujui: Air Mineral");
+  check("tag usulan berbeda dari kesediaan", aprItem.tag !== apr.tag);
+
+  const ful = N.buildActivityPayload("fulfilled", { nickname: "Aep", itemName: "Air Mineral 10 Dus", eventSlug: "liqo-akbar", refId: 46, at: contoh });
+  check("judul item terpenuhi", ful.title === "🎉 Air Mineral 10 Dus Terpenuhi!");
+  check("kabar terpenuhi menuju rekap", ful.url === "/rekap/liqo-akbar");
+  check("tag terpenuhi per item", ful.tag === "penuhi-46");
+
+  const panjang = N.buildActivityPayload("bid", { nickname: "N".repeat(120), itemName: "I".repeat(200), at: contoh });
+  check("nama panjang dipotong", panjang.title.length < 130);
+  check("judul panjang memakai elipsis", panjang.title.includes("…"));
+
+  // --- Matriks sasaran: pengajuan item baru TIDAK ke anggota ---
+  check("ikut lelang → panitia & anggota", NT.ACTIVITY_AUDIENCE.bid.panitia && NT.ACTIVITY_AUDIENCE.bid.anggota);
+  check("pengajuan item baru → panitia saja", NT.ACTIVITY_AUDIENCE.proposal.panitia && !NT.ACTIVITY_AUDIENCE.proposal.anggota);
+  check("item disetujui → keduanya", NT.ACTIVITY_AUDIENCE.approved.panitia && NT.ACTIVITY_AUDIENCE.approved.anggota);
+  check("item terpenuhi → keduanya", NT.ACTIVITY_AUDIENCE.fulfilled.panitia && NT.ACTIVITY_AUDIENCE.fulfilled.anggota);
+  check("tabel panitia memakai matriks yang sama", NT.ACTIVITY_ROWS.length === 4 && NT.ACTIVITY_ROWS[1].anggota === false);
+
+  const subs = [
+    { id: 1, endpoint: "https://a/1", p256dh: "x", auth: "y", nickname: "Panitia", role: "panitia" },
+    { id: 2, endpoint: "https://a/2", p256dh: "x", auth: "y", nickname: "Aep", role: "anggota" },
+    { id: 3, endpoint: "https://a/3", p256dh: "x", auth: "y", nickname: "Zainal", role: "anggota" },
+  ];
+  check("usulan hanya ke perangkat panitia", N.audienceFor("proposal", subs).map((s) => s.id).join(",") === "1");
+  check("ikut lelang ke semua perangkat", N.audienceFor("bid", subs).length === 3);
+  check("disetujui ke semua perangkat", N.audienceFor("approved", subs).length === 3);
+  check("terpenuhi ke semua perangkat", N.audienceFor("fulfilled", subs).length === 3);
+  check("tanpa langganan tidak ada sasaran", N.audienceFor("bid", []).length === 0);
+
+  // --- Peran perangkat: default aman & tersimpan ---
+  await P.saveSubscription({ endpoint: "https://uji.example/anggota", keys: { p256dh: "k", auth: "a" } }, "Aep");
+  await P.saveSubscription({ endpoint: "https://uji.example/panitia", keys: { p256dh: "k", auth: "a" } }, "Panitia", "panitia");
+  const semua = await P.listSubscriptions();
+  check("langganan tanpa peran dianggap anggota", semua.find((s) => s.endpoint.endsWith("/anggota")).role === "anggota");
+  check("peran panitia tersimpan", semua.find((s) => s.endpoint.endsWith("/panitia")).role === "panitia");
+  check("saring peran panitia", (await P.listSubscriptions("panitia")).every((s) => s.role === "panitia"));
+  const hitung = await N.countSubscribers();
+  check("hitung perangkat per peran", hitung.panitia >= 1 && hitung.anggota >= 1);
+  await P.saveSubscription({ endpoint: "https://uji.example/panitia", keys: { p256dh: "k2", auth: "a2" } }, "Panitia", "anggota");
+  check("peran bisa turun saat sesi berakhir", (await P.listSubscriptions()).find((s) => s.endpoint.endsWith("/panitia")).role === "anggota");
+  await P.removeSubscription("https://uji.example/anggota");
+  await P.removeSubscription("https://uji.example/panitia");
+  check("langganan uji dibersihkan", !(await P.listSubscriptions()).some((s) => s.endpoint.includes("uji.example")));
+
+  // --- Riwayat pengiriman tercatat walau belum ada perangkat ---
+  const kosong = await N.dispatchActivity("bid", { nickname: "Uji Dispatcher", itemName: "Beras Uji", refId: 999991, at: contoh });
+  check("dispatcher tanpa perangkat tetap sukses", kosong.ok === true && kosong.sent === 0);
+  const riwayat = await N.getNotifyLog(5);
+  check("riwayat mencatat kabar terakhir", riwayat.some((r) => r.title.includes("Uji Dispatcher")));
+  check("riwayat memuat tag pencegah ganda", riwayat.every((r) => typeof r.tag === "string"));
+  check("riwayat terbaru lebih dulu", riwayat.length < 2 || riwayat[0].id > riwayat[1].id);
+
+  // --- Struktur: hook aktivitas, keamanan, dan PWA ---
+  const acts = rd("src/lib/actions.ts");
+  const notify = rd("src/lib/notify.ts");
+  const subRoute = rd("src/app/api/push/subscribe/route.ts");
+  const sw = rd("public/sw.js");
+  const onb = rd("src/components/pwa-onboarding.tsx");
+  const ilus = rd("src/components/auction-illustration.tsx");
+  const css = rd("src/app/globals.css");
+  const layout = rd("src/app/layout.tsx");
+  const panel = rd("src/components/panitia-push-panel.tsx");
+  const halNotif = rd("src/app/panitia/notifikasi/page.tsx");
+  const dbSrc = rd("src/lib/db.ts");
+  const migN = rd("supabase/migrations/20261205_notif_aktivitas.sql");
+  const pwaClient = rd("src/lib/pwa-client.ts");
+
+  check("ikut lelang memicu kabar (dua backend)", (acts.match(/notifyActivity\("bid"/g) || []).length === 2);
+  check("usulan item memicu kabar (dua backend)", (acts.match(/notifyActivity\("proposal"/g) || []).length === 2);
+  check("kesediaan disetujui memicu kabar", acts.includes('notifyActivity("approved"'));
+  check("usulan disetujui memicu kabar item", acts.includes("notifyProposalApproved(id, name)"));
+  check("penerimaan barang memeriksa terpenuhi", acts.includes("notifyItemIfFulfilled(f.item_id)") && acts.includes("notifyItemIfFulfilled(sub.item_id)"));
+  check("catat jumlah juga memeriksa terpenuhi", acts.includes("notifyItemIfFulfilled(row.item_id)"));
+  check("kabar tidak menggagalkan aksi utama", acts.includes('console.error("[actions] notifikasi aktivitas gagal"'));
+  check("dispatcher memakai rumus status publik", notify.includes('now.status !== "fulfilled"') && notify.includes("getItemsWithStatus"));
+  check("kabar ganda dicegah lewat tag", notify.includes("wasNotified(payload.tag)") && notify.includes("sent > 0"));
+  check("langganan mati dibersihkan", notify.includes("if (res.gone) await removeSubscription"));
+  check("dispatcher tidak memakai FCM", !notify.includes("fcm") && !notify.includes("firebase"));
+  check("kirim push punya batas waktu", rd("src/lib/webpush.ts").includes("AbortSignal.timeout(10_000)"));
+  check("pratinjau onboarding untuk panitia", onb.includes('get("onboarding") === "1"'));
+  check("peran ditentukan server, bukan browser", subRoute.includes('const role = (await isPanitia()) ? "panitia" : "anggota"') && !subRoute.includes("body.role"));
+  check("sw membedakan kabar aktivitas dari RSVP", sw.includes('const isActivity = data.type === "activity"') && sw.includes("!isActivity && hasEvent"));
+  check("sw menampilkan waktu aktivitas", sw.includes("options.timestamp = data.timestamp"));
+  check("sw memperbaiki kunci VAPID saat perpanjangan", sw.includes("function vapidKeyBytes(") && sw.includes("applicationServerKey: vapidKeyBytes(publicKey)"));
+  check("onboarding hanya untuk aplikasi terpasang", onb.includes("isStandalone()") && onb.includes("onboardingDone()"));
+  check("onboarding mewajibkan notifikasi", onb.includes("Wajib: nyalakan notifikasi") && onb.includes("await enablePush(clean)"));
+  check("onboarding menandai selesai hanya setelah aktif", onb.includes("markOnboardingDone();") && onb.includes("setStep(3)"));
+  check("onboarding memberi jalan keluar bila diblokir", onb.includes("snoozeOnboarding()") && onb.includes('status === "denied"'));
+  check("onboarding menjelaskan usulan hanya ke panitia", onb.includes("Usulan item baru hanya masuk ke panitia"));
+  check("ilustrasi lelang memakai palu beranimasi", ilus.includes("AnimatedGavel") && ilus.includes("animate-bid-float"));
+  check("ilustrasi punya contoh notifikasi", ilus.includes("NotificationPreview") && ilus.includes("19:20:02 · Sabtu, 5 Desember 2026"));
+  check("animasi baru punya keyframes", css.includes("@keyframes cigatasBidFloat") && css.includes("@keyframes cigatasNotifIn"));
+  check("animasi tetap hormati kurangi animasi", css.includes("@media (prefers-reduced-motion: reduce)"));
+  check("onboarding dipasang di layout", layout.includes("<PwaOnboarding />"));
+  check("ajakan pasang menangkap beforeinstallprompt", pwaClient.includes('window.addEventListener("beforeinstallprompt"') && pwaClient.includes("e.preventDefault()"));
+  check("panel panitia memakai matriks bersama", panel.includes("ACTIVITY_ROWS") && panel.includes("Siapa Menerima Apa"));
+  check("panel panitia tidak mengirim peran dari browser", !panel.includes("role: \"panitia\"") && panel.includes('enablePush("Panitia")'));
+  check("halaman notifikasi panitia memuat panel", halNotif.includes("<PanitiaPushPanel counts={subs} log={notifyLog} />"));
+  check("skema SQLite punya peran & riwayat", dbSrc.includes("role TEXT NOT NULL DEFAULT 'anggota'") && dbSrc.includes("CREATE TABLE IF NOT EXISTS notify_log"));
+  check("versi skema naik", dbSrc.includes("const SCHEMA_VERSION = 9"));
+  const prefs = rd("src/lib/member-prefs.ts");
+  const memberSet = rd("src/components/member-settings.tsx");
+  check("kunci data diri satu sumber", prefs.includes('export const NICKNAME_KEY = "cigatas.nickname"') && memberSet.includes('export { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs"'));
+  check("onboarding tidak menarik layar pengaturan", onb.includes('from "@/lib/member-prefs"') && !onb.includes('from "@/components/member-settings"'));
+  check("gerbang muncul lagi bila izin dicabut", onb.includes('if (st === "off" || st === "denied")') && onb.includes("setStep(2)"));
+  check("pengaturan anggota menyebut kabar lelang", rd("src/components/notification-settings.tsx").includes("kabar lelang (ada yang ikut lelang"));
+  check("dokumentasi notifikasi tersedia", rd("docs/NOTIFIKASI-PWA.md").includes("Pengajuan item baru  |   ya    |  tidak"));
+  check("migrasi menambah peran aman", migN.includes("add column if not exists role text not null default 'anggota'"));
+  check("migrasi membatasi nilai peran", migN.includes("check (role in ('anggota', 'panitia'))"));
+  check("riwayat hanya untuk server", migN.includes("revoke all on public.notify_log from public, anon, authenticated") && migN.includes("grant select, insert on public.notify_log to service_role"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));

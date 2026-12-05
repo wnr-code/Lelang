@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
+import { watchInstallPrompt } from "@/lib/pwa-client";
 
-/** Daftarkan service worker sekali di seluruh halaman (agar push tetap aktif saat app ditutup). */
+/**
+ * Daftarkan service worker sekali di seluruh halaman (agar push tetap aktif
+ * saat app ditutup) dan tangkap ajakan pasang PWA dari browser.
+ */
 export function SwRegister() {
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    const stopWatching = watchInstallPrompt();
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return stopWatching;
     navigator.serviceWorker.register("/sw.js").catch(() => {});
+    return stopWatching;
   }, []);
   return null;
 }

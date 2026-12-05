@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, BellRing, BellOff, Send, Loader2, ChevronRight } from "lucide-react";
 import { REMINDER_HOURS } from "@/lib/event-time";
-import { NICKNAME_KEY } from "@/components/member-settings";
+import { NICKNAME_KEY } from "@/lib/member-prefs";
 import { readPushStatus, enablePush, disablePush, sendTestPush, type PushStatus } from "@/lib/push-client";
 
 /**
@@ -47,7 +47,7 @@ export function NotificationSettings() {
       if (r.ok) {
         setStatus("on");
         setEndpoint(r.endpoint || "");
-        setMsg(`Alhamdulillah, semua notifikasi aktif. Pengingat muncul ${REMINDER_HOURS} jam sebelum acara.`);
+        setMsg(`Alhamdulillah, notifikasi aktif. Kabar lelang langsung masuk ke layar HP, dan pengingat acara muncul ${REMINDER_HOURS} jam sebelum mulai.`);
       } else {
         setStatus(r.denied ? "denied" : "off");
         setMsg(r.error || "Gagal mengaktifkan notifikasi.");
@@ -70,7 +70,7 @@ export function NotificationSettings() {
         <Bell className="h-4 w-4 text-emerald-700" /> Notifikasi
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-stone-500">
-        Pusat semua notifikasi: pengingat acara ({REMINDER_HOURS} jam sebelum mulai), informasi baru dari panitia, pengajian rutin, dan laporan kegiatan. Konfirmasi Hadir / Tidak cukup sekali di halaman tiap kegiatan.
+        Pusat semua notifikasi: kabar lelang (ada yang ikut lelang, item disetujui, item terpenuhi), pengingat acara ({REMINDER_HOURS} jam sebelum mulai), informasi baru dari panitia, dan pengajian rutin. Kabar lelang memakai Web Push standar — tidak perlu aplikasi tambahan, cukup izin notifikasi di HP ini.
       </p>
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-emerald-50/70 px-4 py-3.5 ring-1 ring-emerald-100">
