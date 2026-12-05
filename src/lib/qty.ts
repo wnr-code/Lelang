@@ -71,5 +71,10 @@ export function unitConflict(targetLabel: string, unit: string): string {
   const implied = guessUnit(targetLabel);
   const simpan = String(unit ?? "").trim();
   if (!implied || !simpan) return "";
-  return implied.toLowerCase() === simpan.toLowerCase() ? "" : implied;
+  const a = implied.toLowerCase();
+  const b = simpan.toLowerCase();
+  // "5 Tabung 3 Kg" dengan satuan "Tabung" bukan konflik: satuan tersimpan adalah
+  // kata pertama dari target tertulis. Hanya beda satuan nyata yang ditandai.
+  if (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)) return "";
+  return implied;
 }

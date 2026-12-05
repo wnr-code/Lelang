@@ -377,6 +377,21 @@ export function exportFileName(data: ExportData, format: ExportFormat): string {
   return `${prefix}-${data.event.slug}-${SCOPE_SLUG[data.scope]}${tgl}.${ext}`;
 }
 
+/**
+ * Kalimat pembuka lampiran donatur.
+ *
+ * Jumlah catatan penyerahan bisa lebih besar dari jumlah kesediaan: satu orang
+ * boleh menyerahkan bertahap (mis. 4 Pak Samsu lalu 1 Pak Esse). Tanpa penjelasan
+ * ini, angka ringkasan dan angka lampiran terlihat saling bertentangan.
+ */
+function donorSubtitle(d: ExportData): string {
+  const catatan = d.donorRows.length;
+  const beda = catatan !== d.summary.commitments;
+  const dasar = `${catatan} catatan penyerahan dari ${d.summary.commitments} kesediaan (${d.summary.donors} donatur).`;
+  const penjelas = beda ? " Satu orang bisa menyerahkan bertahap, jadi jumlah catatan bisa lebih besar dari kesediaan." : "";
+  return `${dasar}${penjelas} Nama ditampilkan sebagai bentuk apresiasi; nomor WhatsApp tidak dicantumkan.`;
+}
+
 function summaryLine(d: ExportData): string {
   const s = d.summary;
   return `${s.fulfilled} terpenuhi · ${s.process} dalam proses · ${s.open} dibuka${s.closed ? ` · ${s.closed} ditutup` : ""} (dari ${s.total} item) · ${s.donors} donatur · ${s.commitments} kesediaan`;
@@ -472,7 +487,7 @@ export async function generateExcel(data: ExportData): Promise<Buffer> {
     { key: "receivedAt", width: 14 },
     { key: "pic", width: 6 },
   ];
-  setSheetTitle(wd, "Rincian Donatur & Penyerahan", `${data.event.title} · ${data.donorRows.length} catatan kesediaan`, 7);
+  setSheetTitle(wd, "Rincian Donatur & Penyerahan", `${data.event.title} · ${donorSubtitle(data)}`, 7);
   const hd = wd.getRow(3);
   hd.values = ["No", "Kebutuhan", "Nama Donatur", "Jumlah / Keterangan", "Status", "Tgl Terima", "PJ"];
   styleHeader(hd);
@@ -765,7 +780,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
   );
 
   // ---- Lampiran: donatur & penyerahan ----
-  sectionTitle("Rincian Donatur & Penyerahan", `${data.donorRows.length} catatan kesediaan. Nama ditampilkan sebagai bentuk apresiasi; nomor WhatsApp tidak dicantumkan.`);
+  sectionTitle("Rincian Donatur & Penyerahan", donorSubtitle(data));
   table(
     [
       { label: "No", w: 24, align: "center" },
