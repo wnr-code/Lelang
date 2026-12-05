@@ -2470,6 +2470,7 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   check("PDF panitia memuat tautan verifikasi", teksAdm.includes(adm.publicUrl));
   check("PDF panitia menyebut WIB", teksAdm.includes("WIB"));
   check("PDF panitia tanpa nomor WA anggota", !teksAdm.includes("081234567890"));
+  check("PDF panitia tanpa tautan foto", !teksAdm.includes("/api/foto/") && !teksAdm.includes("Dokumentasi Kegiatan"));
   check("PDF panitia multi-halaman bernomor", /Halaman 1\/\d+/.test(teksAdm));
   // Judul kolom tidak boleh pecah jadi potongan satu huruf ("Donatu" + "r").
   const { PDFDocument: PD, StandardFonts: SF2 } = await import("pdf-lib");
@@ -2496,6 +2497,7 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   const sheetInfo = wb.getWorksheet("Info").getSheetValues().flat().filter((v) => typeof v === "string").join("|");
   check("Excel memuat tautan verifikasi", sheetInfo.includes(adm.publicUrl));
   check("Excel memuat catatan satuan", sheetInfo.includes("Satuan berbeda"));
+  check("Excel tanpa tautan foto", !sheetInfo.includes("/api/foto/") && !sheetInfo.includes("Dokumentasi"));
 
   // --- Rekap publik: lampiran ikut, jejak internal tidak ---
   await A.addSurplusAction(null, fd({ event_id: evLap.id, item_name: "Beras sisa uji", qty_label: "3 Kg", condition: "sisa", decision: "disalurkan", outcome: "Disalurkan ke jamaah", pic_name: "PJ Uji" }));
@@ -2511,12 +2513,13 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   check("rekap publik tanpa jejak audit internal", pub.auditRows.length === 0 && pub.detachedAuditRows.length === 0);
   check("rekap publik tetap memuat donatur", pub.donorRows.length === adm.donorRows.length);
   check("rekap publik memuat kelebihan barang", pub.surplusRows.length === 1 && pub.surplusRows[0].outcome === "Disalurkan ke jamaah");
-  check("rekap publik memuat dokumentasi", pub.photoRows.length === 1 && pub.photoRows[0].caption === "Dokumentasi uji laporan");
-  check("tautan foto absolut", pub.photoRows[0].url.startsWith("https://lelang.cgs.my.id/"));
+  // Foto tetap tersimpan & tampil di halaman rekap web, tetapi tidak ikut ke dokumen.
+  check("foto tetap tersimpan di kegiatan", (await Q.getPhotos(evLap.id)).some((p) => p.caption === "Dokumentasi uji laporan"));
+  check("data dokumen tidak lagi memuat tautan foto", !("photoRows" in pub));
   const pdfPub = await E.generatePdf(pub);
   const teksPub = pdfTextOf(pdfPub);
   check("PDF publik memuat kelebihan barang", teksPub.includes("Kelebihan Barang & Pemanfaatannya") && teksPub.includes("Disalurkan ke jamaah"));
-  check("PDF publik memuat dokumentasi", teksPub.includes("Dokumentasi Kegiatan") && teksPub.includes("Dokumentasi uji laporan"));
+  check("PDF publik tanpa lampiran tautan foto", !teksPub.includes("Dokumentasi Kegiatan") && !teksPub.includes("/api/foto/"));
   check("PDF publik memuat rincian donatur", teksPub.includes("Donatur Manual Panitia"));
   check("PDF publik TIDAK memuat jejak audit", !teksPub.includes("Jejak Audit"));
   check("PDF publik tanpa nomor WA", !teksPub.includes("081234567890"));
@@ -2593,6 +2596,8 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   check("panel panitia punya keadaan sibuk & galat", panel.includes("Menyiapkan PDF…") && panel.includes('role="alert"'));
   check("panel panitia memakai label cakupan bersama", panel.includes("REPORT_SCOPE_LABEL[s]") && panel.includes("REPORT_SCOPE_DESC[scope]"));
   check("unduh publik memakai helper yang sama", recap.includes("downloadFile(") && recap.includes("REPORT_SCOPE_LABEL[s]"));
+  check("dokumen tidak lagi mengambil foto", !exp.includes("getPhotos") && !exp.includes("photoRows"));
+  check("teks panel tidak menjanjikan dokumentasi", !panel.includes("dokumentasi,") && !recap.includes("dan dokumentasi"));
   check("halaman laporan menampilkan jejak audit", lapPage.includes("<AuditTrailPanel rows={audit} detached={detachedForEvent(detached, items.map((i) => i.name))} />"));
   check("halaman laporan memakai Diterima jujur", lapPage.includes("receivedDisplay(i)"));
   check("panel audit read-only", !auditComp.includes("Action") && auditComp.includes("formatWIBDateTime(row.created_at)"));

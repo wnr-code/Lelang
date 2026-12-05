@@ -93,7 +93,7 @@ export function ExportPanel({ eventId, eventSlug }: { eventId: number; eventSlug
       )}
 
       <div className="mt-3 space-y-1 border-t border-stone-100 pt-2.5 text-[11px] leading-relaxed text-stone-400">
-        <p>Isi berkas: rekap kebutuhan, rincian donatur &amp; penyerahan, kelebihan barang, dokumentasi, dan jejak audit.</p>
+        <p>Isi berkas: rekap kebutuhan, rincian donatur &amp; penyerahan, kelebihan barang, dan jejak audit.</p>
         <p className="flex items-start gap-1.5">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
           Semua waktu dalam WIB. Tanpa nomor WhatsApp anggota maupun nominal uang.

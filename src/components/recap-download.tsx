@@ -46,7 +46,7 @@ export function RecapDownload({ slug, eventTitle }: { slug: string; eventTitle: 
       </div>
       <p className="mt-2.5 text-[12px] leading-relaxed text-stone-500">
         Rekap <b className="text-ink">{eventTitle}</b>: target, jumlah diterima, kekurangan, status, dan PJ tiap
-        kebutuhan — lengkap dengan rincian donatur, penyerahan, kelebihan barang, dan dokumentasi.
+        kebutuhan — lengkap dengan rincian donatur, penyerahan, dan kelebihan barang.
       </p>
 
       <p className="mt-3 text-[11px] font-extrabold uppercase tracking-wide text-stone-400">Cakupan data</p>
