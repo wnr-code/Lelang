@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, BellOff, Check, ChevronRight, Download, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
+import Image from "next/image";
+import {
+  BellRing, BellOff, Check, ChevronRight, Download, Loader2, HandHeart, Search, PackageCheck, Sparkles, X,
+} from "lucide-react";
 import { AuctionIllustration, NotificationPreview } from "@/components/auction-illustration";
 import { NICKNAME_KEY } from "@/lib/member-prefs";
 import { enablePush, readPushStatus, type PushStatus } from "@/lib/push-client";
@@ -19,16 +22,15 @@ import {
 } from "@/lib/pwa-client";
 
 /**
- * Onboarding khusus aplikasi terpasang (PWA).
+ * Sambutan aplikasi terpasang (PWA) untuk pengguna umum.
  *
- * Alur: (1) kenalan papan lelang hidup → (2) contoh kabar yang akan diterima
- * → (3) aktifkan notifikasi. Langkah terakhir adalah gerbang: selama notifikasi
- * belum aktif, aplikasi belum dibuka, sesuai ketentuan panitia bahwa pengguna
- * PWA wajib menyalakan notifikasi.
+ * Alur: (1) sambutan & nilai aplikasi → (2) cara ikut lelang dalam tiga langkah
+ * → (3) contoh kabar + ajakan menyalakan notifikasi → (4) siap berbagi.
  *
- * Jalan keluar yang jujur: bila browser tidak mendukung push atau izin sudah
- * diblokir permanen, ditampilkan cara memperbaikinya dan pilihan "nanti saja"
- * sampai sesi berikutnya — supaya anggota tidak terkunci di luar aplikasi.
+ * Notifikasi diperlukan agar kabar kebaikan sampai ke layar HP; selama izin
+ * belum diberikan, aplikasi menampilkan langkah aktivasi. Bila browser tidak
+ * mendukung atau izin diblokir, tersedia panduan perbaikan dan pilihan menunda
+ * satu sesi supaya pengguna tidak terkunci di luar aplikasi.
  */
 export function PwaOnboarding() {
   const [open, setOpen] = useState(false);
@@ -53,8 +55,7 @@ export function PwaOnboarding() {
     try {
       setNama(localStorage.getItem(NICKNAME_KEY) || "");
     } catch {}
-    // Pratinjau: panitia bisa membuka /?onboarding=1 untuk melihat alurnya
-    // tanpa harus memasang aplikasi lebih dulu.
+    // Pratinjau: buka /?onboarding=1 untuk melihat alur sambutan tanpa memasang.
     let pratinjau = false;
     try {
       pratinjau = new URLSearchParams(window.location.search).get("onboarding") === "1";
@@ -64,7 +65,7 @@ export function PwaOnboarding() {
       refresh();
       return onInstallAvailabilityChange(() => setInstallable(canInstall()));
     }
-    // Gerbang hanya untuk aplikasi terpasang; di tab browser cukup ajakan pasang.
+    // Sambutan penuh hanya di aplikasi terpasang; di tab browser cukup ajakan pasang.
     if (standalone && !onboardingSnoozed()) {
       const done = onboardingDone();
       refresh().then((st) => {
@@ -72,9 +73,7 @@ export function PwaOnboarding() {
           setOpen(true);
           return;
         }
-        // Sudah pernah menyiapkan aplikasi, tapi notifikasi mati lagi (dicabut
-        // lewat setelan browser/HP): tampilkan langkah aktivasi saja, bukan
-        // perkenalan ulang. Perangkat tanpa dukungan push tidak dikunci.
+        // Pernah aktif lalu izin dicabut: tampilkan langkah aktivasi saja.
         if (st === "off" || st === "denied") {
           setStep(2);
           setOpen(true);
@@ -84,7 +83,7 @@ export function PwaOnboarding() {
     return onInstallAvailabilityChange(() => setInstallable(canInstall()));
   }, [refresh]);
 
-  // Kunci gulir latar selama gerbang terbuka, dan tandai untuk pembaca layar.
+  // Kunci gulir latar selama sambutan terbuka.
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -110,7 +109,7 @@ export function PwaOnboarding() {
       setStep(3);
     } else {
       setStatus(r.denied ? "denied" : "off");
-      setMsg(r.error || "Gagal mengaktifkan notifikasi. Coba lagi.");
+      setMsg(r.error || "Notifikasi belum berhasil diaktifkan. Silakan coba lagi.");
     }
     setBusy(false);
   }
@@ -135,14 +134,13 @@ export function PwaOnboarding() {
     setOpen(false);
   }
 
-  // Ajakan pasang untuk pengunjung yang masih membuka lewat tab browser.
   if (!open) {
     if (installed || !installable) return null;
     return <InstallNudge onInstall={install} busy={busy} />;
   }
 
-  // Pertama kali: wajib aktif, tidak ada tombol lewati. Bila dulu sudah pernah
-  // aktif lalu mati lagi, boleh ditunda agar anggota tidak terkunci di luar app.
+  // Pertama kali: notifikasi perlu diaktifkan sebelum masuk. Bila dulu pernah
+  // aktif lalu mati lagi, boleh ditunda agar pengguna tidak terkunci.
   const blocked = status === "denied" || status === "unsupported";
   const bolehTunda = blocked || onboardingDone();
 
@@ -151,10 +149,9 @@ export function PwaOnboarding() {
       className="fixed inset-0 z-[70] flex items-end justify-center bg-emerald-950/60 backdrop-blur-sm sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Penyiapan aplikasi Lelang Kebaikan"
+      aria-label="Selamat datang di Lelang Kebaikan Cigatas"
     >
       <div className="animate-fade-up flex max-h-[94dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-[28px] bg-cream px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:rounded-[28px] sm:pb-5">
-        {/* Titik langkah */}
         <div className="mb-4 flex items-center justify-center gap-1.5" aria-hidden>
           {[0, 1, 2, 3].map((i) => (
             <span
@@ -164,38 +161,94 @@ export function PwaOnboarding() {
           ))}
         </div>
 
+        {/* ---------- 1. Sambutan ---------- */}
         {step === 0 && (
           <div className="animate-fade-in">
+            <div className="mb-3 flex items-center justify-center gap-2.5">
+              <Image src="/images/logo-cigatas.webp" alt="Logo Lelang Kebaikan Cigatas" width={1420} height={945} className="h-12 w-auto" priority />
+            </div>
             <AuctionIllustration />
-            <h2 className="mt-4 text-center text-[20px] font-extrabold leading-tight text-ink">
-              Lelang Kebaikan, kini di layar utama HP Anda
+            <p className="mt-4 text-center text-[11px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">
+              Selamat Datang
+            </p>
+            <h2 className="mt-1 text-center text-[21px] font-extrabold leading-tight text-ink">
+              Lelang Kebaikan Cigatas
             </h2>
-            <p className="mt-2 text-center text-[13.5px] leading-relaxed text-stone-600">
-              Bukan lelang uang. Setiap kebutuhan kegiatan dibuka, lalu anggota menawarkan bantuan — barang, sembako,
-              atau tenaga. Siapa cepat menawarkan, dia yang tercatat membantu.
+            <p className="mt-1 text-center text-[13px] font-bold italic text-emerald-700">
+              Satu Kepedulian, Banyak Kebaikan
+            </p>
+            <p className="mt-2.5 text-center text-[13.5px] leading-relaxed text-stone-600">
+              Wadah gotong royong digital untuk memenuhi kebutuhan kegiatan bersama. Pilih kebutuhan yang masih terbuka,
+              tawarkan bantuan Anda, dan lihat kebaikan berkumpul secara terbuka.
             </p>
             <ul className="mt-4 space-y-2">
-              <Point icon={<Sparkles className="h-4 w-4" />} text="Papan kebutuhan bergerak langsung, tanpa muat ulang." />
-              <Point icon={<BellRing className="h-4 w-4" />} text="Kabar lelang masuk ke layar HP walau aplikasi ditutup." />
-              <Point icon={<ShieldCheck className="h-4 w-4" />} text="Nomor WA & nominal uang tidak pernah ikut dalam notifikasi." />
+              <Point icon={<HandHeart className="h-4 w-4" />} text="Terbuka untuk umum — siapa pun dapat ikut berbagi." />
+              <Point icon={<Sparkles className="h-4 w-4" />} text="Progres setiap kebutuhan terlihat jelas dan diperbarui langsung." />
+              <Point icon={<BellRing className="h-4 w-4" />} text="Kabar kebaikan sampai ke layar HP Anda, kapan pun." />
             </ul>
-            <button onClick={() => setStep(1)} className="btn-primary mt-5 w-full justify-center py-3 text-[15px]">
-              Lanjut <ChevronRight className="h-4 w-4" />
+            <button onClick={() => setStep(1)} className="btn-primary mt-5 w-full justify-center py-3.5 text-[15px]">
+              Lihat Cara Ikut Lelang <ChevronRight className="h-4 w-4" />
             </button>
+            <p className="mt-2.5 text-center text-[11.5px] font-semibold text-stone-400">
+              Gratis · Tanpa akun · Cukup nama panggilan
+            </p>
           </div>
         )}
 
+        {/* ---------- 2. Cara ikut lelang ---------- */}
         {step === 1 && (
           <div className="animate-fade-in">
-            <h2 className="text-center text-[19px] font-extrabold leading-tight text-ink">Kabar seperti ini yang akan masuk</h2>
+            <h2 className="text-center text-[20px] font-extrabold leading-tight text-ink">Tiga Langkah Ikut Lelang</h2>
             <p className="mt-1.5 text-center text-[13px] leading-relaxed text-stone-600">
-              Setiap ada yang ikut lelang, langsung terlihat di layar HP Anda — lengkap dengan jam dan tanggalnya.
+              Tidak perlu pengalaman. Cukup pilih, tawarkan, lalu serahkan bantuan Anda.
             </p>
-            <div className="mt-4 space-y-2.5 rounded-[22px] bg-gradient-to-b from-emerald-800 to-emerald-950 p-3.5">
+            <ol className="mt-4 space-y-2.5">
+              <Step
+                no={1}
+                icon={<Search className="h-4 w-4" />}
+                title="Pilih kebutuhan"
+                desc="Buka kegiatan yang sedang berlangsung, lalu telusuri daftar kebutuhan yang masih dibuka."
+              />
+              <Step
+                no={2}
+                icon={<HandHeart className="h-4 w-4" />}
+                title="Tekan “Ikut Lelang”"
+                desc="Isi nama panggilan dan jumlah kesediaan Anda — barang, sembako, atau tenaga. Simpan kode lacak yang muncul."
+              />
+              <Step
+                no={3}
+                icon={<PackageCheck className="h-4 w-4" />}
+                title="Serahkan & pantau"
+                desc="Bantuan Anda tercatat, progres kebutuhan bergerak, dan hasilnya dapat dilihat semua orang di halaman rekap."
+              />
+            </ol>
+            <div className="mt-4">
+              <AuctionIllustration compact />
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button onClick={() => setStep(0)} className="btn-secondary px-4 py-3 text-[14px]">
+                Kembali
+              </button>
+              <button onClick={() => setStep(2)} className="btn-primary flex-1 justify-center py-3 text-[15px]">
+                Lanjut <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ---------- 3. Kabar kebaikan + aktivasi ---------- */}
+        {step === 2 && (
+          <div className="animate-fade-in">
+            <h2 className="text-center text-[20px] font-extrabold leading-tight text-ink">Kabar Kebaikan di Layar Anda</h2>
+            <p className="mt-1.5 text-center text-[13px] leading-relaxed text-stone-600">
+              Setiap kali ada yang ikut lelang atau sebuah kebutuhan terpenuhi, kabarnya langsung muncul di layar HP —
+              lengkap dengan waktu dan tanggalnya.
+            </p>
+            <div className="mt-3.5 space-y-2.5 rounded-[22px] bg-gradient-to-b from-emerald-800 to-emerald-950 p-3.5">
               <NotificationPreview />
               <NotificationPreview
                 title="🎉 Air Mineral 10 Dus Terpenuhi!"
-                body="Alhamdulillah, kebutuhan sudah diterima panitia. 19:41:07 · Sabtu, 5 Desember 2026"
+                body="Alhamdulillah, kebutuhan sudah tersalurkan. 19:41:07 · Sabtu, 5 Desember 2026"
                 delay="0.25s"
               />
               <div className="flex items-center gap-1.5 px-1 pt-0.5 text-[11px] font-bold text-emerald-100/80">
@@ -205,33 +258,19 @@ export function PwaOnboarding() {
                 <span className="ml-1">kabar berikutnya menyusul…</span>
               </div>
             </div>
-            <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold leading-relaxed text-emerald-800">
-              Usulan item baru hanya masuk ke panitia. Anggota menerima kabar ikut lelang, item disetujui, dan item terpenuhi.
-            </p>
-            <div className="mt-5 flex gap-2">
-              <button onClick={() => setStep(0)} className="btn-secondary px-4 py-3 text-[14px]">
-                Kembali
-              </button>
-              <button onClick={() => setStep(2)} className="btn-primary flex-1 justify-center py-3 text-[15px]">
-                Aktifkan Notifikasi <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
 
-        {step === 2 && (
-          <div className="animate-fade-in">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg">
-              <BellRing className="h-7 w-7" />
+            <div className="mt-4 flex items-start gap-2.5 rounded-2xl bg-white px-3.5 py-3 ring-1 ring-emerald-900/5">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <BellRing className="h-4 w-4" />
+              </span>
+              <p className="text-[12.5px] font-semibold leading-relaxed text-stone-600">
+                Aktifkan notifikasi agar Anda tidak melewatkan kesempatan berbagi. Tekan tombol di bawah, lalu pilih{" "}
+                <strong className="text-ink">Izinkan</strong>.
+              </p>
             </div>
-            <h2 className="mt-3 text-center text-[19px] font-extrabold leading-tight text-ink">Wajib: nyalakan notifikasi</h2>
-            <p className="mt-1.5 text-center text-[13px] leading-relaxed text-stone-600">
-              Agar tidak ketinggalan kabar lelang, notifikasi perlu aktif di perangkat ini. Tekan tombol di bawah, lalu
-              pilih <strong>Izinkan</strong> pada dialog browser.
-            </p>
 
             <label className="label mt-4" htmlFor="onb-nama">
-              Nama Anda (untuk kabar lelang)
+              Nama panggilan Anda
             </label>
             <input
               id="onb-nama"
@@ -242,19 +281,22 @@ export function PwaOnboarding() {
               maxLength={80}
               autoComplete="name"
             />
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone-400">
+              Dipakai saat Anda ikut lelang. Nomor WhatsApp dan nominal uang tidak pernah ditampilkan dalam notifikasi.
+            </p>
 
             {status === "unsupported" && (
               <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] font-semibold leading-relaxed text-amber-800">
-                Browser ini belum mendukung notifikasi push. Buka aplikasi lewat Chrome terbaru di Android, lalu coba lagi.
+                Browser ini belum mendukung notifikasi. Buka lewat Chrome terbaru di Android, lalu coba lagi.
               </p>
             )}
             {status === "denied" && (
               <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2.5 text-[12.5px] font-semibold leading-relaxed text-rose-700">
                 <p className="flex items-center gap-1.5 font-extrabold">
-                  <BellOff className="h-4 w-4" /> Izin masih diblokir
+                  <BellOff className="h-4 w-4" /> Izin notifikasi masih diblokir
                 </p>
                 <ol className="mt-1.5 list-decimal space-y-0.5 pl-4">
-                  <li>Ketuk ikon gembok/setelan di samping alamat situs.</li>
+                  <li>Ketuk ikon setelan di samping alamat situs.</li>
                   <li>Pilih Notifikasi → Izinkan.</li>
                   <li>Muat ulang aplikasi, lalu tekan tombol ini lagi.</li>
                 </ol>
@@ -268,7 +310,7 @@ export function PwaOnboarding() {
               className="btn-primary mt-4 w-full justify-center py-3.5 text-[15px] disabled:opacity-60"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />}
-              {status === "denied" ? "Coba Aktifkan Lagi" : "Izinkan Notifikasi"}
+              {status === "denied" ? "Coba Aktifkan Lagi" : "Aktifkan Notifikasi"}
             </button>
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <button onClick={() => setStep(1)} className="text-[13px] font-bold text-stone-500 hover:underline">
@@ -276,32 +318,36 @@ export function PwaOnboarding() {
               </button>
               {bolehTunda && (
                 <button onClick={later} className="text-[13px] font-bold text-stone-500 hover:underline">
-                  Nanti saja, buka aplikasi
+                  Lewati sementara
                 </button>
               )}
             </div>
             <p className="mt-3 text-center text-[11.5px] leading-relaxed text-stone-400">
-              Notifikasi bisa dimatikan kapan saja lewat menu Pengaturan. Kami tidak mengirim nomor WA atau nominal uang.
+              Dapat dimatikan kapan saja melalui menu Pengaturan.
             </p>
           </div>
         )}
 
+        {/* ---------- 4. Siap berbagi ---------- */}
         {step === 3 && (
           <div className="animate-fade-in text-center">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg">
               <Check className="h-8 w-8" strokeWidth={3} />
             </div>
-            <h2 className="mt-3 text-[20px] font-extrabold leading-tight text-ink">Alhamdulillah, notifikasi aktif!</h2>
+            <h2 className="mt-3 text-[21px] font-extrabold leading-tight text-ink">Anda Siap Berbagi Kebaikan</h2>
             <p className="mt-2 text-[13.5px] leading-relaxed text-stone-600">
-              Mulai sekarang setiap ada yang ikut lelang, item disetujui, dan item terpenuhi akan langsung muncul di layar
-              HP Anda. Selamat berlelang kebaikan.
+              Notifikasi telah aktif. Kabar lelang dan kebutuhan yang terpenuhi akan sampai ke layar Anda.
+              Mari mulai dari satu kebaikan kecil hari ini.
             </p>
             <div className="mt-4">
               <AuctionIllustration compact />
             </div>
             <button onClick={finish} className="btn-primary mt-5 w-full justify-center py-3.5 text-[15px]">
-              Mulai Lelang Kebaikan
+              <HandHeart className="h-4 w-4" /> Mulai Ikut Lelang
             </button>
+            <p className="mt-2.5 text-[12px] font-bold italic text-emerald-700">
+              Dari Kita, Untuk Kita — Berbagi, Menguatkan, Meraih Ridha Allah
+            </p>
           </div>
         )}
       </div>
@@ -318,7 +364,25 @@ function Point({ icon, text }: { icon: React.ReactNode; text: string }) {
   );
 }
 
-/** Ajakan pasang aplikasi untuk pengunjung yang masih di tab browser. */
+/** Satu langkah tutorial bernomor, dengan ikon dan penjelasan singkat. */
+function Step({ no, icon, title, desc }: { no: number; icon: React.ReactNode; title: string; desc: string }) {
+  return (
+    <li className="flex items-start gap-3 rounded-2xl bg-white px-3.5 py-3 ring-1 ring-emerald-900/5">
+      <span className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+        {icon}
+        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-gold text-[9px] font-extrabold text-emerald-950 ring-2 ring-white">
+          {no}
+        </span>
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[13.5px] font-extrabold leading-tight text-ink">{title}</span>
+        <span className="mt-0.5 block text-[12.5px] font-semibold leading-relaxed text-stone-600">{desc}</span>
+      </span>
+    </li>
+  );
+}
+
+/** Ajakan memasang aplikasi untuk pengunjung yang masih membuka lewat tab browser. */
 function InstallNudge({ onInstall, busy }: { onInstall: () => void; busy: boolean }) {
   const [dismissed, setDismissed] = useState(false);
   const [ios, setIos] = useState(false);
@@ -344,13 +408,15 @@ function InstallNudge({ onInstall, busy }: { onInstall: () => void; busy: boolea
   return (
     <div className="fixed inset-x-3 bottom-[calc(5.2rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md">
       <div className="animate-nav-in flex items-center gap-3 rounded-2xl bg-emerald-800 px-3.5 py-3 text-white shadow-xl ring-1 ring-white/10">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
-          <Download className="h-4.5 w-4.5" />
-        </span>
+        <Image src="/icon-192.png" alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-extrabold leading-tight">Pasang aplikasi Cigatas</p>
+          <p className="text-[13px] font-extrabold leading-tight">Pasang Lelang Kebaikan</p>
           <p className="text-[11.5px] font-semibold leading-tight text-emerald-100/85">
-            {ios ? "Ketuk Bagikan → Tambahkan ke Layar Utama." : android ? "Agar kabar lelang masuk ke layar HP." : "Lebih cepat & bisa menerima kabar lelang."}
+            {ios
+              ? "Ketuk Bagikan → Tambahkan ke Layar Utama."
+              : android
+                ? "Ikut lelang lebih cepat & terima kabar kebaikan."
+                : "Akses cepat dan kabar kebaikan langsung ke layar Anda."}
           </p>
         </div>
         {!ios && (
