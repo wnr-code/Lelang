@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { saveSubscription } from "@/lib/push";
+import { isPanitia } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,11 @@ export async function POST(req: Request) {
     if (!/^https:\/\//.test(s.endpoint)) {
       return NextResponse.json({ error: "Endpoint tidak valid." }, { status: 400 });
     }
-    await saveSubscription({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, String(body.nickname || ""));
-    return NextResponse.json({ ok: true });
+    // Peran ditentukan dari sesi server, bukan dari isi permintaan browser:
+    // kalau tidak, siapa pun bisa mengaku panitia dan menerima notifikasi internal.
+    const role = (await isPanitia()) ? "panitia" : "anggota";
+    await saveSubscription({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, String(body.nickname || ""), role);
+    return NextResponse.json({ ok: true, role });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Gagal menyimpan langganan." }, { status: 500 });
   }

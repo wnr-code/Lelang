@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Send, Package, HandHeart, Clock3, StickyNote } from "lucide-react";
 import { submitHelpAction } from "@/lib/actions";
-import { NICKNAME_KEY, CONTACT_KEY } from "@/components/member-settings";
+import { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs";
 import { UNIT_OPTIONS } from "@/lib/types";
 import { AntiSpamFields } from "@/components/anti-spam";
 import { SubmissionSuccess } from "@/components/submission-success";

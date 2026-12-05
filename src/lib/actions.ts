@@ -9,6 +9,7 @@ import { checkSpam, bumpRate } from "./spam";
 import { parseTargetQty as parseQty, guessUnit } from "./qty";
 import { fmtQty } from "./item-status";
 import { logStatus } from "./status-log";
+import { dispatchActivity, notifyItemIfFulfilled } from "./notify";
 import { isSupabaseConfigured, loadSqliteDb } from "./supabase";
 import {
   sbSubmitHelp,
@@ -59,6 +60,22 @@ export type ActionResult = {
 
 const ok = (message?: string, extra?: { code?: string; id?: number; status?: SubmissionStatus; fulfillmentId?: number | null; receivedAt?: string | null }): ActionResult => ({ ok: true, message, ...extra });
 const fail = (error: string): ActionResult => ({ ok: false, error });
+
+/**
+ * Kirim notifikasi aktivitas tanpa menahan aksi utama.
+ * Notifikasi bersifat pelengkap: kalau layanan push bermasalah, kesediaan
+ * anggota tetap tersimpan dan tidak ada galat yang ditampilkan ke pengguna.
+ */
+async function notifyActivity(
+  kind: Parameters<typeof dispatchActivity>[0],
+  data: Parameters<typeof dispatchActivity>[1]
+): Promise<void> {
+  try {
+    await dispatchActivity(kind, data);
+  } catch (e) {
+    console.error("[actions] notifikasi aktivitas gagal", kind, e);
+  }
+}
 
 async function guard(): Promise<boolean> {
   return isPanitia();
@@ -136,6 +153,14 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
     if (r.ok && r.id) {
       await bumpRate(spam.key);
       await logStatus("submission", r.id, "pending", "Pengajuan infaq dikirim anggota.", "anggota");
+      await notifyActivity("bid", {
+        nickname,
+        itemName: item.name,
+        qtyLabel: label,
+        eventSlug: event.slug,
+        eventId: item.event_id,
+        refId: r.id,
+      });
     }
     revalidatePath(`/kegiatan/${event.slug}`);
     revalidatePath("/panitia/pengajuan");
@@ -156,6 +181,14 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
   const newId = Number(res.lastInsertRowid);
   await bumpRate(spam.key);
   await logStatus("submission", newId, "pending", "Pengajuan infaq dikirim anggota.", "anggota");
+  await notifyActivity("bid", {
+    nickname,
+    itemName: item.name,
+    qtyLabel: label,
+    eventSlug: event.slug,
+    eventId: item.event_id,
+    refId: newId,
+  });
   revalidatePath(`/kegiatan/${event.slug}`);
   revalidatePath("/panitia/pengajuan");
   return ok("Pengajuan terkirim! Simpan kode lacakmu.", { code, id: newId });
@@ -198,6 +231,15 @@ export async function submitProposalAction(_prev: unknown, formData: FormData): 
     if (r.ok && r.id) {
       await bumpRate(spam.key);
       await logStatus("proposal", r.id, "pending", "Usulan item baru dikirim anggota.", "anggota");
+      // Hanya panitia yang diberi tahu: usulan belum tayang untuk anggota.
+      await notifyActivity("proposal", {
+        nickname,
+        itemName: name,
+        qtyLabel: label,
+        eventSlug: event.slug,
+        eventId,
+        refId: r.id,
+      });
     }
     revalidatePath(`/kegiatan/${event.slug}`);
     revalidatePath("/panitia/usulan");
@@ -217,6 +259,14 @@ export async function submitProposalAction(_prev: unknown, formData: FormData): 
   const newId = Number(res.lastInsertRowid);
   await bumpRate(spam.key);
   await logStatus("proposal", newId, "pending", "Usulan item baru dikirim anggota.", "anggota");
+  await notifyActivity("proposal", {
+    nickname,
+    itemName: name,
+    qtyLabel: label,
+    eventSlug: event.slug,
+    eventId,
+    refId: newId,
+  });
   revalidatePath(`/kegiatan/${event.slug}`);
   revalidatePath("/panitia/usulan");
   return ok("Usulan terkirim! Menunggu persetujuan panitia.", { code, id: newId });
@@ -281,7 +331,10 @@ export async function decideProposalAction(_prev: unknown, formData: FormData): 
 
   if (isSupabaseConfigured()) {
     const r = await sbDecideProposal({ id, decision, note, name, targetLabel, unit, category, noteItem });
-    if (r.ok) await logStatus("proposal", id, decision, note || (decision === "approved" ? "Usulan disetujui & jadi kebutuhan resmi." : "Usulan ditolak."), "panitia");
+    if (r.ok) {
+      await logStatus("proposal", id, decision, note || (decision === "approved" ? "Usulan disetujui & jadi kebutuhan resmi." : "Usulan ditolak."), "panitia");
+      if (decision === "approved") await notifyProposalApproved(id, name);
+    }
     revalidateAll();
     return r;
   }
@@ -320,8 +373,25 @@ export async function decideProposalAction(_prev: unknown, formData: FormData): 
     throw e;
   }
   await logStatus("proposal", id, decision, note || (decision === "approved" ? "Usulan disetujui & jadi kebutuhan resmi." : "Usulan ditolak."), "panitia");
+  if (decision === "approved") await notifyProposalApproved(id, name);
   revalidateAll();
   return ok(decision === "approved" ? "Usulan disetujui & menjadi kebutuhan resmi." : "Usulan ditolak.", { id: approvedItemId ?? undefined });
+}
+
+/** Kabar "item disetujui" — usulan anggota resmi jadi kebutuhan yang bisa dilelang. */
+async function notifyProposalApproved(proposalId: number, nameOverride?: string): Promise<void> {
+  const prop = await getProposalById(proposalId);
+  if (!prop) return;
+  const ev = await getEventById(prop.event_id);
+  await notifyActivity("approved", {
+    nickname: prop.nickname,
+    itemName: nameOverride || prop.name,
+    qtyLabel: prop.qty_label || "",
+    eventSlug: ev?.slug,
+    eventId: prop.event_id,
+    refId: prop.id,
+    source: "proposal",
+  });
 }
 
 // ---------- Panitia: pengaturan WhatsApp ----------
@@ -680,6 +750,27 @@ export async function decideSubmissionAction(id: number, decision: SubmissionSta
   const action = decisionToAction(decision);
   if (!action) return fail("Status keputusan tidak valid.");
   const r = await transitionSubmission(id, action, note);
+  if (r.ok) {
+    if (decision === "approved") {
+      const sub = await getSubmissionById(id);
+      if (sub) {
+        const item = await getItemById(sub.item_id);
+        const ev = await getEventById(sub.event_id);
+        await notifyActivity("approved", {
+          nickname: sub.nickname,
+          itemName: item?.name || "kebutuhan",
+          qtyLabel: sub.qty_label || "",
+          eventSlug: ev?.slug,
+          eventId: sub.event_id,
+          refId: sub.id,
+          source: "submission",
+        });
+      }
+    } else if (decision === "done") {
+      const sub = await getSubmissionById(id);
+      if (sub) await notifyItemIfFulfilled(sub.item_id);
+    }
+  }
   revalidateAll();
   return r;
 }
@@ -777,6 +868,10 @@ export async function setFulfillmentQtyAction(id: number, qtyRaw: string): Promi
   if (isSupabaseConfigured()) {
     const { sbSetFulfillmentQty } = await import("./supabase-actions");
     const r = await sbSetFulfillmentQty(id, qty);
+    if (r.ok) {
+      const f = await getFulfillmentById(id);
+      if (f) await notifyItemIfFulfilled(f.item_id);
+    }
     revalidateAll();
     return r;
   }
@@ -786,6 +881,7 @@ export async function setFulfillmentQtyAction(id: number, qtyRaw: string): Promi
   const row = db.prepare("SELECT id, item_id FROM fulfillments WHERE id = ?").get(id) as { id: number; item_id: number } | undefined;
   if (!row) return fail("Catatan pemenuhan tidak ditemukan (mungkin dihapus panitia lain).");
   db.prepare("UPDATE fulfillments SET qty = ? WHERE id = ?").run(qty, id);
+  await notifyItemIfFulfilled(row.item_id);
   revalidateAll();
   return ok(`Jumlah dicatat: ${fmtQty(qty)}. Progres diperbarui.`);
 }
@@ -793,6 +889,10 @@ export async function setFulfillmentQtyAction(id: number, qtyRaw: string): Promi
 export async function toggleReceivedAction(id: number, received: boolean): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   const r = await setFulfillmentReceived(id, received);
+  if (r.ok && received) {
+    const f = await getFulfillmentById(id);
+    if (f) await notifyItemIfFulfilled(f.item_id);
+  }
   revalidateAll();
   return r;
 }

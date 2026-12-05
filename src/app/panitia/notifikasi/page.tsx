@@ -9,6 +9,8 @@ import { CronTrigger } from "@/components/cron-trigger";
 import { getActiveEvents } from "@/lib/queries";
 import { getRsvpSummary } from "@/lib/push";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
+import { countSubscribers, getNotifyLog } from "@/lib/notify";
+import { PanitiaPushPanel } from "@/components/panitia-push-panel";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Notifikasi" };
@@ -19,6 +21,7 @@ export default async function NotifikasiPage() {
   const nextRoutine = nextMalamJumatKe4();
   const activeEvents = await getActiveEvents();
   const rsvps = await Promise.all(activeEvents.map(async (ev) => ({ ev, summary: await getRsvpSummary(ev.id) })));
+  const [subs, notifyLog] = await Promise.all([countSubscribers(), getNotifyLog(12)]);
 
   return (
     <div>
@@ -79,6 +82,11 @@ export default async function NotifikasiPage() {
           </div>
         </div>
       </div>
+
+      <section className="mt-6">
+        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Kabar Lelang ke Layar HP</h2>
+        <PanitiaPushPanel counts={subs} log={notifyLog} />
+      </section>
 
       <div className="mt-6 space-y-3">
         <CronTrigger />

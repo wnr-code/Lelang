@@ -394,7 +394,95 @@ button,
   }
 }
 
+/* ---------- Onboarding PWA: ilustrasi lelang hidup ---------- */
+
+/* Kartu kebutuhan melayang naik-turun pelan, seperti papan lelang yang hidup. */
+@keyframes cigatasBidFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+/* Kartu penawaran muncul dari bawah lalu menetap. */
+@keyframes cigatasBidIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Bar progres terisi berulang: menggambarkan kebutuhan yang menuju terpenuhi. */
+@keyframes cigatasBidFill {
+  0% {
+    width: 12%;
+  }
+  55%, 100% {
+    width: 86%;
+  }
+}
+
+/* Lingkaran cahaya di belakang palu, membesar lalu pudar. */
+@keyframes cigatasBidHalo {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.7);
+  }
+  70%, 100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* Notifikasi contoh meluncur masuk seperti di layar Android. */
+@keyframes cigatasNotifIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Titik-titik "sedang mengetik" pada ilustrasi kabar. */
+@keyframes cigatasDot {
+  0%, 80%, 100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
 @layer components {
+  .animate-bid-float {
+    animation: cigatasBidFloat 3.6s ease-in-out infinite;
+  }
+  .animate-bid-in {
+    animation: cigatasBidIn 0.5s var(--ease-emphasized) both;
+  }
+  .animate-bid-fill {
+    animation: cigatasBidFill 3.8s ease-in-out infinite;
+  }
+  .animate-bid-halo {
+    animation: cigatasBidHalo 2.4s ease-out infinite;
+  }
+  .animate-notif-in {
+    animation: cigatasNotifIn 0.55s var(--ease-emphasized) both;
+  }
+  .animate-dot {
+    animation: cigatasDot 1.4s ease-in-out infinite;
+  }
   .animate-nav-in {
     animation: cigatasNavIn 0.5s var(--ease-emphasized) both;
   }

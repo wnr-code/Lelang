@@ -75,6 +75,7 @@ export const TABLES = {
   announcements: "announcements",
   item_proposals: "item_proposals",
   status_logs: "status_logs",
+  notify_log: "notify_log",
   rate_limits: "rate_limits",
 } as const;
 

@@ -152,3 +152,43 @@ export function wibDateKey(v: string | Date | null | undefined): string {
   }).format(d);
   return parts;
 }
+
+/**
+ * Jam notifikasi "19:20:02" dalam WIB (detik ikut, sesuai contoh layar Android).
+ * Berbeda dari formatEventTime yang hanya jam:menit untuk jadwal acara.
+ */
+export function formatWIBClock(v: string | Date | null | undefined, withSeconds = true): string {
+  const d = v instanceof Date ? v : parseAppTimestamp(v);
+  if (!d) return "-";
+  // Locale id-ID memisahkan jam dengan titik ("19.20.02"); layar notifikasi
+  // Android memakai titik dua, jadi diseragamkan ke "19:20:02".
+  return d
+    .toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(withSeconds ? { second: "2-digit" } : {}),
+      hour12: false,
+      timeZone: "Asia/Jakarta",
+    })
+    .replace(/\./g, ":");
+}
+
+/** "Sabtu, 5 Desember 2026" dalam WIB — nama hari ikut, untuk baris notifikasi. */
+export function formatWIBDayDate(v: string | Date | null | undefined): string {
+  const d = v instanceof Date ? v : parseAppTimestamp(v);
+  if (!d) return "-";
+  return d.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+}
+
+/** Baris waktu notifikasi: "19:20:02 · Sabtu, 5 Desember 2026" (selalu WIB). */
+export function formatWIBStamp(v: string | Date | null | undefined): string {
+  const d = v instanceof Date ? v : parseAppTimestamp(v);
+  if (!d) return "-";
+  return `${formatWIBClock(d)} · ${formatWIBDayDate(d)}`;
+}

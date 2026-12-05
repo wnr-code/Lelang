@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 function submissionsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -122,6 +122,22 @@ function upgrade(db: DatabaseSync) {
   addColumn(db, "submissions", "unit", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "submissions", "availability", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "fulfillments", "received_at", "TEXT");
+  // v9: peran perangkat push + riwayat pengiriman notifikasi aktivitas.
+  addColumn(db, "push_subscriptions", "role", "TEXT NOT NULL DEFAULT 'anggota'");
+  addColumn(db, "notify_log", "tag", "TEXT NOT NULL DEFAULT ''");
+  db.exec(`CREATE TABLE IF NOT EXISTS notify_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    tag TEXT NOT NULL DEFAULT '',
+
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    panitia INTEGER NOT NULL DEFAULT 0,
+    anggota INTEGER NOT NULL DEFAULT 0,
+    sent INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
   rebuild(db, "submissions", submissionsDDL, "needs_confirmation");
   rebuild(db, "surplus", surplusDDL, "disalurkan");
   rebuild(db, "status_logs", statusLogsDDL, "'fulfillment'");
@@ -228,8 +244,23 @@ function migrate(db: DatabaseSync) {
     p256dh TEXT NOT NULL,
     auth TEXT NOT NULL,
     nickname TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT 'anggota' CHECK (role IN ('anggota','panitia')),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     last_seen TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS notify_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    tag TEXT NOT NULL DEFAULT '',
+
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    panitia INTEGER NOT NULL DEFAULT 0,
+    anggota INTEGER NOT NULL DEFAULT 0,
+    sent INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS event_rsvps (

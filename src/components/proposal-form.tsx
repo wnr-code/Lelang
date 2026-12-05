@@ -4,7 +4,7 @@ import { useEffect, useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, Send } from "lucide-react";
 import { submitProposalAction } from "@/lib/actions";
-import { NICKNAME_KEY, CONTACT_KEY } from "@/components/member-settings";
+import { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs";
 import { UNIT_OPTIONS, ITEM_CATEGORY_LABEL, ITEM_CATEGORY_ORDER } from "@/lib/types";
 import { AntiSpamFields } from "@/components/anti-spam";
 import { SubmissionSuccess } from "@/components/submission-success";

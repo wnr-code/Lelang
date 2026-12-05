@@ -11,6 +11,12 @@ export interface PushSubRow {
   p256dh: string;
   auth: string;
   nickname: string;
+  /**
+   * Perangkat ini milik siapa. Ditentukan SERVER dari sesi panitia saat
+   * berlangganan — bukan dari klaim browser — supaya orang tidak bisa
+   * mengaku panitia untuk menerima notifikasi internal.
+   */
+  role: "anggota" | "panitia";
 }
 
 export interface RsvpRow {
@@ -92,11 +98,16 @@ export async function getVapidKeys(): Promise<VapidKeys> {
   return keys;
 }
 
-export async function saveSubscription(sub: PushSubscriptionData, nickname: string): Promise<void> {
+export async function saveSubscription(
+  sub: PushSubscriptionData,
+  nickname: string,
+  role: "anggota" | "panitia" = "anggota"
+): Promise<void> {
   const clean = nickname.trim().slice(0, 80);
+  const peran = role === "panitia" ? "panitia" : "anggota";
   if (isSupabaseConfigured()) {
     const { error } = await getSupabase().from(TABLES.push_subscriptions).upsert(
-      { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, nickname: clean, last_seen: new Date().toISOString() },
+      { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, nickname: clean, role: peran, last_seen: new Date().toISOString() },
       { onConflict: "endpoint" }
     );
     throwIfError(error, "saveSubscription");
@@ -105,10 +116,10 @@ export async function saveSubscription(sub: PushSubscriptionData, nickname: stri
   const { getDb } = await loadSqliteDb();
   getDb()
     .prepare(
-      `INSERT INTO push_subscriptions (endpoint,p256dh,auth,nickname,last_seen) VALUES (?,?,?,?,datetime('now'))
-       ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth, nickname=excluded.nickname, last_seen=datetime('now')`
+      `INSERT INTO push_subscriptions (endpoint,p256dh,auth,nickname,role,last_seen) VALUES (?,?,?,?,?,datetime('now'))
+       ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth, nickname=excluded.nickname, role=excluded.role, last_seen=datetime('now')`
     )
-    .run(sub.endpoint, sub.keys.p256dh, sub.keys.auth, clean);
+    .run(sub.endpoint, sub.keys.p256dh, sub.keys.auth, clean, peran);
 }
 
 export async function removeSubscription(endpoint: string): Promise<void> {
@@ -121,14 +132,21 @@ export async function removeSubscription(endpoint: string): Promise<void> {
   getDb().prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").run(endpoint);
 }
 
-export async function listSubscriptions(): Promise<PushSubRow[]> {
+export async function listSubscriptions(role?: "anggota" | "panitia"): Promise<PushSubRow[]> {
+  // Baris lama belum punya peran: dianggap anggota (paling aman, tidak bocor).
+  const norm = (r: PushSubRow): PushSubRow => ({ ...r, role: r.role === "panitia" ? "panitia" : "anggota" });
   if (isSupabaseConfigured()) {
-    const { data, error } = await getSupabase().from(TABLES.push_subscriptions).select("*").order("id");
+    let q = getSupabase().from(TABLES.push_subscriptions).select("*").order("id");
+    if (role) q = q.eq("role", role);
+    const { data, error } = await q;
     throwIfError(error, "listSubscriptions");
-    return (data ?? []) as PushSubRow[];
+    return ((data ?? []) as PushSubRow[]).map(norm);
   }
   const { getDb } = await loadSqliteDb();
-  return getDb().prepare("SELECT * FROM push_subscriptions ORDER BY id").all() as unknown as PushSubRow[];
+  const rows = (role
+    ? getDb().prepare("SELECT * FROM push_subscriptions WHERE role = ? ORDER BY id").all(role)
+    : getDb().prepare("SELECT * FROM push_subscriptions ORDER BY id").all()) as unknown as PushSubRow[];
+  return rows.map(norm);
 }
 
 /** Kunci unik RSVP per perangkat: endpoint push, atau manual:nickname bila tanpa push. */
