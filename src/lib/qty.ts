@@ -60,3 +60,16 @@ export function guessUnit(targetLabel: string): string {
 }
 
 
+
+/**
+ * Satuan yang tersimpan berbeda dengan satuan yang tertulis di target?
+ * Mis. unit "Persegi" tetapi target "250 Mter" → laporan bisa menyesatkan.
+ * Mengembalikan satuan yang tertulis bila berbeda, atau "" bila cocok/kosong.
+ * Tidak mengubah data: hanya untuk peringatan & catatan pada dokumen.
+ */
+export function unitConflict(targetLabel: string, unit: string): string {
+  const implied = guessUnit(targetLabel);
+  const simpan = String(unit ?? "").trim();
+  if (!implied || !simpan) return "";
+  return implied.toLowerCase() === simpan.toLowerCase() ? "" : implied;
+}

@@ -476,7 +476,7 @@ check("guessUnit 'Secukupnya' → kosong", QTY.guessUnit("Secukupnya") === "");
 
 console.log("== Ekspor PDF/Excel ==");
 const E = await import("../src/lib/export.ts");
-for (const scope of ["all", "collected", "pending"]) {
+for (const scope of E.EXPORT_SCOPES) {
   const data = await E.buildExportData(1, scope);
   check(`buildExportData ${scope} ada`, data != null && Array.isArray(data.rows));
   check(`export ${scope} memuat satuan/pengajuan/disetujui/tgl terima`, data.rows.every((row) => "unit" in row && "submitted" in row && "approved" in row && "receivedAt" in row));
@@ -515,7 +515,12 @@ for (const scope of ["all", "collected", "pending"]) {
   const pending = await E.buildExportData(1, "pending");
   check("scope collected hanya terpenuhi", collected.rows.every((r) => r.status === "Terpenuhi"));
   check("scope pending tanpa terpenuhi", pending.rows.every((r) => r.status !== "Terpenuhi"));
-  check("collected + pending = all", collected.rows.length + pending.rows.length === all.rows.length);
+  const closed = await E.buildExportData(1, "closed");
+  const partial = await E.buildExportData(1, "partial");
+  check("collected + pending + closed = all", collected.rows.length + pending.rows.length + closed.rows.length === all.rows.length);
+  check("scope closed hanya ditutup", closed.rows.every((r) => r.status === "Ditutup"));
+  check("scope partial bagian dari pending", partial.rows.every((r) => r.status !== "Terpenuhi" && r.status !== "Ditutup"));
+  check("scope partial sudah ada penerimaan", partial.rows.every((r) => r.collected !== "Belum ada"));
   const { PDFDocument } = await import("pdf-lib");
   const doc = await PDFDocument.load(await E.generatePdf(all));
   check("PDF bisa dibaca ulang", doc.getPageCount() >= 1);
@@ -1135,10 +1140,11 @@ console.log("== Label PJ: singkat, keterangan tersembunyi, tanpa kata Koordinato
   check("tidak ada kata Koordinator tersisa di src", sisa.length === 0);
 
   const ex = rd("src/lib/export.ts");
-  check("XLSX header pakai PJ", ex.includes('"Tgl Penerimaan", "PJ"'));
+  check("XLSX header pakai PJ", ex.includes('"Tgl Terima", "PJ"'));
   check("PDF kolom pakai PJ", ex.includes('{ label: "PJ", w: pageW'));
-  check("PDF punya legenda PJ", ex.includes('drawText("PJ = Penanggung Jawab"'));
-  check("XLSX punya legenda PJ", ex.includes("PJ = Penanggung Jawab`;"));
+  check("legenda menyebut PJ = Penanggung Jawab", ex.includes("PJ = Penanggung Jawab"));
+  check("PDF mencetak legenda", ex.includes("paragraph(LEGEND"));
+  check("XLSX punya legenda PJ", ex.includes('["Legenda", LEGEND]'));
   check("pesan aksi menyebut PJ", rd("src/lib/actions.ts").includes("ditetapkan sebagai PJ (Penanggung Jawab)"));
   check("pesan aksi Supabase menyebut PJ", rd("src/lib/supabase-actions.ts").includes("ditetapkan sebagai PJ (Penanggung Jawab)"));
   check("lacak menyebut PJ", rd("src/app/lacak/[code]/page.tsx").includes("PJ (Penanggung Jawab)"));
@@ -1246,7 +1252,7 @@ console.log("== Audit menyeluruh: parser, id hantu, FK, dan logika status ==");
   check("useAction pakai kumpulan key sibuk", rd("src/components/use-action.ts").includes("busyRef") && rd("src/components/use-action.ts").includes("busyKeys"));
   check("dashboard members SQLite trim+lower", rd("src/lib/queries.ts").includes("COUNT(DISTINCT LOWER(TRIM(nickname)))"));
   check("normalizeWa tangani nomor tanpa 0", rd("src/lib/wa.ts").includes('d.startsWith("8")'));
-  check("export summary memuat closed", rd("src/lib/export.ts").includes("closed: items.filter"));
+  check("export summary satu sumber dengan publik", rd("src/lib/export.ts").includes("summarizeAuction(items)") && rd("src/lib/item-status.ts").includes("closed: items.filter"));
 }
 
 console.log("== Footer ringkas: tagline, kredit, tagar + sponsor ==");
@@ -2257,7 +2263,10 @@ console.log("== Hapus massal pengajuan DITOLAK (ikon sampah) ==");
   const itemSesudah = (await Q.getItemsWithStatus(1)).find((i) => i.id === item.id);
   check("jumlah diterima tidak berubah", itemSesudah.received_qty === itemSebelum.received_qty);
   check("jumlah komitmen tidak berubah", itemSesudah.committed_qty === itemSebelum.committed_qty);
-  check("jejak audit penghapusan ditulis", db.prepare("SELECT COUNT(*) c FROM status_logs WHERE entity_id IN (?,?) AND note LIKE '%Dihapus permanen dari daftar ditolak%'").get(subTolak.id, subTolak2.id).c === 2);
+  check("jejak audit penghapusan ditulis", db.prepare("SELECT COUNT(*) c FROM status_logs WHERE entity_id IN (?,?) AND note LIKE 'Dihapus permanen (ditolak)%'").get(subTolak.id, subTolak2.id).c === 2);
+  const notePurge = db.prepare("SELECT note FROM status_logs WHERE entity_type='submission' AND entity_id=? ORDER BY id DESC LIMIT 1").get(subTolak.id).note;
+  check("jejak hapus menyebut nama donatur", notePurge.includes("Uji Ditolak Satu"));
+  check("jejak hapus menyebut kebutuhan & jumlah", notePurge.includes(item.name) && /\d/.test(notePurge));
   check("jejak audit bertambah", db.prepare("SELECT COUNT(*) c FROM status_logs").get().c > logsSebelum);
   check("kode lacak yang dihapus tidak ditemukan", (await Q.getSubmissionByCode(subTolak.track_code)) == null);
 
@@ -2303,7 +2312,7 @@ console.log("== Hapus massal pengajuan DITOLAK (ikon sampah) ==");
   const sql = rd("supabase/migrations/20261128_hapus_ditolak.sql");
   const comp = rd("src/components/purge-rejected.tsx");
   const page = rd("src/app/panitia/pengajuan/page.tsx");
-  check("SQLite hanya menyentuh status rejected", sm.includes("WHERE status='rejected' AND event_id IN") && sm.includes("DELETE FROM submissions WHERE id=? AND status='rejected'"));
+  check("SQLite hanya menyentuh status rejected", sm.includes("WHERE s.status='rejected' AND s.event_id IN") && sm.includes("DELETE FROM submissions WHERE id=? AND status='rejected'"));
   check("SQLite ditransaksikan", /sqlitePurgeRejected[\s\S]{0,900}BEGIN IMMEDIATE/.test(sm));
   check("SQLite melewati yang sudah diterima", sm.includes("if (f && f.received) { skipped += 1; continue; }"));
   check("RPC hanya menyentuh status rejected", sql.includes("where status = 'rejected' and event_id = any(p_event_ids)") && sql.includes("delete from public.submissions where id = s.id and status = 'rejected'"));
@@ -2320,6 +2329,282 @@ console.log("== Hapus massal pengajuan DITOLAK (ikon sampah) ==");
   check("halaman mengirim cakupan & jumlah nyata", page.includes("<PurgeRejectedButton count={rejectedCount} scope={scope} eventId={eventId} eventTitle={eventTitle} />"));
   check("jumlah ditolak dihitung sebelum saringan status", page.includes('const rejectedCount = inScope.filter((s) => s.status === "rejected").length'));
   check("kartu pengajuan lama tetap ada", page.includes("<SubmissionCard key={s.id} sub={s} />"));
+}
+
+console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const IS = await import("../src/lib/item-status.ts");
+  const ET = await import("../src/lib/event-time.ts");
+  const QY = await import("../src/lib/qty.ts");
+  const SF = await import("../src/lib/submission-flow.ts");
+  const AU = await import("../src/lib/audit.ts");
+  const CD = await import("../src/lib/client-download.ts");
+  const { pdfTextOf } = await import("./pdf-text.mjs");
+
+  // --- Fungsi murni: tampilan "Diterima" tidak boleh menipu ---
+  const dasar = { received_count: 0, received_qty: 0, received_label: "", received_unnumbered: 0, received_labels: [] };
+  check("belum ada penyerahan → 'Belum ada'", IS.receivedDisplay(dasar).text === "Belum ada");
+  check("angka saja tampil apa adanya", IS.receivedDisplay({ ...dasar, received_count: 1, received_qty: 10, received_label: "10 Team" }).text === "10 Team");
+  const tanpaAngka = IS.receivedDisplay({ ...dasar, received_count: 1, received_unnumbered: 1, received_labels: ["Team Randegan"] });
+  check("penyerahan tanpa angka tidak ditulis 0", tanpaAngka.text === "Team Randegan (tanpa angka)" && tanpaAngka.unnumbered === 1);
+  const campur = IS.receivedDisplay({ ...dasar, received_count: 3, received_qty: 10, received_label: "10 Team", received_unnumbered: 2 });
+  check("angka + tanpa angka digabung jujur", campur.text === "10 Team + 2 tanpa angka");
+
+  // --- Cakupan laporan membagi habis, bukan saling menutupi ---
+  const contoh = [
+    { id: 1, status: "fulfilled", received_count: 2, received_qty: 5 },
+    { id: 2, status: "process", received_count: 1, received_qty: 2 },
+    { id: 3, status: "open", received_count: 0, received_qty: 0 },
+    { id: 4, status: "closed", received_count: 0, received_qty: 0 },
+  ];
+  const cAll = IS.filterForReportScope(contoh, "all").length;
+  const cCol = IS.filterForReportScope(contoh, "collected").map((i) => i.id);
+  const cPar = IS.filterForReportScope(contoh, "partial").map((i) => i.id);
+  const cPen = IS.filterForReportScope(contoh, "pending").map((i) => i.id);
+  const cClo = IS.filterForReportScope(contoh, "closed").map((i) => i.id);
+  check("collected hanya terpenuhi", cCol.join() === "1");
+  check("partial = sudah diterima sebagian", cPar.join() === "2");
+  check("pending = dibuka + proses", cPen.join() === "2,3");
+  check("closed terpisah dari pending", cClo.join() === "4");
+  check("collected + pending + closed = all", cCol.length + cPen.length + cClo.length === cAll);
+  check("label & deskripsi cakupan lengkap", IS.REPORT_SCOPE_LABEL.partial === "Sebagian Diterima" && !!IS.REPORT_SCOPE_DESC.closed);
+
+  // --- Waktu selalu WIB, apa pun zona server ---
+  check("timestamp UTC dibaca sebagai WIB", ET.formatWIBDateTime("2026-12-05 13:13:52") === "5 Desember 2026 pukul 20.13 WIB");
+  check("tanggal saja tidak mundur sehari", ET.formatWIBDate("2026-12-23") === "23 Desember 2026");
+  check("batas hari UTC → WIB benar", ET.formatWIBDate("2026-12-05 17:30:00", true) === "6 Des 2026");
+  check("nama berkas pakai tanggal WIB", ET.wibDateKey("2026-12-05 17:30:00") === "2026-12-06");
+  check("timestamp kosong aman", ET.formatWIBDateTime("") === "-" && ET.wibDateKey(null) === "");
+
+  // --- Satuan berbeda ditandai, tidak diam-diam mengubah data ---
+  check("satuan beda dengan target ditandai", QY.unitConflict("250 Mter", "Persegi") === "Mter");
+  check("satuan beda huruf besar/kecil dianggap sama", QY.unitConflict("10 kg", "Kg") === "");
+  check("satuan sama tidak ditandai", QY.unitConflict("250 Mter", "Mter") === "");
+  check("target tanpa satuan tidak ditandai", QY.unitConflict("Secukupnya", "Pcs") === "");
+
+  // --- Catatan hapus menyebut siapa & apa ---
+  const noteHapus = SF.describePurge("MANG AEP", "Team Parkir", 10, "", "Team");
+  check("catatan hapus memuat nama, item, jumlah", noteHapus.includes("MANG AEP") && noteHapus.includes("Team Parkir") && noteHapus.includes("10 Team"));
+  check("catatan hapus pakai label bila tanpa angka", SF.describePurge("Iki", "Bumbu Dapur", null, "Secukupnya", "").includes("Secukupnya"));
+  check("catatan hapus tetap ≤300 karakter", SF.describePurge("X".repeat(400), "Y".repeat(400), 1, "", "Kg").length <= 300);
+
+  // --- Nama berkas unduhan diambil dari server ---
+  check("nama berkas dari Content-Disposition", CD.filenameFromDisposition('attachment; filename="laporan-liqo-akbar-semua-2026-12-05.pdf"', "cadangan.pdf") === "laporan-liqo-akbar-semua-2026-12-05.pdf");
+  check("nama berkas UTF-8 diurai", CD.filenameFromDisposition("attachment; filename*=UTF-8''rekap%20uji.pdf", "x.pdf") === "rekap uji.pdf");
+  check("nama berkas cadangan bila header kosong", CD.filenameFromDisposition(null, "rekap-uji.pdf") === "rekap-uji.pdf");
+  check("nama berkas menolak pemisah path", !CD.filenameFromDisposition('attachment; filename="../../etc/passwd"', "x.pdf").includes("/"));
+
+  // --- Fixture kegiatan nyata: donatur manual + penyerahan tanpa angka ---
+  await A.createEventAction(null, fd({ title: "Uji Laporan Transparan", description: "x", event_date: "2026-12-23", event_time: "19:30", location: "Masjid Uji" }));
+  const evLap = (await Q.getAllEvents()).find((e) => e.title === "Uji Laporan Transparan");
+  await A.setEventStatusAction(evLap.id, "active");
+  await A.addItemAction(null, fd({ event_id: evLap.id, name: "Beras Uji Laporan", target_label: "10 Kg", unit: "Kg", category: "sembako" }));
+  await A.addItemAction(null, fd({ event_id: evLap.id, name: "Tenda Uji Laporan", target_label: "250 Mter", unit: "Persegi", category: "barang" }));
+  await A.addItemAction(null, fd({ event_id: evLap.id, name: "Tenaga Uji Laporan", target_label: "5 Orang", category: "tenaga" }));
+  const itemsLap = await Q.getItemsWithStatus(evLap.id);
+  const beras = itemsLap.find((i) => i.name === "Beras Uji Laporan");
+
+  // (a) donatur dicatat langsung panitia, tanpa angka, lalu diterima fisik
+  await A.addFulfillmentAction(null, fd({ item_id: beras.id, person_name: "Donatur Manual Panitia", qty_label: "2 karung" }));
+  const fulManual = (await Q.getFulfillmentsForEvent(evLap.id)).find((f) => f.person_name === "Donatur Manual Panitia");
+  check("donatur manual tanpa pengajuan anggota", fulManual.submission_id == null);
+  await A.toggleReceivedAction(fulManual.id, true);
+  // (b) anggota mengajukan lewat jalur publik, disetujui, lalu diterima
+  const rBantu = await A.submitHelpAction(null, fd({ item_id: beras.id, nickname: "Anggota Uji Laporan", qty: 5, contact: "081234567890", message: "Beras 5 kg" }));
+  check("pengajuan anggota terkirim", rBantu.ok === true);
+  const subBeras = (await Q.getSubmissions(evLap.id)).find((s) => s.nickname === "Anggota Uji Laporan");
+  await A.decideSubmissionAction(subBeras.id, "approved", "");
+  await A.decideSubmissionAction(subBeras.id, "done", "");
+  await A.setPicAction(beras.id, fulManual.id);
+
+  const berasKini = (await Q.getItemsWithStatus(evLap.id)).find((i) => i.id === beras.id);
+  check("donatur manual ikut terhitung", berasKini.donor_count === 2 && berasKini.submitted_count === 1);
+  check("penyerahan tanpa angka terhitung diterima", berasKini.received_count === 2 && berasKini.received_unnumbered === 1);
+  check("target angka belum tercapai tetap dalam proses", berasKini.status === "process");
+
+  // Target "secukupnya": bukti pemenuhannya penyerahan diterima, bukan angka.
+  await A.addItemAction(null, fd({ event_id: evLap.id, name: "Bumbu Uji Laporan", target_label: "Secukupnya", category: "sembako" }));
+  const bumbu = (await Q.getItemsWithStatus(evLap.id)).find((i) => i.name === "Bumbu Uji Laporan");
+  await A.addFulfillmentAction(null, fd({ item_id: bumbu.id, person_name: "Team Dapur Uji", qty_label: "Bumbu lengkap" }));
+  const fulBumbu = (await Q.getFulfillmentsForEvent(evLap.id)).find((f) => f.person_name === "Team Dapur Uji");
+  await A.toggleReceivedAction(fulBumbu.id, true);
+  const bumbuKini = (await Q.getItemsWithStatus(evLap.id)).find((i) => i.id === bumbu.id);
+  check("target secukupnya terpenuhi lewat penyerahan diterima", bumbuKini.status === "fulfilled" && bumbuKini.received_qty === 0);
+  check("Diterima menyebut label, bukan nol", IS.receivedDisplay(bumbuKini).text === "Bumbu lengkap (tanpa angka)");
+
+  // --- Isi laporan panitia ---
+  const adm = await E.buildAdminExportData(evLap.id, "all");
+  check("laporan panitia bertanda admin", adm.variant === "admin");
+  const barisBeras = adm.rows.find((r) => r.name === "Beras Uji Laporan");
+  check("kolom Donatur menghitung semua orang", barisBeras.donors === "2");
+  check("kolom Ajuan tetap hanya pengajuan anggota", barisBeras.submitted === "1" && barisBeras.approved === "1");
+  check("kolom Diterima jujur menyebut tanpa angka", barisBeras.collected.includes("tanpa angka") && barisBeras.collected !== "0");
+  check("kolom Serah = diterima/total catatan", barisBeras.deliveries === "2/2");
+  check("lampiran donatur memuat kedua nama", adm.donorRows.some((d) => d.name === "Donatur Manual Panitia") && adm.donorRows.some((d) => d.name === "Anggota Uji Laporan"));
+  check("lampiran donatur menandai PJ", adm.donorRows.find((d) => d.name === "Donatur Manual Panitia").pic === "PJ");
+  check("lampiran donatur mencatat tanggal terima WIB", adm.donorRows.every((d) => d.receivedAt === "—" || /\d{4}$/.test(d.receivedAt)));
+  check("catatan data menyebut donatur manual", adm.notes.some((n) => /dicatat langsung oleh panitia/.test(n)));
+  check("catatan data menyebut satuan berbeda", adm.notes.some((n) => /Satuan berbeda/.test(n) && n.includes("Tenda Uji Laporan")));
+  check("catatan data menyebut penyerahan tanpa angka", adm.notes.some((n) => /tanpa angka/.test(n)));
+  check("jejak audit panitia terisi", adm.auditRows.length > 0);
+  check("jejak audit memuat nama & kebutuhan", adm.auditRows.some((r) => r.entity.includes("Beras Uji Laporan")));
+  check("jejak audit berwaktu WIB", adm.auditRows.every((r) => /WIB$/.test(r.time)));
+  check("waktu pembuatan laporan WIB", /WIB$/.test(adm.generatedAt));
+  check("tautan verifikasi menuju rekap publik", adm.publicUrl === `https://lelang.cgs.my.id/rekap/${evLap.slug}`);
+  check("nama berkas panitia bertanggal WIB", E.exportFileName(adm, "pdf") === `laporan-${evLap.slug}-semua-${ET.wibDateKey(new Date())}.pdf`);
+  check("nama berkas Excel bertanggal WIB", E.exportFileName(adm, "xlsx").endsWith(".xlsx"));
+
+  // --- PDF panitia: teks benar-benar tercetak ---
+  const pdfAdm = await E.generatePdf(adm);
+  const teksAdm = pdfTextOf(pdfAdm);
+  check("PDF panitia valid", pdfAdm.subarray(0, 4).toString() === "%PDF");
+  check("PDF panitia memuat nama donatur manual", teksAdm.includes("Donatur Manual Panitia"));
+  check("PDF panitia memuat lampiran donatur", teksAdm.includes("Rincian Donatur & Penyerahan"));
+  check("PDF panitia memuat jejak audit", teksAdm.includes("Jejak Audit"));
+  check("PDF panitia memuat catatan data", teksAdm.includes("Catatan Data"));
+  check("PDF panitia memuat tautan verifikasi", teksAdm.includes(adm.publicUrl));
+  check("PDF panitia menyebut WIB", teksAdm.includes("WIB"));
+  check("PDF panitia tanpa nomor WA anggota", !teksAdm.includes("081234567890"));
+  check("PDF panitia multi-halaman bernomor", /Halaman 1\/\d+/.test(teksAdm));
+  // Judul kolom tidak boleh pecah jadi potongan satu huruf ("Donatu" + "r").
+  const { PDFDocument: PD, StandardFonts: SF2 } = await import("pdf-lib");
+  const dok = await PD.create();
+  const tebal = await dok.embedFont(SF2.HelveticaBold);
+  const judul = ["No", "Barang / Tenaga", "Target", "Ajuan", "Setuju", "Donatur", "Diterima", "Serah", "Kurang", "Status", "Tgl Terima", "PJ"];
+  const lebar = [24, 145, 76, 36, 36, 44, 92, 36, 62, 64, 68, 841.89 - 80 - 683];
+  check("judul kolom muat satu baris", judul.every((j, i) => tebal.widthOfTextAtSize(j, 8.5) <= lebar[i] - 8));
+  check("PDF tidak memuat judul terpenggal", !teksAdm.includes("Donatu\nr") && !teksAdm.includes("Tgl Terim\na"));
+
+  // --- Excel panitia: lembar lampiran ikut ---
+  const xlsxAdm = await E.generateExcel(adm);
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(xlsxAdm);
+  const namaSheet = wb.worksheets.map((w) => w.name);
+  check("Excel punya lembar Laporan", namaSheet.includes("Laporan"));
+  check("Excel punya lembar Donatur", namaSheet.includes("Donatur"));
+  check("Excel punya lembar Jejak Audit", namaSheet.includes("Jejak Audit"));
+  check("Excel punya lembar Info", namaSheet.includes("Info"));
+  const sheetDonatur = wb.getWorksheet("Donatur");
+  const namaDiExcel = sheetDonatur.getSheetValues().flat().filter((v) => typeof v === "string").join("|");
+  check("Excel memuat donatur manual", namaDiExcel.includes("Donatur Manual Panitia"));
+  const sheetInfo = wb.getWorksheet("Info").getSheetValues().flat().filter((v) => typeof v === "string").join("|");
+  check("Excel memuat tautan verifikasi", sheetInfo.includes(adm.publicUrl));
+  check("Excel memuat catatan satuan", sheetInfo.includes("Satuan berbeda"));
+
+  // --- Rekap publik: lampiran ikut, jejak internal tidak ---
+  await A.addSurplusAction(null, fd({ event_id: evLap.id, item_name: "Beras sisa uji", qty_label: "3 Kg", condition: "sisa", decision: "disalurkan", outcome: "Disalurkan ke jamaah", pic_name: "PJ Uji" }));
+  const fotoUji = await sharp({ create: { width: 320, height: 240, channels: 3, background: { r: 7, g: 91, b: 53 } } }).webp().toBuffer();
+  const fdFoto = new FormData();
+  fdFoto.set("event_id", String(evLap.id));
+  fdFoto.set("caption", "Dokumentasi uji laporan");
+  fdFoto.set("photo", new File([fotoUji], "uji-laporan.webp", { type: "image/webp" }));
+  await A.uploadPhotoAction(null, fdFoto);
+
+  const pub = await E.buildPublicExportData(evLap.slug, "all");
+  check("rekap publik tersedia", pub != null && pub.variant === "public");
+  check("rekap publik tanpa jejak audit internal", pub.auditRows.length === 0 && pub.detachedAuditRows.length === 0);
+  check("rekap publik tetap memuat donatur", pub.donorRows.length === adm.donorRows.length);
+  check("rekap publik memuat kelebihan barang", pub.surplusRows.length === 1 && pub.surplusRows[0].outcome === "Disalurkan ke jamaah");
+  check("rekap publik memuat dokumentasi", pub.photoRows.length === 1 && pub.photoRows[0].caption === "Dokumentasi uji laporan");
+  check("tautan foto absolut", pub.photoRows[0].url.startsWith("https://lelang.cgs.my.id/"));
+  const pdfPub = await E.generatePdf(pub);
+  const teksPub = pdfTextOf(pdfPub);
+  check("PDF publik memuat kelebihan barang", teksPub.includes("Kelebihan Barang & Pemanfaatannya") && teksPub.includes("Disalurkan ke jamaah"));
+  check("PDF publik memuat dokumentasi", teksPub.includes("Dokumentasi Kegiatan") && teksPub.includes("Dokumentasi uji laporan"));
+  check("PDF publik memuat rincian donatur", teksPub.includes("Donatur Manual Panitia"));
+  check("PDF publik TIDAK memuat jejak audit", !teksPub.includes("Jejak Audit"));
+  check("PDF publik tanpa nomor WA", !teksPub.includes("081234567890"));
+  check("nama berkas publik bertanggal", E.exportFileName(pub, "pdf").startsWith(`rekap-${evLap.slug}-semua-`));
+
+  // --- Cakupan baru pada data nyata ---
+  const pubCol = await E.buildPublicExportData(evLap.slug, "collected");
+  const pubPen = await E.buildPublicExportData(evLap.slug, "pending");
+  const pubClo = await E.buildPublicExportData(evLap.slug, "closed");
+  check("cakupan collected publik hanya terpenuhi", pubCol.rows.every((r) => r.status === "Terpenuhi") && pubCol.rows.length === 1);
+  check("cakupan pending publik tanpa terpenuhi", pubPen.rows.every((r) => r.status !== "Terpenuhi"));
+  check("cakupan closed publik kosong bila tak ada ditutup", pubClo.rows.length === 0);
+  check("cakupan membagi habis pada data nyata", pubCol.rows.length + pubPen.rows.length + pubClo.rows.length === pub.rows.length);
+
+  // --- Aksara non-Latin tidak boleh menggagalkan unduhan ---
+  check("pdfText mempertahankan Latin", E.pdfText("Beras 5 Kg — siap") === "Beras 5 Kg — siap");
+  check("pdfText mengurai aksen", E.pdfText("ā ē ḋ") === "a e d");
+  check("pdfText membuang aksara non-Latin", E.pdfText("ᮞᮔ᮪ᮓ") === "" && E.pdfText("قرة العين") === "");
+  check("pdfText membuang emoji", E.pdfText("Beras 😊") === "Beras");
+  await A.addItemAction(null, fd({ event_id: evLap.id, name: "Beras ᮞᮥ᮪ᮓ 😊", target_label: "Secukupnya", category: "sembako" }));
+  const itemAksara = (await Q.getItemsWithStatus(evLap.id)).find((i) => i.name.includes("ᮞ"));
+  await A.addFulfillmentAction(null, fd({ item_id: itemAksara.id, person_name: "ᮞᮔ᮪ᮓ قرة 😊", qty_label: "Secukupnya" }));
+  const pdfAksara = await E.generatePdf(await E.buildAdminExportData(evLap.id, "all"));
+  check("PDF tetap jadi walau ada aksara non-Latin", pdfAksara.subarray(0, 4).toString() === "%PDF");
+  check("PDF menandai teks yang tak bisa dicetak", pdfTextOf(pdfAksara).includes("(aksara non-Latin)"));
+
+  // --- Jejak audit: penghapusan tetap terlacak ---
+  const rDitolak = await A.submitHelpAction(null, fd({ item_id: beras.id, nickname: "Ditolak Uji Laporan", qty: 1, contact: "081234567891", message: "uji" }));
+  check("pengajuan untuk dihapus terkirim", rDitolak.ok === true);
+  const subTolak = (await Q.getSubmissions(evLap.id)).find((s) => s.nickname === "Ditolak Uji Laporan");
+  await A.decideSubmissionAction(subTolak.id, "rejected", "");
+  const rPurge = await A.purgeRejectedSubmissionsAction("aktif", evLap.id);
+  check("hapus ditolak berhasil", rPurge.ok === true && /1 pengajuan ditolak dihapus permanen/.test(rPurge.message ?? ""));
+  const trail = await AU.getAuditTrail(evLap.id, 50);
+  check("jejak audit kegiatan terisi", trail.length > 0);
+  check("jejak audit terurut terbaru dulu", trail.every((l, i) => i === 0 || trail[i - 1].id > l.id));
+  check("jejak audit memuat jenis & pelaku", trail.every((l) => !!l.entity_type && !!l.actor));
+  check("jejak audit menautkan kebutuhan", trail.some((l) => l.item_name === "Beras Uji Laporan"));
+  // Baris yang dihapus tidak lagi tertaut kegiatan — jejaknya pindah ke "lepas".
+  const lepas = await AU.getDetachedAudit(50);
+  const logHapus = lepas.find((l) => l.note.includes("Ditolak Uji Laporan"));
+  check("jejak hapus tetap tersimpan", !!logHapus);
+  check("jejak hapus menyebut nama donatur", logHapus.note.includes("Ditolak Uji Laporan"));
+  check("jejak hapus menyebut kebutuhan", logHapus.note.includes("Beras Uji Laporan"));
+  check("jejak hapus menyebut jumlah", /1 Kg/.test(logHapus.note));
+  check("catatan lepas tidak tertaut kegiatan", lepas.every((l) => l.event_id == null));
+  const admLepas = await E.buildAdminExportData(evLap.id, "all");
+  check("laporan memuat catatan yang datanya dihapus", admLepas.detachedAuditRows.some((r) => r.note.includes("Ditolak Uji Laporan")));
+
+  // --- Dokumen tidak boleh membocorkan kontak & uang ---
+  check("sensor nomor 08xx", E.redactSensitive('nomor WhatsApp "081234567890" menjadi "081299998888"') === 'nomor WhatsApp "[nomor disamarkan]" menjadi "[nomor disamarkan]"');
+  check("sensor nomor +62", E.redactSensitive("hubungi +62 812-3456-7890 ya").includes("[nomor disamarkan]"));
+  check("sensor nominal uang", E.redactSensitive("Rp 150.000 diterima").includes("[nominal disamarkan]"));
+  check("sensor tidak merusak tanggal & jumlah", E.redactSensitive("5 Desember 2026 — 10 Kg") === "5 Desember 2026 — 10 Kg");
+  check("catatan yatim kegiatan lain tidak ikut", AU.detachedForEvent([{ note: 'Dihapus permanen (ditolak): "X" pada "Beras Acara Lain".' }], ["Beras Uji Laporan"]).length === 0);
+  check("catatan yatim kegiatan ini ikut", AU.detachedForEvent([{ note: 'Dihapus permanen (ditolak): "X" pada "Beras Uji Laporan".' }], ["Beras Uji Laporan"]).length === 1);
+
+  // --- Struktur: UI & dua backend memakai sumber yang sama ---
+  const exp = rd("src/lib/export.ts");
+  const panel = rd("src/components/panitia-export.tsx");
+  const recap = rd("src/components/recap-download.tsx");
+  const lapPage = rd("src/app/panitia/laporan/page.tsx");
+  const auditComp = rd("src/components/audit-trail.tsx");
+  const routeAdm = rd("src/app/api/export/route.ts");
+  const routePub = rd("src/app/api/rekap/export/route.ts");
+  const mig = rd("supabase/migrations/20261128_laporan_transparan.sql");
+  check("ekspor memakai saringan cakupan bersama", exp.includes("filterForReportScope(items, scope)"));
+  check("ekspor memakai ringkasan publik", exp.includes("summarizeAuction(items)"));
+  check("ekspor tidak lagi memakai slice tanggal UTC", !exp.includes("received_at.slice(0, 10)"));
+  check("route panitia menerima semua cakupan", routeAdm.includes("EXPORT_SCOPES.includes(scope)") && routeAdm.includes("buildAdminExportData"));
+  check("route publik menerima semua cakupan", routePub.includes("EXPORT_SCOPES.includes(scope)"));
+  check("route publik tetap menolak draft", exp.includes('event.status === "draft"'));
+  check("panel panitia tidak lagi navigasi langsung", !panel.includes("window.location.href") && panel.includes("downloadFile("));
+  check("panel panitia punya keadaan sibuk & galat", panel.includes("Menyiapkan PDF…") && panel.includes('role="alert"'));
+  check("panel panitia memakai label cakupan bersama", panel.includes("REPORT_SCOPE_LABEL[s]") && panel.includes("REPORT_SCOPE_DESC[scope]"));
+  check("unduh publik memakai helper yang sama", recap.includes("downloadFile(") && recap.includes("REPORT_SCOPE_LABEL[s]"));
+  check("halaman laporan menampilkan jejak audit", lapPage.includes("<AuditTrailPanel rows={audit} detached={detachedForEvent(detached, items.map((i) => i.name))} />"));
+  check("halaman laporan memakai Diterima jujur", lapPage.includes("receivedDisplay(i)"));
+  check("panel audit read-only", !auditComp.includes("Action") && auditComp.includes("formatWIBDateTime(row.created_at)"));
+  check("panel audit punya saringan jenis", auditComp.includes('useState<"all" | StatusEntity>') && auditComp.includes("Lihat"));
+  check("migrasi membuat view audit", mig.includes("create or replace view public.audit_trail") && mig.includes("security_invoker = true"));
+  check("view audit hanya untuk service_role", mig.includes("grant select on public.audit_trail to service_role") && mig.includes("revoke all on public.audit_trail from public, anon, authenticated"));
+  check("RPC hapus menulis catatan rinci", mig.includes("Dihapus permanen (ditolak)") && mig.includes("v_note"));
+  check("RPC hapus tetap hanya rejected", mig.includes("where sub.status = 'rejected' and sub.event_id = any(p_event_ids)") && mig.includes("delete from public.submissions where id = s.id and status = 'rejected'"));
+  check("RPC hapus mengunci baris", mig.includes("for update of sub"));
+  check("RPC hapus melewati yang diterima fisik", mig.includes("if v_ful_id is not null and v_received then"));
+  check("RPC hapus hanya service_role", mig.includes("grant execute on function public.panitia_purge_rejected(bigint[]) to service_role"));
+
+  // Bersihkan fixture.
+  await A.deleteEventAction(evLap.id);
+  check("kegiatan uji laporan dibersihkan", !(await Q.getAllEvents()).some((e) => e.id === evLap.id));
 }
 
 console.log("== Logout ==");

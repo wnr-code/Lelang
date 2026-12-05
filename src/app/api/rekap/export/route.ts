@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildPublicExportData, generatePdf, exportFileName } from "@/lib/export";
+import { buildPublicExportData, generatePdf, exportFileName, EXPORT_SCOPES } from "@/lib/export";
 import { checkPublicDownload, bumpRate } from "@/lib/spam";
 import type { ExportScope } from "@/lib/export";
 
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const scope = (sp.get("scope") || "all") as ExportScope;
 
   if (!slug) return NextResponse.json({ error: "Kegiatan tidak valid." }, { status: 400 });
-  if (!["all", "collected", "pending"].includes(scope)) {
+  if (!EXPORT_SCOPES.includes(scope)) {
     return NextResponse.json({ error: "Pilihan data tidak valid." }, { status: 400 });
   }
 
@@ -38,7 +38,8 @@ export async function GET(req: NextRequest) {
         "Cache-Control": "no-store",
       },
     });
-  } catch {
+  } catch (e) {
+    console.error("[rekap-export] gagal membuat PDF", e);
     return NextResponse.json({ error: "Gagal membuat PDF rekap. Coba lagi sebentar." }, { status: 500 });
   }
 }

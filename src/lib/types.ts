@@ -179,10 +179,56 @@ export interface ItemWithStatus extends ItemRow {
   received_count: number;
   /** Daftar nama donatur (patungan) — tanpa WA & tanpa nominal uang. */
   donors: ItemDonor[];
+  /** Penyerahan diterima yang jumlahnya belum dicatat (hanya label). */
+  received_unnumbered: number;
+  /** Label penyerahan tanpa angka, mis. "Team Randegan", "Dana bumbu dapur". */
+  received_labels: string[];
   pic_name: string;
   received_at: string | null;
   status: ItemStatus;
 }
+
+/** Satu baris jejak audit untuk panel & laporan panitia. */
+export interface AuditRow {
+  id: number;
+  entity_type: StatusEntity;
+  entity_id: number;
+  status: string;
+  note: string;
+  actor: "anggota" | "panitia" | "sistem";
+  created_at: string;
+  /** Null bila entitasnya sudah dihapus (mis. pengajuan ditolak yang dibersihkan). */
+  event_id: number | null;
+  /** Nama orang/usulan yang dikenai aksi, bila masih ada. */
+  subject: string;
+  /** Nama kebutuhan terkait, bila ada. */
+  item_name: string;
+}
+
+/**
+ * Label status pada jejak audit. Nilai status di status_logs bebas (pengajuan,
+ * usulan, dan sunting donatur menulisnya sendiri), jadi dipetakan di satu tempat
+ * agar panel panitia dan lampiran PDF/Excel menyebut hal yang sama.
+ */
+export const AUDIT_STATUS_LABEL: Record<string, string> = {
+  pending: "Menunggu",
+  approved: "Disetujui",
+  needs_confirmation: "Perlu konfirmasi",
+  rejected: "Ditolak",
+  done: "Selesai",
+  disunting: "Disunting",
+  edited: "Disunting",
+  deleted: "Dihapus",
+  received: "Diterima",
+  unreceived: "Batal diterima",
+};
+
+/** Jenis entitas yang dicatat di jejak audit. */
+export const AUDIT_ENTITY_LABEL: Record<StatusEntity, string> = {
+  submission: "Pengajuan",
+  proposal: "Usulan",
+  fulfillment: "Donatur",
+};
 
 export const ITEM_STATUS_LABEL: Record<ItemStatus, string> = {
   open: "Dibuka",

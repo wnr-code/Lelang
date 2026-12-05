@@ -2,7 +2,7 @@ import "server-only";
 // Mutasi pengajuan/pemenuhan yang atomik & konsisten (SQLite transaksi; Supabase RPC).
 // Invarian: approved/done punya tepat satu fulfillment; approved=belum diterima, done=diterima fisik.
 import { isSupabaseConfigured, loadSqliteDb, getSupabase, throwIfError } from "./supabase";
-import { resolveTransition, type SubmissionAction } from "./submission-flow";
+import { resolveTransition, describePurge, type SubmissionAction } from "./submission-flow";
 import type { SubmissionStatus } from "./types";
 
 export type MutResult =
@@ -185,7 +185,11 @@ async function sqlitePurgeRejected(ids: number[]): Promise<PurgeResult> {
   let skipped = 0;
   db.exec("BEGIN IMMEDIATE");
   try {
-    const rows = db.prepare(`SELECT id FROM submissions WHERE status='rejected' AND event_id IN (${marks}) ORDER BY id`).all(...ids) as { id: number }[];
+    const rows = db.prepare(
+      `SELECT s.id, s.nickname, s.qty, s.qty_label, i.name AS item_name, i.unit AS item_unit
+       FROM submissions s JOIN items i ON i.id = s.item_id
+       WHERE s.status='rejected' AND s.event_id IN (${marks}) ORDER BY s.id`
+    ).all(...ids) as { id: number; nickname: string; qty: number | null; qty_label: string; item_name: string; item_unit: string }[];
     const findFul = db.prepare("SELECT id, received FROM fulfillments WHERE submission_id=?");
     const delFul = db.prepare("DELETE FROM fulfillments WHERE id=?");
     const log = db.prepare("INSERT INTO status_logs (entity_type,entity_id,status,note,actor) VALUES ('submission',?,'rejected',?,'panitia')");
@@ -198,7 +202,7 @@ async function sqlitePurgeRejected(ids: number[]): Promise<PurgeResult> {
       const r = delSub.run(row.id);
       if (Number(r.changes) === 0) { skipped += 1; continue; }
       if (f) delFul.run(f.id);
-      log.run(row.id, "Dihapus permanen dari daftar ditolak oleh panitia.");
+      log.run(row.id, describePurge(row.nickname, row.item_name, row.qty, row.qty_label, row.item_unit));
       deleted += 1;
     }
     db.exec("COMMIT");

@@ -148,6 +148,66 @@ export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
   };
 }
 
+/**
+ * Teks "Diterima" yang jujur untuk layar & dokumen.
+ *
+ * Dulu hanya angka yang ditampilkan, sehingga penyerahan berlabel saja
+ * ("Team Randegan", "Dana bumbu dapur") tercetak "0" walau sudah diterima.
+ * Sekarang: angka bila ada, label asli bila tidak ada angka, dan gabungan
+ * bila keduanya ada — selalu disertai tanda "tanpa angka" agar tidak dibaca
+ * sebagai nol barang.
+ */
+export function receivedDisplay(item: ItemWithStatus): { text: string; unnumbered: number; count: number } {
+  const count = item.received_count;
+  const unnumbered = item.received_unnumbered ?? 0;
+  if (count === 0) return { text: "Belum ada", unnumbered: 0, count: 0 };
+  const labels = (item.received_labels ?? []).filter(Boolean);
+  const labelText = labels.length ? labels.join(", ") : "tanpa angka";
+  if (item.received_qty > 0 && unnumbered > 0) {
+    return { text: `${item.received_label} + ${unnumbered} tanpa angka`, unnumbered, count };
+  }
+  if (item.received_qty > 0) return { text: item.received_label, unnumbered: 0, count };
+  return { text: `${labelText} (tanpa angka)`, unnumbered, count };
+}
+
+/** Cakupan laporan/unduhan. Satu sumber untuk PDF, Excel, dan tombolnya. */
+export type ReportScope = "all" | "collected" | "partial" | "pending" | "closed";
+
+export const REPORT_SCOPE_LABEL: Record<ReportScope, string> = {
+  all: "Semua Kebutuhan",
+  collected: "Sudah Terpenuhi",
+  partial: "Sebagian Diterima",
+  pending: "Masih Dibutuhkan",
+  closed: "Ditutup Panitia",
+};
+
+export const REPORT_SCOPE_DESC: Record<ReportScope, string> = {
+  all: "Seluruh kebutuhan kegiatan",
+  collected: "Sudah diterima penuh / sudah ada penyerahan diterima",
+  partial: "Sudah ada yang diterima, tetapi belum memenuhi target",
+  pending: "Masih dibuka atau dalam proses (termasuk yang baru sebagian)",
+  closed: "Ditutup panitia tanpa barang masuk",
+};
+
+/**
+ * Saringan baris laporan. "collected + pending + closed" membagi habis "all";
+ * "partial" adalah irisannya dengan penerimaan nyata (bukan tambahan kategori).
+ */
+export function filterForReportScope(items: ItemWithStatus[], scope: ReportScope): ItemWithStatus[] {
+  switch (scope) {
+    case "collected":
+      return items.filter((i) => i.status === "fulfilled");
+    case "partial":
+      return items.filter((i) => i.status !== "fulfilled" && (i.received_count > 0 || i.received_qty > 0));
+    case "pending":
+      return items.filter((i) => i.status === "open" || i.status === "process");
+    case "closed":
+      return items.filter((i) => i.status === "closed");
+    default:
+      return items;
+  }
+}
+
 /** Saringan status papan lelang publik: "all" = tab Semua. */
 export type StatusFilter = ItemStatus | "all";
 
@@ -215,11 +275,20 @@ export function computeItemsWithStatus(
     let committedQty = 0;
     let picName = "";
     let receivedAt: string | null = null;
+    let receivedUnnumbered = 0;
+    const receivedLabels: string[] = [];
     for (const f of fuls) {
       committedQty += f.qty ?? 0;
       if (f.received) {
         receivedCount += 1;
         receivedQty += f.qty ?? 0;
+        // Penyerahan berlabel saja (mis. "Team Randegan") tetap bukti pemenuhan.
+        // Tanpa ini laporan menulis "Diterima 0" padahal statusnya Terpenuhi.
+        if (f.qty == null) {
+          receivedUnnumbered += 1;
+          const lbl = String(f.qty_label ?? "").trim();
+          if (lbl) receivedLabels.push(lbl);
+        }
         const ts = f.received_at ?? f.created_at;
         if (!receivedAt || ts > receivedAt) receivedAt = ts;
       }
@@ -242,6 +311,8 @@ export function computeItemsWithStatus(
       ...item,
       received_qty: receivedQty,
       received_label: receivedQty > 0 ? `${fmtQty(receivedQty)}${unitStr}` : "",
+      received_unnumbered: receivedUnnumbered,
+      received_labels: receivedLabels,
       committed_qty: committedQty,
       committed_label: committedQty > 0 ? `${fmtQty(committedQty)}${unitStr}` : "",
       submitted_count: subs.length,
