@@ -160,7 +160,7 @@ berubah (25 pengajuan & 61 log tetap utuh).
 
 ## 5. Pengujian
 
-- `npm test`: **1150 pemeriksaan lulus** (sebelumnya 1001). Tambahan menguji
+- `npm test`: **1153 pemeriksaan lulus** (sebelumnya 1001). Tambahan menguji
   tampilan "tanpa angka", pembagian cakupan, konversi WIB, sensor kontak,
   catatan hapus, lampiran, dan **isi teks PDF yang benar-benar tercetak**
   (bukan sekadar berkas valid).
@@ -170,3 +170,21 @@ berubah (25 pengajuan & 61 log tetap utuh).
   anti-regresi 13 halaman lain.
 - Tata letak PDF diperiksa secara geometris: **0 teks di luar margin** dan
   **0 tumpang tindih** pada semua halaman.
+
+---
+
+## 6. Sudah live di produksi
+
+PR **#63** (`04fe45b`) dan **#64** (`af84850`) sudah merged; Workers Builds **success**.
+PDF produksi `https://lelang.cgs.my.id/api/rekap/export?slug=liqo-akbar&scope=all`
+kini memuat:
+
+- Ringkasan `2 terpenuhi · 14 dalam proses · 4 dibuka (dari 20 item) · 19 donatur · 21 kesediaan`.
+- **Bumbu Dapur**: `Ajuan 3 · Setuju 3 · Donatur 4` — donatur yang dicatat panitia ikut terhitung.
+- **Diterima** menulis `Belum ada` (bukan `0`) untuk yang belum ada penyerahan.
+- **Team Parkir** tanggal terima `29 Nov 2026` (sebelumnya `28 Nov` karena dibaca UTC).
+- Lampiran **22 catatan penyerahan dari 21 kesediaan (19 donatur)** + penjelasan penyerahan bertahap.
+- Lampiran Kelebihan Barang, Dokumentasi (3 foto), dan Catatan Data.
+- Catatan satuan hanya menandai konflik nyata (Tenda `Persegi` vs `250 Mter`), bukan `5 Tabung 3 Kg`.
+- Footer: `Data per <waktu WIB> · Verifikasi: https://lelang.cgs.my.id/rekap/liqo-akbar`.
+- Jejak audit **tidak** muncul di dokumen publik.
