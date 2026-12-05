@@ -48,8 +48,8 @@ export function SubmissionSuccess({
               ? "Kesediaan infaqmu tercatat. Panitia akan memverifikasi — belum dihitung sebagai barang diterima. Simpan kode ini:"
               : "Usulanmu masuk ke panitia dengan status menunggu persetujuan. Bila disetujui, item jadi kebutuhan resmi. Simpan kode ini:"}
           </p>
-          <div className="mt-3 flex items-center gap-2">
-            <code className="min-w-0 truncate rounded-lg bg-white px-3 py-2 text-base font-extrabold tracking-widest text-emerald-700 ring-1 ring-emerald-200">{code}</code>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <code className="min-w-0 break-all rounded-lg bg-white px-3 py-2 text-base font-extrabold tracking-widest text-emerald-700 ring-1 ring-emerald-200">{code}</code>
             <button onClick={copyCode} className="btn-ghost shrink-0 text-emerald-700" aria-label="Salin kode">
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </button>
