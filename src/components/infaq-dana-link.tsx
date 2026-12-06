@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ArrowLeftRight, ChevronRight, HandCoins } from "lucide-react";
 
-/** Pintu masuk jalur uang manual — sengaja berbeda dari kartu Ikut Lelang. */
+/** Pintu masuk Infaq Dana — sengaja berbeda dari kartu Ikut Lelang. */
 export function InfaqDanaLinkCard({
   href,
   title = "Ingin membantu dengan dana?",
-  description = "Infaq Dana melalui transfer manual, dicatat terpisah dari lelang barang & tenaga.",
+  description = "Salurkan infaq melalui transfer bank dan konfirmasi dengan mudah.",
 }: {
   href: string;
   title?: string;
@@ -28,14 +28,14 @@ export function InfaqDanaLinkCard({
   );
 }
 
-/** Penanda pemisah di halaman lelang agar tidak dianggap nominal/penawaran. */
+/** Penjelasan singkat dua cara berbagi dengan bahasa yang mudah dipahami. */
 export function InfaqSeparationNote() {
   return (
     <p className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-[12px] leading-relaxed text-emerald-900">
       <ArrowLeftRight className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
       <span>
-        <b>Lelang</b> untuk komitmen barang/tenaga. <b>Infaq Dana</b> untuk transfer uang manual.
-        Keduanya dicatat terpisah dan tidak saling menambah progres.
+        <b>Lelang Kebaikan</b> untuk bantuan barang atau tenaga. <b>Infaq Dana</b> untuk berbagi
+        dalam bentuk uang. Pilih cara yang paling memudahkan — setiap kebaikan sama berarti.
       </span>
     </p>
   );

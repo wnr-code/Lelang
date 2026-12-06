@@ -14,7 +14,7 @@ export const metadata = { title: "Rekap Pemenuhan" };
 /**
  * Rekap pemenuhan publik — berlaku untuk kegiatan aktif maupun yang sudah selesai/diarsipkan.
  * Inilah target tombol "Pratinjau publik" di panel laporan panitia (sebelumnya /arsip yang 404
- * untuk kegiatan aktif). Hanya data publik, tanpa nomor WA anggota maupun nominal uang.
+ * untuk kegiatan aktif). Hanya data publik, tanpa nomor WA anggota maupun jumlah uang.
  */
 export default async function RekapPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -65,8 +65,8 @@ export default async function RekapPage({ params }: { params: Promise<{ slug: st
         )}
 
         <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-emerald-900 ring-1 ring-emerald-100">
-          Rekap ini khusus barang/tenaga. Infaq Dana dicatat terpisah dan tidak menambah angka
-          pemenuhan.{" "}
+          Rekap ini menampilkan bantuan barang dan tenaga. Untuk berbagi dalam bentuk dana,
+          silakan kunjungi halaman Infaq Dana.{" "}
           <Link href={`/infaq-dana?kegiatan=${event.slug}`} className="font-extrabold text-emerald-700 underline">
             Lihat Infaq Dana
           </Link>

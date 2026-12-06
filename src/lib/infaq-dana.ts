@@ -18,7 +18,7 @@ export const CASH_DONATION_STATUS_LABEL = {
 /** Tautan konfirmasi manual, dengan nama kegiatan bila dibuka dari satu acara. */
 export function infaqWhatsappLink(eventTitle?: string): string {
   const tujuan = eventTitle?.trim() ? ` untuk kegiatan "${eventTitle.trim()}"` : "";
-  const text = `Assalamu'alaikum, saya ingin konfirmasi infaq dana${tujuan}. Nama: . Tanggal transfer: . Terima kasih.`;
+  const text = `Assalamu'alaikum, saya ingin konfirmasi infaq dana${tujuan}. Nama: . Tanggal transfer: . Nama untuk ditampilkan (jika berkenan): . Terima kasih.`;
   return `https://wa.me/${INFAQ_CONFIRM_WA}?text=${encodeURIComponent(text)}`;
 }
 

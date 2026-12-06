@@ -179,7 +179,7 @@ export function PwaOnboarding() {
             </p>
             <p className="mt-2.5 text-center text-[13.5px] leading-relaxed text-stone-600">
               Wadah gotong royong digital untuk memenuhi kebutuhan kegiatan bersama. Pilih barang atau tenaga
-              yang masih dibutuhkan, atau gunakan Infaq Dana manual yang tercatat terpisah.
+              yang masih dibutuhkan, atau berbagi melalui Infaq Dana.
             </p>
             <ul className="mt-4 space-y-2">
               <Point icon={<HandHeart className="h-4 w-4" />} text="Terbuka untuk umum — siapa pun dapat ikut berbagi." />
@@ -213,7 +213,7 @@ export function PwaOnboarding() {
                 no={2}
                 icon={<HandHeart className="h-4 w-4" />}
                 title="Tekan “Ikut Lelang”"
-                desc="Isi nama panggilan dan jumlah barang atau waktu tenaga. Tidak ada nominal uang pada jalur lelang. Simpan kode lacak yang muncul."
+                desc="Isi nama panggilan dan jumlah barang atau waktu tenaga. Tidak ada pembayaran uang pada lelang ini. Simpan kode lacak yang muncul."
               />
               <Step
                 no={3}
@@ -223,8 +223,8 @@ export function PwaOnboarding() {
               />
             </ol>
             <p className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-900 ring-1 ring-amber-100">
-              Ingin membantu dengan uang? Gunakan <b>Infaq Dana</b> di halaman kegiatan: transfer manual,
-              lalu konfirmasi. Pencatatannya terpisah dari lelang dan tanpa nominal di publik.
+              Ingin membantu dengan uang? Gunakan <b>Infaq Dana</b> di halaman kegiatan: transfer melalui
+              bank, lalu konfirmasi. Setiap kebaikan, baik barang, tenaga, maupun dana, sama berarti.
             </p>
             <div className="mt-4">
               <AuctionIllustration compact />
@@ -286,7 +286,7 @@ export function PwaOnboarding() {
               autoComplete="name"
             />
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone-400">
-              Dipakai saat Anda ikut lelang. Nomor WhatsApp dan nominal uang tidak pernah ditampilkan dalam notifikasi.
+              Dipakai saat Anda ikut lelang. Nomor WhatsApp dan jumlah uang tidak pernah ditampilkan dalam notifikasi.
             </p>
 
             {status === "unsupported" && (

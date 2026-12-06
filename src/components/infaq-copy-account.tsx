@@ -32,7 +32,7 @@ export function CopyAccountButton() {
       </button>
       {failed && (
         <span className="text-[11px] font-semibold text-amber-700">
-          Tidak bisa menyalin otomatis. Tahan nomor rekening lalu salin manual.
+          Tidak bisa menyalin otomatis. Tekan lama nomor rekening, lalu pilih Salin.
         </span>
       )}
     </span>

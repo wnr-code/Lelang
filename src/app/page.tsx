@@ -195,7 +195,7 @@ export default async function HomePage() {
             <InfaqDanaLinkCard
               href={nearest ? `/infaq-dana?kegiatan=${nearest.slug}` : "/infaq-dana"}
               title="Infaq Dana"
-              description="Transfer manual & konfirmasi — catatan terpisah, tanpa nominal di publik."
+              description="Transfer bank, lalu konfirmasi. Jumlah infaq tidak ditampilkan."
             />
           </div>
           <Link
