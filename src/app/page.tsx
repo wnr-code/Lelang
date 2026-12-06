@@ -20,6 +20,7 @@ import { hikmahForDate } from "@/lib/hikam";
 import { InfoHint } from "@/components/info-hint";
 import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
 import { FloatingLeaves } from "@/components/floating-leaves";
+import { HomeHeroIllustrations } from "@/components/home-hero-illustrations";
 
 export const dynamic = "force-dynamic";
 
@@ -61,39 +62,15 @@ export default async function HomePage() {
     <div className="flex min-h-dvh flex-col">
       <PublicHeader />
       <main className="mx-auto w-full max-w-3xl flex-1">
-        {/* ---------- Hero: ilustrasi masjid + daun ---------- */}
+        {/* ---------- Hero: lima ilustrasi berganti, daun dan gelombang organik ---------- */}
         <section className="relative overflow-hidden">
-          <Image
-            src="/images/hero-mosque.webp"
-            alt="Ilustrasi masjid, bulan sabit, dan dedaunan hijau"
-            width={1400}
-            height={781}
-            className="absolute inset-0 h-full w-full object-cover object-right"
-            priority
+          <HomeHeroIllustrations />
+          <FloatingLeaves
+            variant="sprig"
+            tone="green"
+            className="right-2 top-20 z-[1] h-14 w-14 opacity-75 sm:right-5 sm:top-24 sm:h-16 sm:w-16"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-emerald-50 via-emerald-50/85 to-transparent sm:via-emerald-50/55" />
-          <div className="absolute right-3 top-4 flex h-20 w-20 items-center justify-center rounded-full bg-white/75 ring-1 ring-emerald-200/80 backdrop-blur-[2px] sm:right-6 sm:top-6 sm:h-28 sm:w-28">
-            <FloatingLeaves
-              variant="sprig"
-              tone="green"
-              className="inset-0 h-full w-full"
-            />
-          </div>
-          {/* Ilustrasi kedua: gotong royong, terpisah dari ilustrasi masjid utama. */}
-          <div
-            aria-hidden="true"
-            className="absolute right-3 top-36 z-10 h-14 w-[clamp(64px,20vw,76px)] overflow-hidden rounded-[18px] border-2 border-white/90 bg-white/90 p-1 shadow-[0_8px_22px_rgba(7,91,53,0.24)] ring-1 ring-emerald-900/10 sm:right-6 sm:top-32 sm:h-20 sm:w-28 sm:rounded-[22px] sm:p-1.5"
-          >
-            <Image
-              src="/images/hero-gotong-royong.webp"
-              alt=""
-              width={1000}
-              height={545}
-              sizes="(min-width: 640px) 119px, 76px"
-              className="h-full w-full rounded-[12px] object-cover object-center sm:rounded-[16px]"
-            />
-          </div>
-          <div className="relative px-4 pb-1 pt-8">
+          <div className="relative z-10 px-4 pb-1 pt-8">
             <div className="max-w-[72%] sm:max-w-[56%]">
               <div className="flex items-start gap-2">
                 {/* Palu mengetuk beranimasi — sama dengan loader & banner Lelang Live. */}
@@ -136,10 +113,11 @@ export default async function HomePage() {
             )}
           </div>
           <OrganicWaveDivider
-            variant="flow"
-            size="md"
+            variant="hero"
+            size="lg"
             color={ORGANIC_WAVE_COLORS.page}
             accent="#c6ebd3"
+            className="relative z-10"
           />
         </section>
 

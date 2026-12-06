@@ -2793,6 +2793,7 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   const rd = (f) => fs.readFileSync(f, "utf8");
   const home = rd("src/app/page.tsx");
   const carousel = rd("src/components/event-carousel.tsx");
+  const heroArtwork = rd("src/components/home-hero-illustrations.tsx");
   const css = rd("src/app/globals.css");
   const wave = rd("src/components/organic-wave-divider.tsx");
   const leaves = rd("src/components/floating-leaves.tsx");
@@ -2810,12 +2811,24 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   check("kartu acara mengalir dengan jarak ringkas", home.includes('className="mt-4 flex items-center gap-3 rounded-2xl bg-white/95'));
   check("banner tidak lagi memakai tinggi paksa", !home.includes("min-h-[344px]") && !home.includes("pb-20"));
   check("baris tombol punya jarak antar tombol", home.includes('mt-4 flex flex-wrap items-center gap-2.5'));
-  check("ilustrasi masjid dan gotong royong tampil terpisah", home.includes("hero-mosque.webp") && home.includes("hero-gotong-royong.webp") && fs.existsSync("public/images/hero-gotong-royong.webp"));
-  check("gelombang SVG punya tiga variasi organik", wave.includes('"calm" | "flow" | "dune"') && wave.includes("C120 58 180 20 300 18"));
-  check("divider tidak menambah ruang kosong tinggi", wave.includes('md: "h-8 sm:h-9"') && home.includes('size="md"'));
-  check("ruang bawah banner dipangkas", home.includes('relative px-4 pb-1 pt-8') && home.includes('<section id="kegiatan" className="scroll-mt-24 px-4 pt-1">'));
-  check("gelombang berwarna sesuai section dan punya aksen mint", home.includes("color={ORGANIC_WAVE_COLORS.page}") && home.includes('accent="#c6ebd3"'));
-  check("daun banner punya animasi lembut", home.includes("<FloatingLeaves") && leaves.includes("leaf-sway") && css.includes("@keyframes cigatasLeafSway"));
+  const newIllustrations = [
+    "hero-illustration-giving.webp",
+    "hero-illustration-gotong-royong.webp",
+    "hero-illustration-learning.webp",
+    "hero-illustration-bazaar.webp",
+  ];
+  check("masjid lama tetap menjadi ilustrasi pertama", heroArtwork.includes('src: "/images/hero-mosque.webp"'));
+  check("empat ilustrasi baru ikut bergantian di Beranda", newIllustrations.every((name) => heroArtwork.includes(`/images/${name}`) && fs.existsSync(`public/images/${name}`)));
+  check("empat WebP baru tetap ringan untuk HP", newIllustrations.reduce((total, name) => total + fs.statSync(`public/images/${name}`).size, 0) < 300_000);
+  check("beranda memakai rotasi lima gambar, bukan kartu thumbnail", home.includes("<HomeHeroIllustrations />") && !home.includes("hero-gotong-royong.webp"));
+  check("rotasi ilustrasi berjalan otomatis", heroArtwork.includes("ROTATION_INTERVAL_MS = 7000") && heroArtwork.includes("setTimeout(() => showSlide(nextIndex)"));
+  check("rotasi punya tombol pilih dan jeda yang bisa diakses", heroArtwork.includes('role="group"') && heroArtwork.includes("Tampilkan ilustrasi") && heroArtwork.includes("Jeda pergantian ilustrasi"));
+  check("rotasi berhenti untuk reduced-motion", heroArtwork.includes('matchMedia("(prefers-reduced-motion: reduce)")') && heroArtwork.includes("if (paused) return"));
+  check("gelombang SVG punya kurva hero lebar dan variasi lain", wave.includes('"calm" | "flow" | "dune" | "hero"') && wave.includes("M0 54 C120 54 150 22 270 22"));
+  check("gelombang hero terlihat tanpa ruang divider berlebihan", wave.includes('lg: "h-12 sm:h-14"') && home.includes('variant="hero"') && home.includes('size="lg"'));
+  check("ruang bawah banner dipangkas", home.includes('relative z-10 px-4 pb-1 pt-8') && home.includes('<section id="kegiatan" className="scroll-mt-24 px-4 pt-1">'));
+  check("gelombang memakai warna section tujuan dan aksen mint", home.includes("color={ORGANIC_WAVE_COLORS.page}") && home.includes('accent="#c6ebd3"'));
+  check("daun banner tetap beranimasi", home.includes("<FloatingLeaves") && leaves.includes("leaf-sway") && css.includes("@keyframes cigatasLeafSway"));
   check("animasi daun hormati prefers-reduced-motion", css.includes("@media (prefers-reduced-motion: reduce)") && css.includes(".leaf-sway-slow"));
 
   // --- Pita acara berjalan walau satu acara ---
