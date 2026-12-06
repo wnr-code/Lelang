@@ -16,6 +16,7 @@ import { ProgressStepper } from "@/components/progress-stepper";
 import { DashboardEventActions } from "@/components/dashboard-event-actions";
 import { formatEventTime } from "@/lib/event-time";
 import { formatRupiah } from "@/lib/infaq-dana";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +91,7 @@ export default async function PanitiaDashboard() {
   return (
     <div className="space-y-4">
       {/* Hero kegiatan terdekat */}
-      <div className="banner-grad animate-fade-up relative overflow-hidden rounded-[22px] px-5 py-5 text-white shadow-md shadow-emerald-800/20">
+      <div className="banner-grad animate-fade-up relative overflow-hidden rounded-[22px] text-white shadow-md shadow-emerald-800/20">
         <Image
           src="/images/hero-mosque.webp"
           alt=""
@@ -99,29 +100,37 @@ export default async function PanitiaDashboard() {
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-20"
           aria-hidden
         />
-        <div className="relative z-10 max-w-[72%]">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-100">Kegiatan Terdekat</p>
-          {event ? (
-            <>
-              <h1 className="mt-1 text-[22px] font-extrabold leading-tight">{event.title}</h1>
-              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold text-emerald-50">
-                <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}{event.event_time ? ` · ${formatEventTime(event.event_time)}` : ""}</span>
-                {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
-              </div>
-              <DashboardEventActions event={event} />
-            </>
-          ) : (
-            <>
-              <h1 className="mt-1 text-[20px] font-extrabold leading-tight">Belum ada kegiatan</h1>
-              <Link href="/panitia/kegiatan" className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-bold">
-                <CalendarPlus className="h-4 w-4" /> Buat kegiatan
-              </Link>
-            </>
-          )}
+        <div className="relative z-10 px-5 pb-2 pt-5">
+          <div className="max-w-[72%]">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-100">Kegiatan Terdekat</p>
+            {event ? (
+              <>
+                <h1 className="mt-1 text-[22px] font-extrabold leading-tight">{event.title}</h1>
+                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold text-emerald-50">
+                  <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}{event.event_time ? ` · ${formatEventTime(event.event_time)}` : ""}</span>
+                  {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
+                </div>
+                <DashboardEventActions event={event} />
+              </>
+            ) : (
+              <>
+                <h1 className="mt-1 text-[20px] font-extrabold leading-tight">Belum ada kegiatan</h1>
+                <Link href="/panitia/kegiatan" className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-bold">
+                  <CalendarPlus className="h-4 w-4" /> Buat kegiatan
+                </Link>
+              </>
+            )}
+          </div>
+          <p className="absolute bottom-4 right-4 text-right text-[15px] font-extrabold italic leading-tight text-gold">
+            Dari Kita<br />Untuk Kita
+          </p>
         </div>
-        <p className="absolute bottom-4 right-4 z-10 text-right text-[15px] font-extrabold italic leading-tight text-gold">
-          Dari Kita<br />Untuk Kita
-        </p>
+        <OrganicWaveDivider
+          variant="calm"
+          size="sm"
+          color={ORGANIC_WAVE_COLORS.page}
+          className="relative z-10"
+        />
       </div>
 
       {/* Progress Stepper 1–5 */}

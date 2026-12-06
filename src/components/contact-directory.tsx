@@ -3,6 +3,7 @@ import { Crown, MapPin, UserRound } from "lucide-react";
 import {
   MAJELIS_PUSAT, PENGURUS_KORWIL, PENGHUBUNG_WILAYAH, contactWaLink, CONTACT_SECTION_TITLE, type Contact,
 } from "@/lib/contacts";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "./organic-wave-divider";
 
 /** Ikon resmi WhatsApp (glyph), mewarisi warna lewat currentColor. */
 function WhatsAppIcon({ className = "" }: { className?: string }) {
@@ -72,20 +73,27 @@ export function ContactDirectory({ embedded = false }: { embedded?: boolean } = 
 
       {/* A. Majelis Pusat Qurrotul Ain — tampilan khusus */}
       <div className="card mt-3 overflow-hidden ring-1 ring-gold/40">
-        <div className="banner-grad px-5 py-4 text-white">
-          <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-emerald-100">
-            <Crown className="h-3.5 w-3.5 text-gold" /> Majelis Pusat Qurrotul Ain
-          </p>
-          <div className="mt-3 flex items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/95 ring-2 ring-gold/50">
-              <Image src="/images/logo-qurrotul-ain-merah-putih.png" alt="Logo Qurrotul Ain" width={48} height={48} className="h-11 w-11 object-contain" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[17px] font-extrabold leading-tight">{MAJELIS_PUSAT.name}</p>
-              <p className="text-[12px] font-semibold text-emerald-100">{MAJELIS_PUSAT.wa}</p>
+        <div className="banner-grad text-white">
+          <div className="px-5 pb-1 pt-4">
+            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-emerald-100">
+              <Crown className="h-3.5 w-3.5 text-gold" /> Majelis Pusat Qurrotul Ain
+            </p>
+            <div className="mt-3 flex items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/95 ring-2 ring-gold/50">
+                <Image src="/images/logo-qurrotul-ain-merah-putih.png" alt="Logo Qurrotul Ain" width={48} height={48} className="h-11 w-11 object-contain" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[17px] font-extrabold leading-tight">{MAJELIS_PUSAT.name}</p>
+                <p className="text-[12px] font-semibold text-emerald-100">{MAJELIS_PUSAT.wa}</p>
+              </div>
+              <WaButton contact={MAJELIS_PUSAT} light />
             </div>
-            <WaButton contact={MAJELIS_PUSAT} light />
           </div>
+          <OrganicWaveDivider
+            variant="flow"
+            size="sm"
+            color={embedded ? ORGANIC_WAVE_COLORS.white : ORGANIC_WAVE_COLORS.page}
+          />
         </div>
       </div>
 

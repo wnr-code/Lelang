@@ -172,6 +172,59 @@ button,
   }
 }
 
+/* ---------- Organic Wave Divider & ilustrasi daun hijau ---------- */
+
+/* SVG gelombang mengisi lebar section; tidak pernah membuat gulir horizontal. */
+.organic-wave {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+/* Daun bergerak pelan seperti tertiup angin, bukan bergoyang cepat/mengganggu. */
+.leaf-sway,
+.leaf-sway-slow,
+.leaf-drift {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  will-change: transform;
+}
+.leaf-sway {
+  animation: cigatasLeafSway 5.8s ease-in-out infinite;
+}
+.leaf-sway-slow {
+  animation: cigatasLeafSwaySlow 8.5s ease-in-out infinite;
+}
+.leaf-drift {
+  animation: cigatasLeafDrift 7.2s ease-in-out infinite;
+}
+
+@keyframes cigatasLeafSway {
+  0%, 100% {
+    transform: rotate(-4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(7deg) translateY(-5px);
+  }
+}
+
+@keyframes cigatasLeafSwaySlow {
+  0%, 100% {
+    transform: rotate(4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-6deg) translateY(-4px);
+  }
+}
+
+@keyframes cigatasLeafDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(8deg);
+  }
+  50% {
+    transform: translate3d(-3px, -7px, 0) rotate(-8deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -181,6 +234,12 @@ button,
   *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
+  }
+  .leaf-sway,
+  .leaf-sway-slow,
+  .leaf-drift {
+    animation: none !important;
+    will-change: auto;
   }
 }
 
