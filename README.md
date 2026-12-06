@@ -93,24 +93,16 @@ npm test           # uji logika bisnis server actions + ekspor (1.400+ pemeriksa
 
 ### Deploy ke Cloudflare Worker
 
-Lihat **`DEPLOYMENT.md`** untuk panduan lengkap. Ringkas:
+Rilis produksi repo ini berjalan melalui integrasi **Cloudflare Workers Builds** yang sudah terhubung:
+merge ke `main` memicu build production. Setelah merge, verifikasi check `Workers Builds: lelang`
+pada commit merge—check PR saja bukan bukti final. **Jangan membuat GitHub Actions workflow deploy
+terpisah atau meminta pengguna menjalankan deploy manual.** GitHub Releases bukan jalur rilis aplikasi.
 
-```bash
-npx wrangler login                 # login ke akun Cloudflare Anda
-npx wrangler secret put PANITIA_PASSWORD
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put SUPABASE_URL
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-npm run deploy                     # build OpenNext + deploy ke worker `lelang`
-```
-
-Target: worker `lelang.appwnr.workers.dev` + domain `lelang.cgs.my.id`. Alternatif otomatis:
-Cloudflare **Workers Builds** (hubungkan repo GitHub, build `npx opennextjs-cloudflare build`,
-deploy `npx wrangler deploy`). Skema awal + seed Supabase dan bucket `photos` sudah diterapkan
-ke proyek asli; migrasi Infaq Dana terbaru tetap harus diterapkan dan diverifikasi terpisah.
-Jangan menganggap draf lokal sudah live sebelum migrasi dan deployment selesai. Preview sandbox
-memakai SQLite karena jaringan sandbox terbatas. Catatan ukuran bundle & paket Cloudflare ada
-di `DEPLOYMENT.md` §6.
+Target: worker `lelang.appwnr.workers.dev` + domain `lelang.cgs.my.id`. Jalur `wrangler` manual hanya
+cadangan jika Workers Builds memang tidak tersedia/gagal (lihat **`DEPLOYMENT.md`**). Skema awal +
+seed Supabase dan bucket `photos` sudah diterapkan ke proyek asli; migrasi Infaq Dana terbaru tetap
+harus diterapkan dan diverifikasi terpisah. Preview sandbox memakai SQLite karena jaringan sandbox
+terbatas. Catatan ukuran bundle & paket Cloudflare ada di `DEPLOYMENT.md` §6.
 
 ## Struktur
 

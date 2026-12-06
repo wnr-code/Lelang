@@ -30,14 +30,17 @@ export function LelangLive({
   deadlineAt,
   stats,
   deadlineLabel = "",
+  eventStartLabel = "",
 }: {
   eventTitle: string;
   startsAt: string | null;
-  /** Timestamp target pemenuhan H-2 (awal hari, WIB). */
+  /** Tenggat target pemenuhan H-2 (akhir hari, WIB). */
   deadlineAt: string | null;
   stats: LelangStats;
   /** Tanggal target H-2, mis. "21 Desember 2026". */
   deadlineLabel?: string;
+  /** Waktu mulai acara, mis. "23 Desember 2026 pukul 19.30 WIB". */
+  eventStartLabel?: string;
 }) {
   const [now, setNow] = useState<number>(() => Date.now());
 
@@ -82,7 +85,7 @@ export function LelangLive({
                 : c && !c.past
                   ? "Segera bantu sebelum target pemenuhan H-2!"
                   : c?.past
-                    ? "Bantu kebutuhan yang masih terbuka sebelum hari acara."
+                    ? "Target H-2 terlewati; kebutuhan masih bisa dipenuhi sampai acara dimulai."
                     : "Segera bantu sebelum waktu habis!"}
             </p>
           </div>
@@ -93,7 +96,7 @@ export function LelangLive({
           <div className="relative mt-4">
             {c && !c.past ? (
               <>
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-widest text-gold">Berakhir dalam</p>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-widest text-gold">Target pemenuhan (H-2) dalam</p>
                 <div className="flex items-end gap-1.5">
                   <TimeBox value={String(c.days)} label="hari" />
                   <Colon />
@@ -108,10 +111,17 @@ export function LelangLive({
               <p className="mb-1.5 text-[12px] font-extrabold text-amber-100">Target H-2 sudah terlewati</p>
             ) : null}
             {deadlineLabel && (
-              <p className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-50/90">
-                <CalendarClock className="h-3.5 w-3.5 shrink-0 text-gold" />
-                Target terpenuhi {deadlineLabel} (H-2) · batas akhir hari acara
-              </p>
+              <>
+                <p className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-50/90">
+                  <CalendarClock className="h-3.5 w-3.5 shrink-0 text-gold" />
+                  Target pemenuhan {deadlineLabel} (H-2, sampai 23.59 WIB)
+                </p>
+                {eventStartLabel && (
+                  <p className="mt-1 pl-5 text-[10.5px] leading-snug text-emerald-50/80">
+                    Batas akhir penyerahan: saat acara dimulai, {eventStartLabel}.
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}

@@ -11,7 +11,7 @@ import { EventRsvp } from "@/components/event-rsvp";
 import { ShareBanner } from "@/components/share-banner";
 import { getEventBySlug, getItemsWithStatus, getPanitiaWa } from "@/lib/queries";
 import { ProposalForm } from "@/components/proposal-form";
-import { eventStartsAt, formatEventTime, fulfillmentDeadline, formatDeadlineWIB, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
+import { eventStartsAt, formatEventTime, formatWIBDateTime, fulfillmentDeadline, formatDeadlineWIB, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
 import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
 import { InfoHint } from "@/components/info-hint";
@@ -99,6 +99,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               deadlineAt={deadline ? deadline.toISOString() : null}
               stats={stats}
               deadlineLabel={deadline ? formatDeadlineWIB(deadline) : ""}
+              eventStartLabel={starts ? formatWIBDateTime(starts) : ""}
             />
           </section>
         )}
@@ -130,7 +131,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             {deadline && (
               <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold leading-relaxed text-emerald-800">
                 <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
-                Target seluruh kebutuhan terpenuhi {formatDeadlineWIB(deadline)} ({FULFILLMENT_DEADLINE_LABEL}), paling lambat pada hari acara. Barang dibutuhkan saat acara berlangsung, jadi diusahakan siap sebelum hari-H.
+                Target pemenuhan {formatDeadlineWIB(deadline)} ({FULFILLMENT_DEADLINE_LABEL}) sampai 23.59 WIB. Batas akhir penyerahan saat acara dimulai{starts ? `, ${formatWIBDateTime(starts)}` : ""}. Usahakan barang siap sebelum acara.
               </p>
             )}
           </section>

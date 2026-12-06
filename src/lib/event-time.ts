@@ -18,11 +18,10 @@ export function reminderAt(startsAt: Date): Date {
 }
 
 /**
- * Target pemenuhan kebutuhan: H-2 — dua hari SEBELUM acara.
+ * Target pemenuhan kebutuhan: sepanjang hari H-2, sampai 23.59.59.999 WIB.
  *
- * Dulu keliru H+2 (dua hari setelah acara), sehingga barang ditargetkan datang
- * sesudah acaranya selesai. Kebutuhan harus siap sebelum acara dimulai, jadi
- * targetnya dimajukan, dan batas kerasnya adalah hari acara itu sendiri.
+ * Target ini adalah pengingat agar kebutuhan siap lebih awal, bukan penutupan
+ * lelang. Batas terakhir penyerahan yang sebenarnya adalah waktu acara dimulai.
  */
 export const FULFILLMENT_LEAD_DAYS = 2;
 export const FULFILLMENT_DEADLINE_LABEL = "H-2";
@@ -34,35 +33,44 @@ function eventDayStart(eventDate: string | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** Tanggal target pemenuhan (H-2) dalam WIB, atau null bila tanggal acara kosong. */
+/** Tenggat target pemenuhan H-2: akhir hari H-2 dalam WIB (23.59.59.999), atau null. */
 export function fulfillmentDeadline(eventDate: string | null): Date | null {
-  const d = eventDayStart(eventDate);
-  if (!d) return null;
-  return new Date(d.getTime() - FULFILLMENT_LEAD_DAYS * 86_400_000);
+  const eventDay = eventDayStart(eventDate);
+  if (!eventDay) return null;
+  const targetDayStart = eventDay.getTime() - FULFILLMENT_LEAD_DAYS * 86_400_000;
+  return new Date(targetDayStart + 86_400_000 - 1);
 }
 
 /**
- * Batas keras pemenuhan = awal hari acara. Lewat dari ini barang sudah tidak
- * bisa dipakai untuk acara tersebut, jadi panitia perlu tahu apa adanya.
+ * Batas terakhir penyerahan = waktu acara dimulai (WIB), bukan tengah malam
+ * pada tanggal acara. Bila jam belum diatur, eventStartsAt memakai 00.00 WIB.
  */
-export function fulfillmentCutoff(eventDate: string | null): Date | null {
-  return eventDayStart(eventDate);
+export function fulfillmentCutoff(eventDate: string | null, eventTime: string | null = null): Date | null {
+  return eventStartsAt({ event_date: eventDate, event_time: eventTime });
 }
 
-export type DeadlinePhase = "tepat-waktu" | "lewat-target" | "hari-acara" | "lewat-acara";
+export type DeadlinePhase = "tepat-waktu" | "lewat-target" | "hari-acara" | "lewat-batas" | "lewat-acara";
 
-/**
- * Posisi hari ini terhadap target H-2 dan hari acara. Dipakai untuk memberi
- * peringatan yang jujur di panel panitia, bukan sekadar menampilkan tanggal.
- */
-export function deadlinePhase(eventDate: string | null, now: Date = new Date()): DeadlinePhase | null {
+/** Posisi waktu terhadap tenggat H-2 dan jam mulai acara untuk peringatan panitia. */
+export function deadlinePhase(eventDate: string | null, now?: Date): DeadlinePhase | null;
+export function deadlinePhase(eventDate: string | null, eventTime?: string | null, now?: Date): DeadlinePhase | null;
+export function deadlinePhase(
+  eventDate: string | null,
+  eventTimeOrNow: string | null | Date = null,
+  nowArg: Date = new Date(),
+): DeadlinePhase | null {
+  // Tetap dukung pemanggil lama yang memberi `now` sebagai argumen kedua.
+  const eventTime = eventTimeOrNow instanceof Date ? null : eventTimeOrNow;
+  const now = eventTimeOrNow instanceof Date ? eventTimeOrNow : nowArg;
   const target = fulfillmentDeadline(eventDate);
-  const cutoff = fulfillmentCutoff(eventDate);
-  if (!target || !cutoff) return null;
+  const cutoff = fulfillmentCutoff(eventDate, eventTime);
+  const eventDay = eventDayStart(eventDate);
+  if (!target || !cutoff || !eventDay) return null;
   const t = now.getTime();
-  if (t >= cutoff.getTime() + 86_400_000) return "lewat-acara";
-  if (t >= cutoff.getTime()) return "hari-acara";
-  if (t >= target.getTime()) return "lewat-target";
+  if (t >= eventDay.getTime() + 86_400_000) return "lewat-acara";
+  if (t >= cutoff.getTime()) return "lewat-batas";
+  if (t >= eventDay.getTime()) return "hari-acara";
+  if (t > target.getTime()) return "lewat-target";
   return "tepat-waktu";
 }
 
