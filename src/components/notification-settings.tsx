@@ -2,16 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, BellRing, BellOff, Send, Loader2, ChevronRight } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarDays, ChevronRight, Info, Loader2, Megaphone, Send } from "lucide-react";
 import { REMINDER_HOURS } from "@/lib/event-time";
 import { NICKNAME_KEY } from "@/lib/member-prefs";
 import { readPushStatus, enablePush, disablePush, sendTestPush, type PushStatus } from "@/lib/push-client";
 
-/**
- * Pengaturan notifikasi anggota: satu sakelar untuk mengaktifkan / menonaktifkan
- * SEMUA notifikasi (pengingat acara, pengajian, laporan) di perangkat ini.
- * Ditempatkan di halaman Pengaturan agar rapi dan terpusat.
- */
+/** Pengaturan satu sakelar untuk seluruh kabar di perangkat anggota ini. */
 export function NotificationSettings() {
   const [status, setStatus] = useState<PushStatus>("loading");
   const [busy, setBusy] = useState(false);
@@ -32,6 +28,15 @@ export function NotificationSettings() {
 
   const on = status === "on";
   const disabled = busy || status === "loading" || status === "unsupported";
+  const statusLabel = status === "loading"
+    ? "Memeriksa perangkat…"
+    : on
+      ? "Aktif di perangkat ini"
+      : status === "unsupported"
+        ? "Tidak didukung browser ini"
+        : status === "denied"
+          ? "Izin diblokir browser"
+          : "Nonaktif";
 
   async function toggle() {
     if (disabled) return;
@@ -65,63 +70,110 @@ export function NotificationSettings() {
   }
 
   return (
-    <section className="card px-5 py-5">
-      <h2 className="flex items-center gap-2 text-sm font-extrabold text-ink">
-        <Bell className="h-4 w-4 text-emerald-700" /> Notifikasi
-      </h2>
-      <p className="mt-1 text-xs leading-relaxed text-stone-500">
-        Pusat semua notifikasi: kabar lelang (ada yang ikut lelang, item disetujui, item terpenuhi), pengingat acara ({REMINDER_HOURS} jam sebelum mulai), informasi baru dari panitia, dan pengajian rutin. Kabar lelang memakai Web Push standar — tidak perlu aplikasi tambahan, cukup izin notifikasi di HP ini.
-      </p>
-
-      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-emerald-50/70 px-4 py-3.5 ring-1 ring-emerald-100">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${on ? "bg-emerald-600 text-white" : "bg-stone-200 text-stone-500"}`}>
-            {on ? <BellRing className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
-          </span>
-          <div className="min-w-0">
-            <p className="text-[14px] font-extrabold text-ink">Semua Notifikasi</p>
-            <p className="text-[12px] font-semibold text-stone-500">
-              {status === "loading" ? "Memeriksa…" : on ? "Aktif di perangkat ini" : status === "unsupported" ? "Tidak didukung browser ini" : status === "denied" ? "Izin diblokir browser" : "Nonaktif"}
-            </p>
-          </div>
+    <section className="card overflow-hidden rounded-[24px]">
+      <div className="flex items-start gap-3 border-b border-stone-100 px-4 py-4 sm:px-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+          <Bell className="h-5 w-5" strokeWidth={1.9} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-extrabold text-ink">Notifikasi</h2>
+          <p className="mt-1 text-xs leading-relaxed text-stone-500">
+            Atur kabar penting yang masuk langsung ke perangkat ini.
+          </p>
         </div>
-        <button
-          role="switch"
-          aria-checked={on}
-          aria-label="Aktifkan atau nonaktifkan semua notifikasi"
-          onClick={toggle}
-          disabled={disabled}
-          className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-emerald-600" : "bg-stone-300"}`}
-        >
-          <span className={`absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all ${on ? "left-[26px]" : "left-0.5"}`}>
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />}
+      </div>
+
+      <div className="px-4 py-4 sm:px-5 sm:py-5">
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">Meliputi</p>
+        <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Jenis notifikasi">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
+            <BellRing className="h-3 w-3" /> Kabar lelang
           </span>
-        </button>
-      </div>
-
-      {status === "unsupported" && (
-        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
-          Browser ini belum mendukung notifikasi push. Buka lewat Chrome Android, lalu tambahkan ke layar utama.
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
+            <CalendarDays className="h-3 w-3" /> Pengingat acara
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
+            <Megaphone className="h-3 w-3" /> Info panitia
+          </span>
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
+            Pengajian rutin
+          </span>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
+          Pengingat acara dikirim {REMINDER_HOURS} jam sebelum mulai. Tidak perlu memasang aplikasi tambahan.
         </p>
-      )}
-      {status === "denied" && (
-        <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[13px] font-semibold text-rose-700">
-          Izin notifikasi diblokir. Buka Setelan situs → Notifikasi → Izinkan, lalu muat ulang halaman.
-        </p>
-      )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {on && (
-          <button onClick={test} disabled={busy} className="btn-secondary px-4 py-2 text-[13px]">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Coba Notifikasi
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-white px-3.5 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${on ? "bg-emerald-600 text-white" : "bg-stone-100 text-stone-500"}`}>
+              {on ? <BellRing className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13px] font-extrabold text-ink">Semua notifikasi</p>
+              <p className={`mt-0.5 text-[11px] font-semibold ${on ? "text-emerald-700" : "text-stone-500"}`}>
+                {statusLabel}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-label="Aktifkan atau nonaktifkan semua notifikasi"
+            aria-busy={busy}
+            onClick={toggle}
+            disabled={disabled}
+            className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-emerald-600" : "bg-stone-300"}`}
+          >
+            <span className={`absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all ${on ? "left-[26px]" : "left-0.5"}`}>
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />}
+            </span>
           </button>
-        )}
-        <Link href="/notifikasi" className="inline-flex items-center gap-1 text-[13px] font-bold text-emerald-700 hover:underline">
-          Lihat daftar notifikasi <ChevronRight className="h-4 w-4" />
-        </Link>
-      </div>
+        </div>
 
-      {msg && <p className="mt-3 text-[13px] font-semibold leading-relaxed text-emerald-700">{msg}</p>}
+        {status === "unsupported" && (
+          <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-800">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>Browser ini belum mendukung notifikasi push. Coba buka lewat Chrome Android dan izinkan notifikasi.</p>
+          </div>
+        )}
+        {status === "denied" && (
+          <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-rose-700">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>Izin notifikasi diblokir. Izinkan dari Setelan situs browser, lalu muat ulang halaman.</p>
+          </div>
+        )}
+
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {on && (
+            <button
+              type="button"
+              onClick={test}
+              disabled={busy}
+              className="btn-secondary min-h-11 w-full rounded-xl px-4 py-2.5 text-[12px]"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Coba notifikasi
+            </button>
+          )}
+          <Link
+            href="/notifikasi"
+            className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[12px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 ${on ? "bg-stone-50 text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100" : "btn-secondary"}`}
+          >
+            Lihat semua notifikasi <ChevronRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {msg && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={`mt-3 rounded-xl border px-3 py-2.5 text-[11px] font-semibold leading-relaxed ${msg.startsWith("Gagal") ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-100 bg-emerald-50 text-emerald-800"}`}
+          >
+            {msg}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

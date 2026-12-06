@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Gavel, ClipboardList, Settings } from "lucide-react";
+import { Home, ClipboardList, Settings } from "lucide-react";
+import { GavelBrandIcon } from "@/components/gavel-brand-icon";
 
 const ITEMS = [
   { href: "/", label: "Beranda", icon: Home },
-  { href: "/lelang", label: "Lelang", icon: Gavel },
+  { href: "/lelang", label: "Lelang", brandIcon: true },
   { href: "/arsip", label: "Riwayat", icon: ClipboardList },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
@@ -22,7 +23,7 @@ export function MobileNav() {
   return (
     <nav className="nav-float sm:hidden" aria-label="Navigasi utama">
       <div className="nav-shell">
-        {ITEMS.map(({ href, label, icon: Icon }) => {
+        {ITEMS.map(({ href, label, icon: Icon, brandIcon }) => {
           const active =
             href === "/"
               ? pathname === "/"
@@ -37,10 +38,17 @@ export function MobileNav() {
               className={`nav-item ${active ? "text-emerald-800" : "text-stone-400"}`}
             >
               <span className={`nav-pill ${active ? "opacity-100 scale-100" : "opacity-0 scale-50"}`} aria-hidden="true" />
-              <Icon
-                className={`nav-icon h-[21px] w-[21px] ${active ? "scale-110 -translate-y-px" : "scale-100"}`}
-                strokeWidth={active ? 2.4 : 1.9}
-              />
+              {brandIcon ? (
+                <GavelBrandIcon
+                  size={34}
+                  className={`nav-icon h-8 w-8 transition-[filter,transform] duration-300 ${active ? "scale-110 -translate-y-px" : "scale-100 grayscale opacity-55"}`}
+                />
+              ) : Icon ? (
+                <Icon
+                  className={`nav-icon h-[21px] w-[21px] ${active ? "scale-110 -translate-y-px" : "scale-100"}`}
+                  strokeWidth={active ? 2.4 : 1.9}
+                />
+              ) : null}
               <span className="relative leading-none">{label}</span>
             </Link>
           );
