@@ -6,7 +6,7 @@ import type { PublicImpact } from "@/lib/public-impact";
  * Angka kebaikan bersama di beranda publik.
  *
  * Data ini sebelumnya hanya terlihat oleh panitia di dasbor. Tidak memuat nama,
- * nomor WhatsApp, maupun nominal uang — hanya jumlah, jadi aman untuk publik.
+ * nomor WhatsApp maupun jumlah uang — hanya jumlah, jadi aman untuk publik.
  * Sumbernya satu helper (tallyPublicImpact) yang memakai status item yang sama
  * dengan halaman kegiatan, supaya angka beranda tidak berbeda dengan Lelang Live.
  */
@@ -40,8 +40,9 @@ export function PublicImpactStrip({ impact, recapHref }: { impact: PublicImpact;
         ))}
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
-        Khusus bantuan barang/tenaga yang sudah dicatat panitia pada {impact.items} kebutuhan. Satu orang yang
-        membantu beberapa kebutuhan tetap dihitung satu orang. Infaq dana dicatat terpisah.
+        Dihitung dari bantuan barang dan tenaga yang sudah diterima untuk {impact.items} kebutuhan.
+        Satu orang yang membantu beberapa kebutuhan tetap dihitung satu orang. Infaq Dana tersedia
+        di halaman tersendiri.
       </p>
     </section>
   );

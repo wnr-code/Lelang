@@ -90,7 +90,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
               Setiap kebutuhan bisa dipenuhi bersama oleh banyak anggota — tidak harus satu orang, dan boleh
               sebagian sesuai kemampuan. Penyerahan barang bisa bertahap sesuai kesanggupan; koordinasikan dengan panitia.
-              Lelang ini hanya untuk barang/tenaga, tanpa nominal uang.
+              Lelang ini untuk bantuan barang dan tenaga, tanpa pembayaran uang.
             </p>
             {deadline && (
               <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold leading-relaxed text-emerald-800">
@@ -105,7 +105,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <InfaqDanaLinkCard
             href={`/infaq-dana?kegiatan=${event.slug}`}
             title="Bantu dengan Infaq Dana"
-            description="Punya uang, bukan barang? Transfer manual ke rekening panitia dan konfirmasi. Dicatat terpisah, tanpa nominal di publik."
+            description="Ingin berbagi dalam bentuk dana? Transfer melalui rekening yang tersedia, lalu kirim konfirmasi. Jumlah infaq tidak ditampilkan."
           />
         </section>
 

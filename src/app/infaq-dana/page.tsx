@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Infaq Dana",
   description:
-    "Infaq dana manual melalui transfer BCA dan konfirmasi WhatsApp. Dicatat terpisah dari lelang barang/tenaga; nominal tidak ditampilkan publik.",
+    "Salurkan infaq melalui transfer BCA, lalu konfirmasi melalui WhatsApp. Nama Anda dapat ditampilkan sebagai ucapan terima kasih, tanpa jumlah infaq.",
 };
 
 export default async function InfaqDanaPage({
@@ -63,15 +63,15 @@ export default async function InfaqDanaPage({
               <HandCoins className="h-6 w-6" />
             </span>
             <p className="mt-3 text-[11px] font-bold uppercase tracking-widest text-emerald-100">
-              Jalur Bantuan Manual
+              Berbagi Melalui Transfer
             </p>
             <h1 className="mt-1 text-2xl font-extrabold">Infaq Dana</h1>
             <p className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-emerald-50">
               {event ? (
                 <>Untuk <b>{event.title}</b>. </>
               ) : null}
-              Transfer ke rekening panitia, lalu konfirmasi lewat WhatsApp. Pencatatan dilakukan
-              manual setelah dana benar-benar masuk.
+              Bila ingin berbagi dalam bentuk dana, transfer ke rekening yang tersedia, lalu sampaikan
+              konfirmasi melalui WhatsApp. Semoga menjadi kebaikan yang bermanfaat.
             </p>
           </div>
           <div className="space-y-4 px-5 py-5">
@@ -108,10 +108,10 @@ export default async function InfaqDanaPage({
           <h2 className="mb-3 text-[15px] font-extrabold text-ink">Cara Infaq Dana</h2>
           <ol className="card space-y-3.5 px-5 py-5">
             {[
-              ["Transfer manual", `Kirim ke ${INFAQ_BANK_NAME} ${INFAQ_BANK_ACCOUNT} a.n. ${INFAQ_BANK_HOLDER}. Tidak ada pembayaran melalui website.`],
-              ["Konfirmasi ke panitia", `Hubungi WhatsApp ${INFAQ_CONFIRM_WA_DISPLAY}. Sertakan nama, tanggal transfer, dan bukti bila ada.`],
-              ["Panitia memeriksa rekening", "Setelah dana benar-benar masuk, panitia mencatatnya. Pesan WhatsApp saja belum dianggap dana diterima."],
-              ["Catatan publik diperbarui", "Nama ditampilkan sesuai pilihan yang dicatat panitia. Nominal tidak dipublikasikan."],
+              ["Transfer sesuai kemampuan", `Kirim ke ${INFAQ_BANK_NAME} ${INFAQ_BANK_ACCOUNT} a.n. ${INFAQ_BANK_HOLDER}. Transfer dilakukan langsung melalui bank, bukan melalui website.`],
+              ["Kirim konfirmasi", `Hubungi WhatsApp ${INFAQ_CONFIRM_WA_DISPLAY}. Sertakan nama dan tanggal transfer; bukti transfer boleh disertakan.`],
+              ["Dana sudah masuk", "Pengurus memeriksa rekening dan memastikan dana sudah masuk. Konfirmasi WhatsApp saja belum berarti dana diterima."],
+              ["Terima kasih disampaikan", "Setelah dana diterima, nama Anda dapat tampil di halaman ini jika Anda izinkan. Saat konfirmasi, sampaikan apakah nama Anda boleh ditampilkan. Jumlah infaq tidak ditampilkan."],
             ].map(([title, desc], i) => (
               <li key={title} className="flex items-start gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">
@@ -130,18 +130,18 @@ export default async function InfaqDanaPage({
           <div className="card flex items-start gap-3 px-4 py-4">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
             <div>
-              <p className="text-[13px] font-extrabold text-ink">Pencatatan privat</p>
+              <p className="text-[13px] font-extrabold text-ink">Nama boleh tampil, jumlah infaq tidak</p>
               <p className="mt-0.5 text-[11.5px] leading-relaxed text-stone-500">
-                Nominal dan nama pengirim hanya untuk pembukuan panitia. Tidak masuk laporan lelang barang/tenaga.
+                Kami hanya mencantumkan nama yang Anda izinkan. Jumlah infaq dan nama rekening pengirim tidak ditampilkan.
               </p>
             </div>
           </div>
           <div className="card flex items-start gap-3 px-4 py-4">
             <ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
             <div>
-              <p className="text-[13px] font-extrabold text-ink">Bukan pembayaran otomatis</p>
+              <p className="text-[13px] font-extrabold text-ink">Mudah &amp; langsung</p>
               <p className="mt-0.5 text-[11.5px] leading-relaxed text-stone-500">
-                Tidak ada payment gateway, kode bayar, target rupiah, atau nominal pada papan lelang.
+                Anda transfer langsung melalui bank, lalu kirim konfirmasi. Tidak ada pembayaran melalui website.
               </p>
             </div>
           </div>
@@ -150,7 +150,7 @@ export default async function InfaqDanaPage({
         <section className="mt-7">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-ink">
-              <Users className="h-4 w-4 text-emerald-700" /> Catatan Publik
+              <Users className="h-4 w-4 text-emerald-700" /> Terima Kasih, Orang Baik
             </h2>
             {event && (
               <Link href="/infaq-dana" className="text-[12px] font-bold text-emerald-700">
@@ -160,16 +160,16 @@ export default async function InfaqDanaPage({
           </div>
           <p className="mb-3 text-[11.5px] leading-relaxed text-stone-400">
             {event ? `Khusus ${event.title}. ` : ""}
-            Hanya infaq yang sudah diverifikasi panitia dan diizinkan untuk ditampilkan. Nama tanpa
-            nominal — ucapan terima kasih, bukan papan peringkat donasi.
+            Terima kasih kepada para dermawan yang telah berbagi. Nama ditampilkan setelah infaq
+            diterima dan jika Anda berkenan. Jumlah infaq tidak ditampilkan.
           </p>
 
           {donations.length === 0 ? (
             <div className="card flex flex-col items-center gap-2 px-6 py-9 text-center">
               <CheckCircle2 className="h-9 w-9 text-emerald-200" />
-              <p className="text-sm font-bold text-stone-600">Belum ada catatan publik</p>
+              <p className="text-sm font-bold text-stone-600">Belum ada nama yang ditampilkan</p>
               <p className="max-w-sm text-xs leading-relaxed text-stone-400">
-                Catatan akan muncul setelah panitia memverifikasi transfer dan mengizinkan nama ditampilkan.
+                Setelah infaq diterima, nama yang berkenan akan tampil di sini sebagai ucapan terima kasih.
               </p>
             </div>
           ) : (
@@ -199,7 +199,7 @@ export default async function InfaqDanaPage({
                       </p>
                     )}
                   </div>
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-label="Terverifikasi" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-label="Infaq diterima" />
                 </article>
               ))}
             </div>
@@ -207,9 +207,9 @@ export default async function InfaqDanaPage({
         </section>
 
         <section className="mt-7 rounded-[22px] bg-emerald-50 px-5 py-4 ring-1 ring-emerald-100">
-          <p className="text-[13px] font-extrabold text-emerald-900">Ingin membantu berupa barang atau tenaga?</p>
+          <p className="text-[13px] font-extrabold text-emerald-900">Ingin membantu dengan barang atau tenaga?</p>
           <p className="mt-1 text-xs leading-relaxed text-emerald-800/80">
-            Gunakan papan lelang kebutuhan. Tulis jumlah barang atau waktu ketersediaan, bukan nominal uang.
+            Lihat kebutuhan kegiatan, lalu pilih yang ingin Anda bantu.
           </p>
           <Link
             href={event ? `/kegiatan/${event.slug}` : "/#kegiatan"}

@@ -2941,7 +2941,25 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("halaman publik tidak memformat rupiah", !pub.includes("formatRupiah") && !pub.includes("d.amount"));
   check("panitia punya halaman khusus", rd("src/app/panitia/infaq-dana/page.tsx").includes("CashDonationManager"));
   check("navigasi panitia memuat Infaq Dana", rd("src/components/admin-nav.tsx").includes('href: "/panitia/infaq-dana"'));
-  check("penjelasan Tentang membedakan dua jalur", rd("src/app/tentang/page.tsx").includes("Infaq Dana manual"));
+  const tentangPublik = rd("src/app/tentang/page.tsx");
+  check("penjelasan Tentang membedakan dua jalur", tentangPublik.includes("Infaq Dana") && tentangPublik.includes("Jumlah infaq tidak ditampilkan"));
+  const bahasaPublik = [
+    pub,
+    rd("src/components/infaq-dana-link.tsx"),
+    rd("src/components/infaq-copy-account.tsx"),
+    tentangPublik,
+    rd("src/app/page.tsx"),
+    rd("src/app/kegiatan/[slug]/page.tsx"),
+    rd("src/components/pwa-onboarding.tsx"),
+    rd("src/app/layout.tsx"),
+    rd("src/app/rekap/[slug]/page.tsx"),
+    rd("src/components/public-impact.tsx"),
+  ].join("\n");
+  check("bahasa publik bebas istilah internal", !/\b(manual|pembukuan|nominal|verifikasi|terverifikasi|diverifikasi|payment gateway|kode bayar|target rupiah|catatan publik|papan peringkat|dicatat terpisah|tercatat terpisah|pencatatan internal|jalur bantuan|internal)\b/i.test(bahasaPublik));
+  check("halaman infaq memakai sapaan yang hangat", pub.includes("Terima Kasih, Orang Baik") && pub.includes("Nama boleh tampil, jumlah infaq tidak"));
+  check("langkah infaq memakai bahasa sehari-hari", pub.includes("Transfer sesuai kemampuan") && pub.includes("Kirim konfirmasi") && pub.includes("Dana sudah masuk") && pub.includes("Pengurus memeriksa rekening"));
+  check("penjelasan nama mengikuti izin donatur", pub.includes("jika Anda izinkan") && pub.includes("nama rekening pengirim tidak ditampilkan"));
+  check("template WhatsApp memudahkan izin nama", decodeURIComponent(ID.infaqWhatsappLink("Kegiatan Uji")).includes("Nama untuk ditampilkan (jika berkenan)"));
 }
 
 console.log("== Logout ==");
