@@ -1,8 +1,9 @@
 // Infaq Dana — jalur MANUAL yang sengaja dipisahkan dari lelang barang/tenaga.
 //
 // Tidak ada pembayaran di website dan tidak ada nominal pada penawaran publik.
-// Panitia mencatat transfer setelah memeriksa rekening; nominal hanya untuk
-// pembukuan internal. Catatan publik hanya memuat nama yang diizinkan.
+// Panitia mencatat transfer setelah memeriksa rekening atau uang tunai setelah
+// diterima langsung; nominal hanya untuk pembukuan internal. Catatan publik
+// hanya memuat nama yang diizinkan.
 
 export const INFAQ_BANK_NAME = "BCA";
 export const INFAQ_BANK_ACCOUNT = "0540911088";
@@ -50,7 +51,7 @@ export function formatRupiah(amount: number): string {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
-/** Validasi tanggal transfer "YYYY-MM-DD" tanpa menggeser zona waktu. */
+/** Validasi tanggal penerimaan "YYYY-MM-DD" tanpa menggeser zona waktu. */
 export function isDateOnly(raw: unknown): raw is string {
   const s = String(raw ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;

@@ -13,6 +13,7 @@ import type {
   AnnouncementRow,
   CashDonationRow,
   CashDonationStatus,
+  CashDonationMethod,
   CashAllocationRow,
   CashReallocationRow,
 } from "./types";
@@ -184,6 +185,7 @@ export function mapCashDonation(r: Raw): CashDonationRow {
     show_public: b(r.show_public),
     amount: Number(r.amount ?? 0),
     donated_on: normDate(r.donated_on) ?? "",
+    payment_method: (r.payment_method === "cash" ? "cash" : "transfer") as CashDonationMethod,
     bank: String(r.bank ?? ""),
     reference: String(r.reference ?? ""),
     purpose: String(r.purpose ?? ""),

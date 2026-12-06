@@ -6,6 +6,7 @@ import { newTrackCode, newProposalCode, slugify } from "./auth";
 import { mapPhoto } from "./mappers";
 import { parseTargetQty as parseQty } from "./qty";
 import { wibToday } from "./infaq-dana";
+import type { CashDonationMethod } from "./types";
 
 type Res = { ok: true; message?: string; code?: string; id?: number } | { ok: false; error: string };
 const ok = (message?: string, extra?: { code?: string; id?: number }): Res => ({ ok: true, message, ...extra });
@@ -550,6 +551,7 @@ export type CashDonationInput = {
   showPublic: boolean;
   amount: number;
   donatedOn: string;
+  paymentMethod: CashDonationMethod;
   bank: string;
   reference: string;
   purpose: string;
@@ -566,6 +568,7 @@ export async function sbCreateCashDonation(p: CashDonationInput): Promise<Res> {
       show_public: p.showPublic,
       amount: p.amount,
       donated_on: p.donatedOn,
+      payment_method: p.paymentMethod,
       bank: p.bank,
       reference: p.reference,
       purpose: p.purpose,
@@ -588,6 +591,7 @@ export async function sbUpdateCashDonation(p: CashDonationInput & { id: number }
       show_public: p.showPublic,
       amount: p.amount,
       donated_on: p.donatedOn,
+      payment_method: p.paymentMethod,
       bank: p.bank,
       reference: p.reference,
       purpose: p.purpose,

@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 function submissionsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -172,6 +172,7 @@ function upgrade(db: DatabaseSync) {
   db.exec(cashAllocationsDDL("cash_allocations"));
   db.exec(cashReallocationsDDL("cash_reallocations"));
   addColumn(db, "cash_reallocations", "approved_by", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "cash_donations", "payment_method", "TEXT NOT NULL DEFAULT 'transfer' CHECK (payment_method IN ('cash','transfer'))");
   // Data lama tetap tampil seperti sebelumnya: nama yang sudah dikenal publik.
   db.exec("UPDATE submissions SET public_name = nickname WHERE show_public = 1 AND public_name = ''");
   db.exec("UPDATE fulfillments SET public_name = person_name WHERE show_public = 1 AND public_name = ''");
@@ -534,6 +535,7 @@ function migrate(db: DatabaseSync) {
     show_public INTEGER NOT NULL DEFAULT 1,
     amount INTEGER NOT NULL CHECK (amount > 0),
     donated_on TEXT NOT NULL,
+    payment_method TEXT NOT NULL DEFAULT 'transfer' CHECK (payment_method IN ('cash','transfer')),
     bank TEXT NOT NULL DEFAULT 'BCA',
     reference TEXT NOT NULL DEFAULT '',
     purpose TEXT NOT NULL DEFAULT '',
