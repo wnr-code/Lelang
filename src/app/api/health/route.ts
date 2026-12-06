@@ -7,10 +7,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const env = {
-    SUPABASE_URL: Boolean(process.env.SUPABASE_URL),
-    SUPABASE_SERVICE_ROLE_KEY: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
-    SESSION_SECRET: Boolean(process.env.SESSION_SECRET),
-    PANITIA_PASSWORD: Boolean(process.env.PANITIA_PASSWORD),
+    SUPABASE_URL: Boolean(process.env.SUPABASE_URL?.trim()),
+    SUPABASE_SERVICE_ROLE_KEY: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
+    SESSION_SECRET: Boolean(process.env.SESSION_SECRET?.trim()),
+    PANITIA_PASSWORD: Boolean(process.env.PANITIA_PASSWORD?.trim()),
   };
   const runtime =
     typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers"
@@ -63,7 +63,11 @@ export async function GET() {
     photos = { ok: true, mode: "filesystem", lokasi: "data/uploads" };
   }
 
-  const ready = env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && database.ok && photos.ok;
+  const productionRuntime = runtime === "cloudflare-worker" || process.env.NODE_ENV === "production";
+  const authReady = !productionRuntime || Boolean(env.SESSION_SECRET && env.PANITIA_PASSWORD);
+  const ready = Boolean(
+    env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && database.ok && photos.ok && authReady
+  );
   return NextResponse.json(
     {
       app: "lelang-kebaikan-cigatas",
@@ -71,12 +75,15 @@ export async function GET() {
       env,
       database,
       photos,
+      authReady,
       ready,
       petunjuk: ready
         ? "Konfigurasi lengkap. Aplikasi siap dipakai."
         : !photos.ok
           ? "Penyimpanan foto belum siap. Pasang R2 bucket `liqo` dengan binding `Lelang` di Worker lelang → Settings → Bindings."
-          : "Lengkapi variabel runtime di Cloudflare: Worker lelang → Settings → Variables and Secrets. SUPABASE_SERVICE_ROLE_KEY / SESSION_SECRET / PANITIA_PASSWORD bertipe Secret.",
+          : !authReady
+            ? "Atur PANITIA_PASSWORD dan SESSION_SECRET sebagai Secret pada environment produksi sebelum aplikasi dipakai."
+            : "Lengkapi variabel runtime di Cloudflare: Worker lelang → Settings → Variables and Secrets. SUPABASE_SERVICE_ROLE_KEY / SESSION_SECRET / PANITIA_PASSWORD bertipe Secret.",
     },
     { status: ready ? 200 : 503 }
   );

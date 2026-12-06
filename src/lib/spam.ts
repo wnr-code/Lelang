@@ -16,7 +16,10 @@ async function callerIp(): Promise<string> {
   try {
     const { headers } = await import("next/headers");
     const h = await headers();
-    return (h.get("x-forwarded-for") || h.get("x-real-ip") || "").split(",")[0].trim();
+    const trusted = h.get("cf-connecting-ip") || h.get("x-real-ip");
+    if (trusted?.trim()) return trusted.trim();
+    const forwarded = (h.get("x-forwarded-for") || "").split(",").map((part) => part.trim()).filter(Boolean);
+    return forwarded[forwarded.length - 1] || "";
   } catch {
     return "";
   }
@@ -44,8 +47,8 @@ export async function checkSpam(formData: FormData, scope: string, contact: stri
   const digits = contact.replace(/\D/g, "");
   const ip = await callerIp();
   const key = `${scope}:${digits || ip || "anon"}`;
-  const count = await readWindow(key);
-  if (count >= MAX_PER_WINDOW) {
+  const allowed = await consumeRateWindow(key, MAX_PER_WINDOW, WINDOW_MS);
+  if (!allowed) {
     return { ok: false, error: `Terlalu banyak pengajuan dalam waktu dekat. Coba lagi nanti (maks. ${MAX_PER_WINDOW} per jam).` };
   }
   return { ok: true, key };
@@ -58,55 +61,60 @@ export async function checkSpam(formData: FormData, scope: string, contact: stri
 export async function checkPublicDownload(scope: string, limit = 20): Promise<SpamResult> {
   const ip = await callerIp();
   const key = `${scope}:${ip || "anon"}`;
-  const count = await readWindow(key);
-  if (count >= limit) {
+  if (!Number.isSafeInteger(limit) || limit < 1) {
+    throw new Error("Batas rate limit harus bilangan bulat positif.");
+  }
+  const allowed = await consumeRateWindow(key, limit, WINDOW_MS);
+  if (!allowed) {
     return { ok: false, error: `Terlalu banyak unduhan dalam waktu dekat. Coba lagi nanti (maks. ${limit} per jam).` };
   }
   return { ok: true, key };
 }
 
-async function readWindow(key: string): Promise<number> {
-  const now = Date.now();
+/**
+ * Konsumsi satu slot secara atomik setelah validasi input. Percobaan tetap
+ * dihitung bila penyimpanan berikutnya gagal; Supabase memakai RPC dengan
+ * upsert terkunci, SQLite memakai BEGIN IMMEDIATE untuk menahan request serentak.
+ */
+async function consumeRateWindow(key: string, limit: number, windowMs: number): Promise<boolean> {
   if (isSupabaseConfigured()) {
-    const { data, error } = await getSupabase().from(TABLES.rate_limits).select("window_start,count").eq("key", key).maybeSingle();
-    throwIfError(error, "readWindow");
-    if (!data) return 0;
-    const start = new Date(String(data.window_start)).getTime();
-    if (now - start > WINDOW_MS) return 0;
-    return Number(data.count);
-  }
-  const { getDb } = await loadSqliteDb();
-  const row = getDb().prepare("SELECT window_start, count FROM rate_limits WHERE key = ?").get(key) as { window_start: string; count: number } | undefined;
-  if (!row) return 0;
-  const start = new Date(row.window_start.includes("T") ? row.window_start : row.window_start.replace(" ", "T") + "Z").getTime();
-  if (now - start > WINDOW_MS) return 0;
-  return row.count;
-}
-
-/** Catat satu percobaan berhasil (panggil setelah insert sukses). */
-export async function bumpRate(key: string): Promise<void> {
-  const nowIso = new Date().toISOString();
-  const now = Date.now();
-  if (isSupabaseConfigured()) {
-    const sb = getSupabase();
-    const { data } = await sb.from(TABLES.rate_limits).select("window_start,count").eq("key", key).maybeSingle();
-    const start = data ? new Date(String(data.window_start)).getTime() : 0;
-    const fresh = !data || now - start > WINDOW_MS;
-    const { error } = await sb.from(TABLES.rate_limits).upsert({
-      key,
-      window_start: fresh ? nowIso : String(data!.window_start),
-      count: fresh ? 1 : Number(data!.count) + 1,
+    const { data, error } = await getSupabase().rpc("consume_rate_limit", {
+      p_key: key,
+      p_limit: limit,
+      p_window_ms: windowMs,
     });
-    throwIfError(error, "bumpRate");
-    return;
+    throwIfError(error, "consumeRateWindow");
+    if (typeof data !== "boolean") throw new Error("consume_rate_limit mengembalikan hasil tidak valid.");
+    return data;
   }
+
   const { getDb } = await loadSqliteDb();
   const db = getDb();
-  const row = db.prepare("SELECT window_start, count FROM rate_limits WHERE key = ?").get(key) as { window_start: string; count: number } | undefined;
-  const start = row ? new Date(row.window_start.includes("T") ? row.window_start : row.window_start.replace(" ", "T") + "Z").getTime() : 0;
-  const fresh = !row || now - start > WINDOW_MS;
-  db.prepare(
-    `INSERT INTO rate_limits (key, window_start, count) VALUES (?,?,?)
-     ON CONFLICT(key) DO UPDATE SET window_start=excluded.window_start, count=excluded.count`
-  ).run(key, fresh ? nowIso.slice(0, 19).replace("T", " ") : row!.window_start, fresh ? 1 : row!.count + 1);
+  const now = Date.now();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const row = db.prepare("SELECT window_start, count FROM rate_limits WHERE key = ?").get(key) as
+      | { window_start: string; count: number }
+      | undefined;
+    const start = row
+      ? new Date(row.window_start.includes("T") ? row.window_start : row.window_start.replace(" ", "T") + "Z").getTime()
+      : 0;
+    const fresh = !row || !Number.isFinite(start) || now - start > windowMs;
+    const count = fresh ? 0 : Number(row!.count);
+    if (count >= limit) {
+      db.exec("COMMIT");
+      return false;
+    }
+
+    const windowStart = fresh ? new Date(now).toISOString().slice(0, 19).replace("T", " ") : row!.window_start;
+    db.prepare(
+      `INSERT INTO rate_limits (key, window_start, count) VALUES (?,?,?)
+       ON CONFLICT(key) DO UPDATE SET window_start=excluded.window_start, count=excluded.count`
+    ).run(key, windowStart, count + 1);
+    db.exec("COMMIT");
+    return true;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildPublicExportData, generatePdf, exportFileName, EXPORT_SCOPES } from "@/lib/export";
-import { checkPublicDownload, bumpRate } from "@/lib/spam";
+import { checkPublicDownload } from "@/lib/spam";
 import type { ExportScope } from "@/lib/export";
 
 export const runtime = "nodejs";
@@ -30,7 +30,6 @@ export async function GET(req: NextRequest) {
 
   try {
     const buf = await generatePdf(data);
-    await bumpRate(rate.key);
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": "application/pdf",

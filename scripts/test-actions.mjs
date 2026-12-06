@@ -45,8 +45,72 @@ try {
   check("login benar → redirect /panitia", String(e.digest).includes("/panitia"));
 }
 check("cookie sesi terpasang", jar.has("cigatas_panitia"));
-const { isPanitia } = await import("../src/lib/auth.ts");
+const { isPanitia, verifyPassword, createSession } = await import("../src/lib/auth.ts");
 check("isPanitia true", await isPanitia());
+
+console.log("== Guard: konfigurasi auth produksi ==");
+{
+  const saved = {
+    nodeEnv: process.env.NODE_ENV,
+    password: process.env.PANITIA_PASSWORD,
+    secret: process.env.SESSION_SECRET,
+  };
+  process.env.NODE_ENV = "production";
+  delete process.env.PANITIA_PASSWORD;
+  delete process.env.SESSION_SECRET;
+  let passwordRejected = false;
+  let sessionRejected = false;
+  try { verifyPassword("cigatas-berbagi"); } catch { passwordRejected = true; }
+  try { await createSession(); } catch { sessionRejected = true; }
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  let unavailableLogin;
+  try {
+    unavailableLogin = await A.loginAction(null, fd({ password: "cigatas-berbagi" }));
+  } finally {
+    console.error = originalConsoleError;
+  }
+  check("password default lokal tidak diterima di produksi", passwordRejected);
+  check("secret sesi default lokal tidak dipakai di produksi", sessionRejected);
+  check("login menampilkan kegagalan ramah saat secret produksi hilang", unavailableLogin.ok === false && /belum siap/.test(unavailableLogin.error || ""));
+  if (saved.nodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = saved.nodeEnv;
+  if (saved.password === undefined) delete process.env.PANITIA_PASSWORD;
+  else process.env.PANITIA_PASSWORD = saved.password;
+  if (saved.secret === undefined) delete process.env.SESSION_SECRET;
+  else process.env.SESSION_SECRET = saved.secret;
+}
+
+console.log("== Audit navigasi admin ==");
+{
+  const fs = await import("node:fs");
+  const nav = await import("../src/lib/admin-navigation.ts");
+  const entries = ["/panitia", "/panitia/infaq-dana", "/panitia/infaq-dana/rekap"];
+  check("menu orang tua tidak aktif bersama submenu rekap", !nav.isActiveNavPath("/panitia/infaq-dana/rekap", "/panitia/infaq-dana", entries));
+  check("submenu rekap menjadi menu aktif", nav.isActiveNavPath("/panitia/infaq-dana/rekap", "/panitia/infaq-dana/rekap", entries));
+  check("rute dashboard tidak aktif pada halaman turunan", !nav.isActiveNavPath("/panitia/infaq-dana", "/panitia", entries));
+  check("pencocokan rute memakai batas segmen", !nav.isActiveNavPath("/panitia/infaq-danax", "/panitia/infaq-dana", entries));
+
+  const adminNav = fs.readFileSync("src/components/admin-nav.tsx", "utf8");
+  check("pintasan situs publik tersedia di menu Lainnya mobile", adminNav.includes('href: "/", label: "Situs Publik"') && adminNav.includes("Buka halaman utama"));
+  const loginPage = fs.readFileSync("src/app/panitia/login/page.tsx", "utf8");
+  check("halaman login mengalihkan sesi yang sudah aktif", loginPage.includes("if (await isPanitia()) redirect(\"/panitia\")"));
+
+  const health = fs.readFileSync("src/app/api/health/route.ts", "utf8");
+  check("readiness produksi mewajibkan dua secret autentikasi", health.includes("Boolean(env.SESSION_SECRET && env.PANITIA_PASSWORD)") && health.includes("&& authReady"));
+
+  const dashboardSelection = await import("../src/lib/dashboard-event.ts");
+  const draft = { id: 2, status: "draft" };
+  const archived = { id: 1, status: "completed" };
+  const active = { id: 3, status: "active" };
+  check("dashboard memilih event aktif lebih dulu", dashboardSelection.selectDashboardEvent([draft, active, archived]) === active);
+  check("dashboard memilih draft saat tak ada event aktif", dashboardSelection.selectDashboardEvent([archived, draft]) === draft);
+  check("dashboard tidak memilih arsip jika hanya ada arsip", dashboardSelection.selectDashboardEvent([archived]) === undefined);
+  const dashboardPage = fs.readFileSync("src/app/panitia/page.tsx", "utf8");
+  const quickActions = fs.readFileSync("src/components/dashboard-event-actions.tsx", "utf8");
+  check("dashboard membedakan persiapan draft", dashboardPage.includes('event?.status === "draft" ? "Persiapan Kegiatan"'));
+  check("draft tidak diberi link publik yang akan 404", quickActions.includes('event.status !== "draft" && ('));
+}
 
 console.log("== Guard: mutasi tanpa login ==");
 jar.clear();
@@ -551,12 +615,34 @@ console.log("== Rekap publik: unduh PDF tanpa login ==");
   await A.deleteEventAction(dev.id);
 
   const RL = await import("../src/lib/spam.ts");
-  const lim = await RL.checkPublicDownload("uji-rekap-pdf", 2);
-  check("rate limit unduhan mengizinkan awal", lim.ok === true);
-  await RL.bumpRate(lim.key);
-  await RL.bumpRate(lim.key);
+  const lim1 = await RL.checkPublicDownload("uji-rekap-pdf", 2);
+  const lim2 = await RL.checkPublicDownload("uji-rekap-pdf", 2);
   const blocked = await RL.checkPublicDownload("uji-rekap-pdf", 2);
+  check("rate limit unduhan mengizinkan tepat dua pemanggilan", lim1.ok === true && lim2.ok === true);
   check("rate limit unduhan memblokir setelah batas", blocked.ok === false);
+
+  const concurrent = await Promise.all(
+    Array.from({ length: 12 }, () => RL.checkPublicDownload("uji-rekap-pdf-race", 2)),
+  );
+  check("rate limit atomik: hanya dua request serentak lolos", concurrent.filter((result) => result.ok).length === 2);
+
+  globalThis.__requestHeaders = new Headers({
+    "cf-connecting-ip": "203.0.113.4",
+    "x-real-ip": "10.0.0.1",
+    "x-forwarded-for": "198.51.100.9, 203.0.113.6",
+  });
+  const cfIp = await RL.checkPublicDownload("uji-ip-cloudflare", 2);
+  globalThis.__requestHeaders = new Headers({ "x-forwarded-for": "198.51.100.9, 203.0.113.6" });
+  const proxyIp = await RL.checkPublicDownload("uji-ip-proxy", 2);
+  delete globalThis.__requestHeaders;
+  check("rate limit mengutamakan IP asli Cloudflare", cfIp.ok && cfIp.key === "uji-ip-cloudflare:203.0.113.4");
+  check("fallback X-Forwarded-For memakai hop tepercaya paling akhir", proxyIp.ok && proxyIp.key === "uji-ip-proxy:203.0.113.6");
+
+  const fs = await import("node:fs");
+  const limiter = fs.readFileSync("src/lib/spam.ts", "utf8");
+  const migration = fs.readFileSync("supabase/migrations/20261206_audit_admin_atomic_rate_limit.sql", "utf8");
+  check("Supabase rate limit memakai RPC atomik", limiter.includes('.rpc("consume_rate_limit"') && migration.includes("ON CONFLICT (key) DO UPDATE"));
+  check("RPC rate limit hanya dapat dipanggil service_role", migration.includes("TO service_role") && migration.includes("FROM PUBLIC, anon, authenticated"));
 }
 
 

@@ -11,6 +11,7 @@ import {
   getDashboardCounts, getActiveEvents, getAllEvents, getSubmissions, getProposals,
   getItemsWithStatus, getFulfillmentsForEvent, getLatestAnnouncement, getCashDonationSummary,
 } from "@/lib/queries";
+import { selectDashboardEvent } from "@/lib/dashboard-event";
 import { Avatar, SubmissionStatusChip, ProposalStatusChip, relativeTime, formatDate } from "@/components/ui";
 import { ProgressStepper } from "@/components/progress-stepper";
 import { DashboardEventActions } from "@/components/dashboard-event-actions";
@@ -43,7 +44,7 @@ export default async function PanitiaDashboard() {
   const latestInfo = await getLatestAnnouncement();
   const cashSummary = await getCashDonationSummary();
   const active = await getActiveEvents();
-  const event = active[0] ?? (await getAllEvents())[0];
+  const event = active[0] ?? selectDashboardEvent(await getAllEvents());
 
   const allSubs = await getSubmissions(undefined, "all");
   const pendingProps = await getProposals(undefined, "pending");
@@ -102,7 +103,9 @@ export default async function PanitiaDashboard() {
         />
         <div className="relative z-10 px-5 pb-2 pt-5">
           <div className="max-w-[72%]">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-100">Kegiatan Terdekat</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-100">
+              {event?.status === "draft" ? "Persiapan Kegiatan" : "Kegiatan Terdekat"}
+            </p>
             {event ? (
               <>
                 <h1 className="mt-1 text-[22px] font-extrabold leading-tight">{event.title}</h1>

@@ -25,7 +25,8 @@ export default async function PanitiaLayout({ children }: { children: React.Reac
           <NotifBell count={queue.active} href="/panitia/notifikasi" label="Pengajuan menunggu" />
           <Link
             href="/"
-            title="Lihat situs anggota"
+            title="Lihat situs publik"
+            aria-label="Buka situs publik"
             className="hidden h-10 w-10 items-center justify-center rounded-full text-emerald-800 transition hover:bg-emerald-50 sm:flex"
           >
             <Globe className="h-5 w-5" strokeWidth={1.9} />

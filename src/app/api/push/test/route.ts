@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendTestPush } from "@/lib/push";
-import { checkPublicDownload, bumpRate } from "@/lib/spam";
+import { checkPublicDownload } from "@/lib/spam";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,6 @@ export async function POST(req: Request) {
     const rate = await checkPublicDownload("push-test", 5);
     if (!rate.ok) return NextResponse.json({ error: rate.error }, { status: 429 });
     const res = await sendTestPush(body.endpoint.slice(0, 500));
-    await bumpRate(rate.key);
     return NextResponse.json(res, { status: res.ok ? 200 : 502 });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Gagal mengirim uji." }, { status: 500 });

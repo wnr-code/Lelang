@@ -50,6 +50,9 @@ export async function load(url, context, nextLoad) {
             has: (name) => jar.has(name),
           };
         }
+        export async function headers() {
+          return globalThis.__requestHeaders || new Headers();
+        }
       `,
     };
   }

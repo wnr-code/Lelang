@@ -4,12 +4,27 @@ import { cookies } from "next/headers";
 const COOKIE_NAME = "cigatas_panitia";
 const SESSION_DAYS = 7;
 
+function isProductionRuntime(): boolean {
+  return process.env.NODE_ENV === "production" ||
+    (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers");
+}
+
 function getPassword(): string {
-  return process.env.PANITIA_PASSWORD || "cigatas-berbagi";
+  const password = process.env.PANITIA_PASSWORD;
+  if (password?.trim()) return password;
+  if (isProductionRuntime()) {
+    throw new Error("PANITIA_PASSWORD wajib diatur pada environment produksi.");
+  }
+  return "cigatas-berbagi";
 }
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET || "cigatas-dev-secret-ganti-di-production";
+  const secret = process.env.SESSION_SECRET;
+  if (secret?.trim()) return secret;
+  if (isProductionRuntime()) {
+    throw new Error("SESSION_SECRET wajib diatur pada environment produksi.");
+  }
+  return "cigatas-dev-secret-ganti-di-production";
 }
 
 function sign(payload: string): string {
@@ -32,7 +47,7 @@ export async function createSession(): Promise<void> {
   store.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isProductionRuntime(),
     path: "/",
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   });

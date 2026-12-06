@@ -20,7 +20,7 @@ import {
   getCashReallocations,
   getCashReallocationById,
 } from "./queries";
-import { checkSpam, bumpRate } from "./spam";
+import { checkSpam } from "./spam";
 import { parseTargetQty as parseQty, guessUnit } from "./qty";
 import { fmtQty } from "./item-status";
 import { logStatus } from "./status-log";
@@ -130,8 +130,13 @@ function revalidateAll() {
 
 export async function loginAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
   const password = String(formData.get("password") || "");
-  if (!verifyPassword(password)) return fail("Kata sandi salah. Coba lagi.");
-  await createSession();
+  try {
+    if (!verifyPassword(password)) return fail("Kata sandi salah. Coba lagi.");
+    await createSession();
+  } catch (e) {
+    console.error("[auth] login panitia belum siap", e);
+    return fail("Login panitia belum siap. Hubungi administrator.");
+  }
   redirect("/panitia");
 }
 
@@ -200,7 +205,6 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
       showPublic,
     });
     if (r.ok && r.id) {
-      await bumpRate(spam.key);
       await logStatus("submission", r.id, "pending", "Pengajuan infaq dikirim anggota.", "anggota");
       await notifyActivity("bid", {
         nickname: publicNotificationName(visibility, nickname),
@@ -229,7 +233,6 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
     .run(item.event_id, itemId, nickname, publicName, showPublic ? 1 : 0, qty, label, finalUnit, availability, message, contact, code);
 
   const newId = Number(res.lastInsertRowid);
-  await bumpRate(spam.key);
   await logStatus("submission", newId, "pending", "Pengajuan infaq dikirim anggota.", "anggota");
   await notifyActivity("bid", {
     nickname: publicNotificationName(visibility, nickname),
@@ -279,7 +282,6 @@ export async function submitProposalAction(_prev: unknown, formData: FormData): 
   if (isSupabaseConfigured()) {
     const r = await sbSubmitProposal({ eventId, name, qty, qtyLabel: label, unit, category, nickname, contact, note });
     if (r.ok && r.id) {
-      await bumpRate(spam.key);
       await logStatus("proposal", r.id, "pending", "Usulan item baru dikirim anggota.", "anggota");
       // Hanya panitia yang diberi tahu: usulan belum tayang untuk anggota.
       await notifyActivity("proposal", {
@@ -307,7 +309,6 @@ export async function submitProposalAction(_prev: unknown, formData: FormData): 
     )
     .run(eventId, name, qty, label, unit, category, nickname, contact, note, code);
   const newId = Number(res.lastInsertRowid);
-  await bumpRate(spam.key);
   await logStatus("proposal", newId, "pending", "Usulan item baru dikirim anggota.", "anggota");
   await notifyActivity("proposal", {
     nickname,
