@@ -34,12 +34,18 @@ import {
   sbGetCashDonations,
   sbGetCashDonationById,
   sbGetPublicCashDonations,
+  sbGetCashAllocations,
+  sbGetCashAllocationById,
+  sbGetCashAllocationReceipts,
+  sbGetCashReallocations,
+  sbGetCashReallocationById,
   type SubmissionJoined,
   type SubmissionTracked,
   type ProposalJoined,
 } from "./supabase-queries";
 import { computeItemsWithStatus, deriveItemStatus, fmtQty } from "./item-status";
 import { tallyPublicImpact, type PublicImpact } from "./public-impact";
+import { publicContributorKey } from "./privacy";
 import { isEventArchived, NEEDS_ACTION } from "./event-archive";
 import type {
   EventRow,
@@ -52,6 +58,11 @@ import type {
   AnnouncementRow,
   ItemProposalRow,
   CashDonationRow,
+  CashAllocationRow,
+  CashAllocationWithEvent,
+  CashAllocationReceipt,
+  CashReallocationRow,
+  CashReallocationWithEvents,
   PublicCashDonation,
 } from "./types";
 
@@ -100,8 +111,14 @@ export async function getEventById(id: number): Promise<EventRow | undefined> {
   return getDb().prepare("SELECT * FROM events WHERE id = ?").get(id) as unknown as EventRow | undefined;
 }
 
-export async function getItemsWithStatus(eventId: number): Promise<ItemWithStatus[]> {
-  if (isSupabaseConfigured()) return sbGetItemsWithStatus(eventId);
+export async function getItemsWithStatus(
+  eventId: number,
+  audience: "internal" | "public" = "internal"
+): Promise<ItemWithStatus[]> {
+  const options = audience === "public"
+    ? { audience, contributorKey: publicContributorKey }
+    : { audience };
+  if (isSupabaseConfigured()) return sbGetItemsWithStatus(eventId, options);
   const { getDb } = await loadSqliteDb();
   const db = getDb();
   const items = db
@@ -113,7 +130,7 @@ export async function getItemsWithStatus(eventId: number): Promise<ItemWithStatu
   const submissions = db
     .prepare("SELECT * FROM submissions WHERE event_id = ?")
     .all(eventId) as unknown as import("./types").SubmissionRow[];
-  return computeItemsWithStatus(items, fulfillments, submissions);
+  return computeItemsWithStatus(items, fulfillments, submissions, options);
 }
 
 export async function getItemById(id: number): Promise<ItemRow | undefined> {
@@ -269,7 +286,13 @@ export async function getPublicImpact(): Promise<PublicImpact> {
   const submissions = db
     .prepare("SELECT s.* FROM submissions s JOIN events e ON e.id = s.event_id WHERE e.status <> 'draft'")
     .all() as unknown as import("./types").SubmissionRow[];
-  return tallyPublicImpact(events, computeItemsWithStatus(items, fulfillments, submissions));
+  return tallyPublicImpact(
+    events,
+    computeItemsWithStatus(items, fulfillments, submissions, {
+      audience: "public",
+      contributorKey: publicContributorKey,
+    })
+  );
 }
 
 export async function getDashboardCounts(): Promise<{
@@ -368,24 +391,27 @@ export async function getLatestAnnouncement(): Promise<AnnouncementRow | null> {
 
 // ---------- Infaq Dana manual ----------
 
-/** Daftar internal panitia. Nominal hanya tersedia pada jalur ini. */
-export async function getCashDonations(eventId?: number): Promise<CashDonationWithEvent[]> {
+/**
+ * Daftar internal panitia. Nominal hanya tersedia pada jalur ini.
+ * `undefined` = semua cakupan, `null` = infaq umum, angka = satu kegiatan.
+ */
+export async function getCashDonations(eventId?: number | null): Promise<CashDonationWithEvent[]> {
   if (isSupabaseConfigured()) {
     const [rows, events] = await Promise.all([sbGetCashDonations(eventId), sbGetAllEvents()]);
     const map = new Map(events.map((e) => [e.id, e]));
     return rows.map((r) => ({
       ...r,
-      event_title: r.event_id != null ? map.get(r.event_id)?.title ?? "Kegiatan terhapus" : "Infaq umum",
+      event_title: r.event_id != null ? map.get(r.event_id)?.title ?? "Kegiatan terhapus" : "Infaq umum Cigatas",
       event_slug: r.event_id != null ? map.get(r.event_id)?.slug ?? "" : "",
     }));
   }
   const { getDb } = await loadSqliteDb();
-  const where = eventId ? "WHERE d.event_id = ?" : "";
+  const where = eventId === null ? "WHERE d.event_id IS NULL" : eventId ? "WHERE d.event_id = ?" : "";
   const params = eventId ? [eventId] : [];
   return getDb()
     .prepare(
       `SELECT d.*,
-              CASE WHEN d.event_id IS NULL THEN 'Infaq umum'
+              CASE WHEN d.event_id IS NULL THEN 'Infaq umum Cigatas'
                    ELSE COALESCE(e.title, 'Kegiatan terhapus') END AS event_title,
               COALESCE(e.slug, '') AS event_slug
        FROM cash_donations d LEFT JOIN events e ON e.id = d.event_id
@@ -445,7 +471,7 @@ export async function getPublicCashDonations(eventId?: number): Promise<PublicCa
 }
 
 /** Ringkasan internal. Void tidak dihitung; nominal tidak pernah dikirim publik. */
-export async function getCashDonationSummary(eventId?: number): Promise<{
+export async function getCashDonationSummary(eventId?: number | null): Promise<{
   count: number;
   total: number;
   voidCount: number;
@@ -457,4 +483,110 @@ export async function getCashDonationSummary(eventId?: number): Promise<{
     total: verified.reduce((sum, r) => sum + r.amount, 0),
     voidCount: rows.length - verified.length,
   };
+}
+
+// ---------- Infaq Dana: penggunaan/alokasi uang keluar ----------
+
+/**
+ * Buku uang keluar. `undefined` = semua, `null` = infaq umum, angka = kegiatan.
+ * Tidak pernah dibaca oleh progres kebutuhan atau statistik publik.
+ */
+export async function getCashAllocations(eventId?: number | null): Promise<CashAllocationWithEvent[]> {
+  if (isSupabaseConfigured()) {
+    const [rows, events] = await Promise.all([sbGetCashAllocations(eventId), sbGetAllEvents()]);
+    const map = new Map(events.map((e) => [e.id, e]));
+    return rows.map((r) => ({
+      ...r,
+      event_title: r.event_id != null ? map.get(r.event_id)?.title ?? "Kegiatan terhapus" : "Infaq umum Cigatas",
+      event_slug: r.event_id != null ? map.get(r.event_id)?.slug ?? "" : "",
+    }));
+  }
+  const { getDb } = await loadSqliteDb();
+  const where = eventId === null ? "WHERE a.event_id IS NULL" : eventId ? "WHERE a.event_id = ?" : "";
+  const params = eventId ? [eventId] : [];
+  return getDb()
+    .prepare(
+      `SELECT a.*,
+              CASE WHEN a.event_id IS NULL THEN 'Infaq umum Cigatas'
+                   ELSE COALESCE(e.title, 'Kegiatan terhapus') END AS event_title,
+              COALESCE(e.slug, '') AS event_slug
+       FROM cash_allocations a LEFT JOIN events e ON e.id = a.event_id
+       ${where}
+       ORDER BY a.allocated_on DESC, a.id DESC`
+    )
+    .all(...params) as unknown as CashAllocationWithEvent[];
+}
+
+export async function getCashAllocationById(id: number): Promise<CashAllocationRow | undefined> {
+  if (isSupabaseConfigured()) return sbGetCashAllocationById(id);
+  const { getDb } = await loadSqliteDb();
+  return getDb().prepare("SELECT * FROM cash_allocations WHERE id = ?").get(id) as unknown as CashAllocationRow | undefined;
+}
+
+/**
+ * Realokasi resmi infaq umum <-> acara. `undefined` = semua,
+ * `null` = yang menyentuh infaq umum, angka = yang menyentuh acara itu.
+ */
+export async function getCashReallocations(eventId?: number | null): Promise<CashReallocationWithEvents[]> {
+  if (isSupabaseConfigured()) {
+    const [rows, events] = await Promise.all([sbGetCashReallocations(eventId), sbGetAllEvents()]);
+    const titles = new Map(events.map((e) => [e.id, e.title]));
+    const name = (id: number | null) => id == null ? "Infaq umum Cigatas" : titles.get(id) ?? "Kegiatan terhapus";
+    return rows.map((r) => ({
+      ...r,
+      from_event_title: name(r.from_event_id),
+      to_event_title: name(r.to_event_id),
+    }));
+  }
+  const { getDb } = await loadSqliteDb();
+  const where = eventId === null
+    ? "WHERE r.from_event_id IS NULL OR r.to_event_id IS NULL"
+    : eventId
+      ? "WHERE r.from_event_id = ? OR r.to_event_id = ?"
+      : "";
+  const params = eventId ? [eventId, eventId] : [];
+  return getDb()
+    .prepare(
+      `SELECT r.*,
+              CASE WHEN r.from_event_id IS NULL THEN 'Infaq umum Cigatas'
+                   ELSE COALESCE(fe.title, 'Kegiatan terhapus') END AS from_event_title,
+              CASE WHEN r.to_event_id IS NULL THEN 'Infaq umum Cigatas'
+                   ELSE COALESCE(te.title, 'Kegiatan terhapus') END AS to_event_title
+       FROM cash_reallocations r
+       LEFT JOIN events fe ON fe.id = r.from_event_id
+       LEFT JOIN events te ON te.id = r.to_event_id
+       ${where}
+       ORDER BY r.reallocated_on DESC, r.id DESC`
+    )
+    .all(...params) as unknown as CashReallocationWithEvents[];
+}
+
+export async function getCashReallocationById(id: number): Promise<CashReallocationRow | undefined> {
+  if (isSupabaseConfigured()) return sbGetCashReallocationById(id);
+  const { getDb } = await loadSqliteDb();
+  return getDb().prepare("SELECT * FROM cash_reallocations WHERE id = ?").get(id) as unknown as CashReallocationRow | undefined;
+}
+
+/** Penerimaan barang yang ditautkan ke alokasi, tetap pada kegiatan masing-masing. */
+export async function getCashAllocationReceipts(eventId?: number | null): Promise<CashAllocationReceipt[]> {
+  if (isSupabaseConfigured()) return sbGetCashAllocationReceipts(eventId);
+  const { getDb } = await loadSqliteDb();
+  const where = eventId === null
+    ? "a.event_id IS NULL"
+    : eventId
+      ? "i.event_id = ?"
+      : "1 = 1";
+  const params = eventId ? [eventId] : [];
+  return getDb()
+    .prepare(
+      `SELECT f.cash_allocation_id AS allocation_id, f.id AS fulfillment_id,
+              i.event_id AS event_id, i.id AS item_id, i.name AS item_name,
+              f.person_name, f.qty_label, f.received, f.received_at
+       FROM fulfillments f
+       JOIN items i ON i.id = f.item_id
+       JOIN cash_allocations a ON a.id = f.cash_allocation_id
+       WHERE f.cash_allocation_id IS NOT NULL AND ${where}
+       ORDER BY f.received DESC, f.id ASC`
+    )
+    .all(...params) as unknown as CashAllocationReceipt[];
 }

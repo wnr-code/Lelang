@@ -294,7 +294,7 @@ export async function notifyItemIfFulfilled(itemId: number): Promise<void> {
     const { getItemById, getEventById, getItemsWithStatus } = await import("./queries");
     const item = await getItemById(itemId);
     if (!item) return;
-    const rows = await getItemsWithStatus(item.event_id);
+    const rows = await getItemsWithStatus(item.event_id, "public");
     const now = rows.find((r) => r.id === itemId);
     if (!now || now.status !== "fulfilled") return;
     const event = await getEventById(item.event_id);

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Download, Loader2, ShieldCheck, CheckCircle2, Info } from "lucide-react";
+import { FileText, Download, Loader2, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { downloadFile } from "@/lib/client-download";
+import { InfoHint } from "@/components/info-hint";
 import { REPORT_SCOPE_LABEL, REPORT_SCOPE_DESC, type ReportScope } from "@/lib/item-status";
 
 const SCOPES: ReportScope[] = ["all", "collected", "partial", "pending", "closed"];
@@ -40,16 +41,29 @@ export function RecapDownload({ slug, eventTitle }: { slug: string; eventTitle: 
           <FileText className="h-4 w-4 text-emerald-700" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-sm font-extrabold text-ink">Unduh Rekap (PDF)</h2>
+          <div className="flex items-center gap-1">
+            <h2 className="text-sm font-extrabold text-ink">Unduh Rekap (PDF)</h2>
+            <InfoHint title="Isi Berkas Rekap">
+              <p>
+                Rekap <b>{eventTitle}</b> memuat target, jumlah diterima, kekurangan, status, dan
+                PJ tiap kebutuhan, lengkap dengan rincian donatur, penyerahan, dan kelebihan barang.
+              </p>
+            </InfoHint>
+          </div>
           <p className="text-[11px] font-semibold text-stone-400">Bisa disimpan &amp; dibagikan ke jamaah</p>
         </div>
       </div>
-      <p className="mt-2.5 text-[12px] leading-relaxed text-stone-500">
-        Rekap <b className="text-ink">{eventTitle}</b>: target, jumlah diterima, kekurangan, status, dan PJ tiap
-        kebutuhan — lengkap dengan rincian donatur, penyerahan, dan kelebihan barang.
-      </p>
 
-      <p className="mt-3 text-[11px] font-extrabold uppercase tracking-wide text-stone-400">Cakupan data</p>
+      <p className="mt-3 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-stone-400">
+        Isi laporan
+        <InfoHint title="Pilihan Isi Laporan">
+          <p><b>{REPORT_SCOPE_LABEL[scope]}:</b> {REPORT_SCOPE_DESC[scope]}</p>
+          <p className="text-xs text-stone-400">
+            Pilihan ini menentukan kebutuhan yang dicetak. Rincian donatur dan penyerahan mengikuti
+            kebutuhan yang masuk pilihan tersebut.
+          </p>
+        </InfoHint>
+      </p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {SCOPES.map((s) => (
           <button
@@ -67,10 +81,6 @@ export function RecapDownload({ slug, eventTitle }: { slug: string; eventTitle: 
           </button>
         ))}
       </div>
-      <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50/70 px-3 py-2 text-[11px] leading-relaxed text-emerald-900 ring-1 ring-emerald-100">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
-        <span>{REPORT_SCOPE_DESC[scope]}</span>
-      </p>
 
       <button onClick={download} disabled={busy} className="btn-primary mt-3 w-full py-2.5 text-sm">
         {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyiapkan PDF…</> : <><Download className="h-4 w-4" /> Unduh PDF</>}
@@ -88,10 +98,18 @@ export function RecapDownload({ slug, eventTitle }: { slug: string; eventTitle: 
         </p>
       )}
 
-      <p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-stone-400">
-        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-        Tanpa login. Semua waktu dalam WIB. PDF tidak memuat nomor WhatsApp anggota maupun nominal uang.
-      </p>
+      <div className="mt-2.5 flex items-center gap-1.5 text-[11px] leading-relaxed text-stone-400">
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+        <span>Tanpa login · waktu WIB · tanpa nomor WhatsApp dan nominal uang.</span>
+        <InfoHint title="Privasi Berkas PDF">
+          <p>
+            PDF tidak memuat nomor WhatsApp anggota maupun nominal uang. Data yang dicetak adalah
+            kebutuhan, penerimaan barang atau tenaga, donatur yang boleh ditampilkan, dan
+            pemanfaatan kelebihan barang.
+          </p>
+          <p>Semua waktu ditulis dalam WIB.</p>
+        </InfoHint>
+      </div>
     </section>
   );
 }

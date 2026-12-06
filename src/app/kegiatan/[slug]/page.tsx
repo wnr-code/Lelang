@@ -14,6 +14,7 @@ import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime, fulfillmentDeadline, formatDeadlineWIB, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
 import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
+import { InfoHint } from "@/components/info-hint";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const event = await getEventBySlug(slug);
   if (!event || event.status === "draft") notFound();
 
-  const items = await getItemsWithStatus(event.id);
+  const items = await getItemsWithStatus(event.id, "public");
   const panitiaWa = await getPanitiaWa();
   const isActive = event.status === "active";
   const starts = eventStartsAt(event);
@@ -86,11 +87,16 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <section className="card mt-4 px-5 py-4">
             <p className="flex items-center gap-2 text-[13px] font-extrabold text-emerald-800">
               <HandHeart className="h-4 w-4 text-emerald-600" /> Gotong Royong &amp; Patungan
-            </p>
-            <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
-              Setiap kebutuhan bisa dipenuhi bersama oleh banyak anggota — tidak harus satu orang, dan boleh
-              sebagian sesuai kemampuan. Penyerahan barang bisa bertahap sesuai kesanggupan; koordinasikan dengan panitia.
-              Lelang ini untuk bantuan barang dan tenaga, tanpa pembayaran uang.
+              <InfoHint title="Gotong Royong dan Patungan">
+                <p>
+                  Setiap kebutuhan bisa dipenuhi bersama oleh banyak anggota. Tidak harus satu
+                  orang dan boleh sebagian sesuai kemampuan.
+                </p>
+                <p>
+                  Penyerahan barang bisa bertahap sesuai kesanggupan. Koordinasikan dengan panitia.
+                  Lelang kebutuhan untuk bantuan barang dan tenaga, tanpa pembayaran uang.
+                </p>
+              </InfoHint>
             </p>
             {deadline && (
               <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold leading-relaxed text-emerald-800">

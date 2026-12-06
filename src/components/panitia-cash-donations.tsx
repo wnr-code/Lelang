@@ -29,6 +29,9 @@ import {
 } from "@/lib/actions";
 import type { CashDonationRow, EventRow } from "@/lib/types";
 import type { CashDonationWithEvent } from "@/lib/queries";
+import { PublicNameChoice } from "@/components/public-name-choice";
+import { publicVisibilityOf, type PublicVisibility } from "@/lib/public-name";
+import { cashScopeTitle, type CashScope } from "@/lib/cash-recap";
 
 type ActionResult = { ok: boolean; error?: string; message?: string };
 type SheetState = { mode: "create" } | { mode: "edit"; row: CashDonationWithEvent } | null;
@@ -61,18 +64,20 @@ export function CashDonationManager({
   donations,
   events,
   selectedEventId,
+  scope,
   today,
   summary,
 }: {
   donations: CashDonationWithEvent[];
   events: EventRow[];
   selectedEventId: number | null;
+  scope: CashScope;
   today: string;
   summary: { count: number; total: number; voidCount: number };
 }) {
   const { pending, error, message, run, setError } = useAction();
   const [sheet, setSheet] = useState<SheetState>(null);
-  const selectedEvent = events.find((e) => e.id === selectedEventId);
+  const scopeTitle = cashScopeTitle(scope, events);
 
   return (
     <div className="space-y-4">
@@ -83,6 +88,7 @@ export function CashDonationManager({
             <b>Buku ini terpisah dari lelang barang/tenaga.</b> Catat hanya setelah transfer terlihat di
             rekening. Nominal dan nama pengirim tidak ditampilkan publik dan tidak mengubah progres
             kebutuhan maupun jumlah donatur lelang.
+            {scope === "all" && " Ringkasan semua kegiatan bukan saldo yang dapat dipakai; buka satu cakupan untuk membaca saldo."}
           </span>
         </p>
       </div>
@@ -109,7 +115,7 @@ export function CashDonationManager({
         <div>
           <p className="text-sm font-extrabold text-ink">{donations.length} catatan ditampilkan</p>
           <p className="mt-0.5 text-[12px] text-stone-500">
-            {selectedEvent ? selectedEvent.title : "Semua kegiatan dan infaq umum"}
+            {scopeTitle}
           </p>
         </div>
         <button
@@ -126,8 +132,13 @@ export function CashDonationManager({
       <form method="get" className="card flex flex-wrap items-end gap-2.5 px-4 py-3.5">
         <label className="min-w-[190px] flex-1">
           <span className="label">Saring kegiatan</span>
-          <select name="event" defaultValue={selectedEventId ?? ""} className="input py-2.5 text-sm">
-            <option value="">Semua kegiatan & infaq umum</option>
+          <select
+            name="event"
+            defaultValue={scope === "all" ? "all" : scope === "general" ? "general" : String(scope)}
+            className="input py-2.5 text-sm"
+          >
+            <option value="all">Semua kegiatan & infaq umum</option>
+            <option value="general">Infaq umum Cigatas</option>
             {events.map((e) => (
               <option key={e.id} value={e.id}>{e.title}</option>
             ))}
@@ -137,11 +148,17 @@ export function CashDonationManager({
           <Search className="h-4 w-4" /> Tampilkan
         </button>
         <Link
-          href={`/infaq-dana${selectedEvent ? `?kegiatan=${selectedEvent.slug}` : ""}`}
+          href={`/infaq-dana${typeof scope === "number" ? `?kegiatan=${events.find((e) => e.id === scope)?.slug ?? ""}` : ""}`}
           target="_blank"
           className="btn-ghost px-2 py-2.5 text-xs text-emerald-700"
         >
           <ExternalLink className="h-3.5 w-3.5" /> Pratinjau publik
+        </Link>
+        <Link
+          href={`/panitia/infaq-dana/rekap?event=${scope === "all" ? "all" : scope === "general" ? "general" : scope}`}
+          className="btn-ghost px-2 py-2.5 text-xs text-emerald-700"
+        >
+          Rekap Bendahara
         </Link>
       </form>
 
@@ -189,9 +206,10 @@ export function CashDonationManager({
                     <p className="mt-1.5 text-[11px] text-stone-400">
                       Publik: {row.show_public ? (row.public_name || "Hamba Allah") : "tidak ditampilkan"}
                     </p>
-                    {voided && row.void_reason && (
+                    {row.void_reason && (
                       <p className="mt-1.5 rounded-lg bg-stone-50 px-2.5 py-1.5 text-[11.5px] text-stone-500">
-                        Alasan batal: {row.void_reason}
+                        {voided ? "Alasan batal" : "Riwayat pembatalan"}: {row.void_reason}
+                        {!voided && " · catatan telah diaktifkan kembali"}
                       </p>
                     )}
                   </div>
@@ -260,6 +278,9 @@ function CashDonationSheet({
 }) {
   const { pending, error, run } = useAction();
   const editing = sheet?.mode === "edit" ? sheet.row : null;
+  const [visibility, setVisibility] = useState<PublicVisibility>(
+    editing ? publicVisibilityOf(editing.show_public, editing.public_name) : "named"
+  );
 
   return (
     <BottomSheet
@@ -330,18 +351,33 @@ function CashDonationSheet({
           <p className="-mt-1 text-[11px] text-stone-400">Boleh menulis 1.500.000. Nominal hanya untuk pembukuan panitia.</p>
 
           <div>
-            <label className="label" htmlFor="cash-event">Kegiatan (opsional)</label>
-            <select
-              id="cash-event"
-              name="event_id"
-              defaultValue={editing?.event_id ?? selectedEventId ?? ""}
-              className="input"
-            >
-              <option value="">Infaq umum (tidak terikat kegiatan)</option>
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>{e.title}</option>
-              ))}
-            </select>
+            <label className="label" htmlFor="cash-event">
+              Kegiatan {editing ? "(cakupan terkunci)" : "(opsional)"}
+            </label>
+            {editing ? (
+              <>
+                <input type="hidden" name="event_id" value={editing.event_id ?? ""} />
+                <div id="cash-event" className="input bg-stone-50 text-stone-600">
+                  {editing.event_id == null ? "Infaq umum Cigatas" : editing.event_title}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-stone-400">
+                  Donasi tidak dipindah acara secara manual. Jika cakupan salah, batalkan dengan
+                  alasan lalu buat catatan baru. Infaq umum ke acara memakai realokasi resmi.
+                </p>
+              </>
+            ) : (
+              <select
+                id="cash-event"
+                name="event_id"
+                defaultValue={selectedEventId ?? ""}
+                className="input"
+              >
+                <option value="">Infaq umum (tidak terikat kegiatan)</option>
+                {events.map((e) => (
+                  <option key={e.id} value={e.id}>{e.title}</option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -375,31 +411,25 @@ function CashDonationSheet({
             <p className="mt-1 text-[11px] text-stone-400">Boleh tampil di catatan publik.</p>
           </div>
 
-          <div className="rounded-xl bg-stone-50 px-3.5 py-3 ring-1 ring-stone-200">
-            <label className="flex items-start gap-2.5 text-[12.5px] font-bold text-ink">
-              <input
-                type="checkbox"
-                name="show_public"
-                value="1"
-                defaultChecked={editing ? editing.show_public === 1 : true}
-                className="mt-0.5 h-4 w-4 accent-emerald-700"
-              />
-              <span>Tampilkan nama pada catatan publik</span>
-            </label>
-            <div className="mt-2.5">
-              <label className="label" htmlFor="cash-public">Nama tampil publik</label>
-              <input
-                id="cash-public"
-                name="public_name"
-                maxLength={120}
-                defaultValue={editing?.public_name ?? ""}
-                placeholder="mis. Hamba Allah / Keluarga Randegan"
-                className="input"
-              />
-              <p className="mt-1 text-[11px] text-stone-400">
-                Kosongkan untuk menampilkan &quot;Hamba Allah&quot;. Nominal tidak pernah tampil.
-              </p>
-            </div>
+          <PublicNameChoice
+            compact
+            defaultValue={visibility}
+            onChange={setVisibility}
+            namedHint="Gunakan nama khusus di bawah. Kosong berarti Hamba Allah."
+          />
+          <div className={visibility === "named" ? "" : "hidden"}>
+            <label className="label" htmlFor="cash-public">Nama yang tampil</label>
+            <input
+              id="cash-public"
+              name="public_name"
+              maxLength={120}
+              defaultValue={editing?.public_name === "Hamba Allah" ? "" : editing?.public_name ?? ""}
+              placeholder="mis. Keluarga Randegan"
+              className="input"
+            />
+            <p className="mt-1 text-[11px] text-stone-400">
+              Kosongkan untuk menampilkan &quot;Hamba Allah&quot;. Nominal tidak pernah tampil.
+            </p>
           </div>
 
           <div>

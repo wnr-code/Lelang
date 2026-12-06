@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Home, CalendarDays, ClipboardList, Package, Gift, BarChart3, Settings, LogOut, Lightbulb,
-  LayoutGrid, Megaphone, HandCoins,
+  LayoutGrid, Megaphone, HandCoins, ReceiptText,
 } from "lucide-react";
 import { BottomSheet } from "@/components/bottom-sheet";
 
@@ -18,6 +18,7 @@ const ITEMS = [
   { href: "/panitia/kebutuhan", label: "Kelola Kebutuhan", icon: Package },
   { href: "/panitia/barang", label: "Kelola Barang", icon: Gift },
   { href: "/panitia/infaq-dana", label: "Infaq Dana", icon: HandCoins },
+  { href: "/panitia/infaq-dana/rekap", label: "Rekap Bendahara", icon: ReceiptText },
   { href: "/panitia/informasi", label: "Kelola Informasi", icon: Megaphone },
   { href: "/panitia/laporan", label: "Laporan", icon: BarChart3 },
   { href: "/panitia/pengaturan", label: "Pengaturan", icon: Settings },
@@ -104,6 +105,7 @@ const MORE_NAV = [
   { href: "/panitia/kebutuhan", label: "Kelola Kebutuhan", desc: "Daftar barang & tenaga", icon: Package },
   { href: "/panitia/usulan", label: "Kelola Usulan", desc: "Setujui usulan item baru", icon: Lightbulb, badgeProposal: true },
   { href: "/panitia/infaq-dana", label: "Infaq Dana", desc: "Catat transfer manual terpisah", icon: HandCoins },
+  { href: "/panitia/infaq-dana/rekap", label: "Rekap Bendahara", desc: "Saldo, penggunaan & penerimaan", icon: ReceiptText },
   { href: "/panitia/informasi", label: "Kelola Informasi", desc: "Pengumuman untuk anggota", icon: Megaphone },
   { href: "/panitia/pengaturan", label: "Pengaturan", desc: "Sistem, kontak & ekspor", icon: Settings },
 ];

@@ -3,16 +3,24 @@
 import { useMemo, useState } from "react";
 import {
   Plus, UserCheck, PackageCheck, Trash2, Clock3, MessageCircle, RotateCcw, Users,
-  Loader2, ChevronDown, Search, X, Info, SlidersHorizontal, AlertTriangle, Pencil,
+  Loader2, ChevronDown, Search, X, Info, SlidersHorizontal, AlertTriangle, Pencil, Unlink,
 } from "lucide-react";
-import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction, setFulfillmentQtyAction } from "@/lib/actions";
-import { ITEM_CATEGORY_LABEL, ITEM_STATUS_LABEL, type ItemWithStatus, type FulfillmentWithContact } from "@/lib/types";
+import { addFulfillmentAction, toggleReceivedAction, setPicAction, deleteFulfillmentAction, setFulfillmentQtyAction, unlinkCashAllocationAction } from "@/lib/actions";
+import {
+  ITEM_CATEGORY_LABEL,
+  ITEM_STATUS_LABEL,
+  type CashAllocationWithEvent,
+  type ItemWithStatus,
+  type FulfillmentWithContact,
+} from "@/lib/types";
 import { ItemStatusChip, CommitBar } from "@/components/ui";
 import { fmtQty, fulfillmentQtyLabel, staleQtyLabel } from "@/lib/item-status";
 import { waFollowUp, followUpMessage } from "@/lib/wa";
 import { useAction } from "@/components/use-action";
 import { PjLabel } from "@/components/pj-label";
 import { DonorEditSheet, EditTrigger } from "@/components/donor-edit";
+import { PublicNameChoice } from "@/components/public-name-choice";
+import { formatRupiah } from "@/lib/infaq-dana";
 
 type Filter = "semua" | "belum" | "cukup";
 
@@ -22,11 +30,13 @@ type Filter = "semua" | "belum" | "cukup";
  * tambah penyerahan bertahap) — hanya ditata ulang agar tidak menumpuk.
  */
 export function GoodsBoard({
-  eventId, eventTitle, rows,
+  eventId, eventTitle, rows, cashAllocations = [],
 }: {
   eventId: number;
   eventTitle: string;
   rows: Array<{ item: ItemWithStatus; fulfillments: FulfillmentWithContact[] }>;
+  /** Alokasi Infaq Dana yang sudah digunakan — bisa ditautkan ke penerimaan. */
+  cashAllocations?: CashAllocationWithEvent[];
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("semua");
@@ -111,6 +121,7 @@ export function GoodsBoard({
           fulfillments={fulfillments}
           eventTitle={eventTitle}
           eventId={eventId}
+          cashAllocations={cashAllocations}
           siblingItems={rows.map((r) => ({ id: r.item.id, name: r.item.name }))}
         />
       ))}
@@ -130,7 +141,7 @@ export function GoodsBoard({
 }
 
 export function GoodsItemCard({
-  item, fulfillments, eventTitle, siblingItems = [],
+  item, fulfillments, eventTitle, siblingItems = [], cashAllocations = [],
 }: {
   item: ItemWithStatus;
   fulfillments: FulfillmentWithContact[];
@@ -138,6 +149,7 @@ export function GoodsItemCard({
   eventId?: number;
   /** Kebutuhan lain satu kegiatan — dipakai sebagai tujuan pindah donatur. */
   siblingItems?: Array<{ id: number; name: string }>;
+  cashAllocations?: CashAllocationWithEvent[];
 }) {
   const [adding, setAdding] = useState(false);
   const [detail, setDetail] = useState(false);
@@ -268,6 +280,15 @@ export function GoodsItemCard({
                     {qtyText || "Jumlah tidak dicatat"}
                     {labelLama && <span className="font-normal text-stone-400"> (semula ditulis: {labelLama})</span>}
                     {f.note ? <span className="font-normal text-stone-400"> · {f.note}</span> : null}
+                    {f.cash_allocation_id ? (
+                      <span className="font-normal text-emerald-600">
+                        {" "}· Dari Infaq Dana
+                        {(() => {
+                          const a = cashAllocations.find((x) => x.id === f.cash_allocation_id);
+                          return a ? ` (${a.purpose || formatRupiah(a.amount)})` : "";
+                        })()}
+                      </span>
+                    ) : null}
                   </p>
                   <p className={`mt-0.5 text-[11px] font-bold ${received ? "text-emerald-700" : "text-amber-700"}`}>
                     {received ? `Diterima ${shortDateTime(f.received_at ?? f.created_at)}` : "Belum diterima"}
@@ -323,6 +344,25 @@ export function GoodsItemCard({
                   </a>
                 )}
                 <EditTrigger onClick={() => setEditFor(f)} />
+                {f.cash_allocation_id && (
+                  <button
+                    disabled={isBusy(`unlink-${f.id}`)}
+                    onClick={() => {
+                      const reason = window.prompt(
+                        "Alasan melepas tautan Infaq Dana (status uang tidak berubah):",
+                        "Salah tautan alokasi"
+                      );
+                      if (reason !== null) {
+                        run(() => unlinkCashAllocationAction(f.id, reason), undefined, `unlink-${f.id}`);
+                      }
+                    }}
+                    className="press inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[11.5px] font-bold text-amber-700 hover:bg-amber-50"
+                    title="Lepas tautan alokasi sebelum mengubah atau membatalkan status penggunaan dana"
+                  >
+                    {isBusy(`unlink-${f.id}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin-smooth" /> : <Unlink className="h-3.5 w-3.5" />}
+                    Lepas dana
+                  </button>
+                )}
                 {f.is_pic !== 1 && (
                   <button
                     disabled={isBusy(`pic-${f.id}`)}
@@ -387,6 +427,25 @@ export function GoodsItemCard({
           <input name="qty" type="number" min="0" step="any" className="input py-2 text-xs" placeholder={`Jumlah${item.unit ? ` (${item.unit})` : ""}`} />
           <input name="qty_label" maxLength={80} className="input py-2 text-xs" placeholder="Atau label (mis. 2 karung)" />
           <input name="note" maxLength={1000} className="input col-span-2 py-2 text-xs" placeholder="Catatan / tgl penyerahan (mis. diantar 10 Des)" />
+          <div className="col-span-2">
+            <label className="mb-1 block text-[11px] font-bold text-emerald-800" htmlFor={`allocation-${item.id}`}>
+              Barang dari Infaq Dana? (opsional)
+            </label>
+            <select id={`allocation-${item.id}`} name="cash_allocation_id" defaultValue="" className="input py-2 text-xs">
+              <option value="">Bukan — bantuan barang/tenaga langsung</option>
+              {cashAllocations.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.purpose || "Penggunaan dana"} · {formatRupiah(a.amount)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[10.5px] leading-relaxed text-emerald-700">
+              Hanya alokasi yang sudah digunakan pada kegiatan ini. Uang dan barang tidak dihitung dua kali.
+            </p>
+          </div>
+          <div className="col-span-2">
+            <PublicNameChoice compact />
+          </div>
           <p className="col-span-2 -mb-1 text-[11px] leading-relaxed text-emerald-700">
             Penyerahan bertahap: catat tiap batch terpisah. Donatur yang sama boleh ditambah lagi.
           </p>

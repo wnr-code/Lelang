@@ -78,6 +78,8 @@ export const TABLES = {
   notify_log: "notify_log",
   rate_limits: "rate_limits",
   cash_donations: "cash_donations",
+  cash_allocations: "cash_allocations",
+  cash_reallocations: "cash_reallocations",
 } as const;
 
 /** Bucket Storage publik untuk foto kegiatan. */

@@ -56,6 +56,10 @@ export interface SubmissionRow {
   availability: string;
   message: string;
   contact: string;
+  /** Nama yang boleh tampil publik; nama asli tetap di nickname untuk panitia. */
+  public_name: string;
+  /** 0 = jangan tampilkan nama di daftar publik. */
+  show_public: number;
   status: SubmissionStatus;
   track_code: string;
   created_at: string;
@@ -99,6 +103,12 @@ export interface FulfillmentRow {
   item_id: number;
   submission_id: number | null;
   person_name: string;
+  /** Pilihan nama publik; bila submission_id ada, disalin dari pengajuan. */
+  public_name: string;
+  /** 0 = nama tidak masuk daftar publik, tetapi kontribusi tetap dihitung. */
+  show_public: number;
+  /** Bila barang dibeli dari Infaq Dana, tautan ke buku penggunaan uang. */
+  cash_allocation_id: number | null;
   qty: number | null;
   qty_label: string;
   is_pic: number;
@@ -187,9 +197,100 @@ export interface PublicCashDonation {
   purpose: string;
 }
 
+/**
+ * Penggunaan/alokasi Infaq Dana — buku uang KELUAR, terpisah dari penerimaan.
+ *
+ * `allocated` berarti dana disisihkan tetapi belum keluar; `spent` berarti uang
+ * benar-benar sudah dipakai. Keduanya tidak pernah menjadi penerimaan baru.
+ * Barang hasil pembelian tetap dicatat pada `fulfillments` dan ditautkan lewat
+ * `cash_allocation_id`, bukan disalin nominalnya ke sana.
+ */
+export type CashAllocationStatus = "allocated" | "spent" | "void";
+
+export interface CashAllocationRow {
+  id: number;
+  event_id: number | null;
+  amount: number;
+  allocated_on: string;
+  spent_on: string | null;
+  purpose: string;
+  recipient: string;
+  note: string;
+  status: CashAllocationStatus;
+  void_reason: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CashAllocationWithEvent extends CashAllocationRow {
+  event_title: string;
+  event_slug: string;
+}
+
+/**
+ * Perpindahan dana resmi antara infaq umum dan satu acara.
+ *
+ * Ini BUKAN donasi baru dan BUKAN pengeluaran. Baris ini hanya memindahkan
+ * daya guna saldo agar acara dapat memakai infaq umum secara terbuka. Salah
+ * satu sisi wajib infaq umum (event_id NULL); acara ke acara tidak diizinkan.
+ */
+export type CashReallocationStatus = "posted" | "void";
+
+export interface CashReallocationRow {
+  id: number;
+  /** NULL berarti Infaq umum Cigatas sebagai sumber. */
+  from_event_id: number | null;
+  /** NULL berarti Infaq umum Cigatas sebagai tujuan. */
+  to_event_id: number | null;
+  amount: number;
+  reallocated_on: string;
+  reason: string;
+  /** Nama pembuat catatan realokasi. */
+  recorded_by: string;
+  /** Nama yang menyetujui realokasi; boleh sama pada login panitia bersama. */
+  approved_by: string;
+  status: CashReallocationStatus;
+  void_reason: string;
+  voided_by: string;
+  voided_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CashReallocationWithEvents extends CashReallocationRow {
+  from_event_title: string;
+  to_event_title: string;
+}
+
+export const CASH_REALLOCATION_STATUS_LABEL: Record<CashReallocationStatus, string> = {
+  posted: "Tercatat",
+  void: "Dibatalkan",
+};
+
+/** Tautan metadata ke penerimaan barang; nominal tetap hanya di alokasi. */
+export interface CashAllocationReceipt {
+  allocation_id: number;
+  fulfillment_id: number;
+  event_id: number;
+  item_id: number;
+  item_name: string;
+  person_name: string;
+  qty_label: string;
+  received: number;
+  received_at: string | null;
+}
+
+export const CASH_ALLOCATION_STATUS_LABEL: Record<CashAllocationStatus, string> = {
+  allocated: "Dialokasikan",
+  spent: "Sudah digunakan",
+  void: "Dibatalkan",
+};
+
 /** Satu donatur pada sebuah item (untuk tampilan patungan publik). */
 export interface ItemDonor {
   name: string;
+  /** Kunci samaran untuk menghitung orang unik tanpa membuka nama asli. */
+  person_key?: string;
   qty_label: string;
   received: boolean;
   is_pic: boolean;
@@ -215,8 +316,12 @@ export interface ItemWithStatus extends ItemRow {
    * received_qty tetap 0 walau barang/tenaga benar-benar sudah diterima.
    */
   received_count: number;
-  /** Daftar nama donatur (patungan) — tanpa WA & tanpa nominal uang. */
+  /** Daftar nama donatur yang DIIZINKAN tampil — tanpa WA & nominal uang. */
   donors: ItemDonor[];
+  /** Orang yang memilih tanpa nama; tetap dihitung pada donor_count. */
+  hidden_donor_count: number;
+  /** Kunci samaran orang tanpa nama — untuk menghitung lintas kebutuhan. */
+  hidden_person_keys?: string[];
   /** Penyerahan diterima yang jumlahnya belum dicatat (hanya label). */
   received_unnumbered: number;
   /** Label penyerahan tanpa angka, mis. "Team Randegan", "Dana bumbu dapur". */

@@ -26,6 +26,7 @@ export function DonorList({
   itemName,
   donors,
   donorCount,
+  hiddenCount = 0,
   targetLabel = "",
   limit = INLINE_LIMIT,
   className = "",
@@ -34,6 +35,8 @@ export function DonorList({
   donors: ItemDonor[];
   /** Jumlah ORANG unik (bisa lebih kecil dari jumlah catatan kesediaan). */
   donorCount: number;
+  /** Orang yang memilih tidak menampilkan nama; tetap dihitung. */
+  hiddenCount?: number;
   targetLabel?: string;
   /** Berapa nama yang tampil langsung di kartu. Bawaan 1: PJ saja. */
   limit?: number;
@@ -95,9 +98,11 @@ export function DonorList({
           <BottomSheet open={open} onClose={() => setOpen(false)} title={itemName}>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] font-extrabold text-emerald-700">
               <Users className="h-3.5 w-3.5 shrink-0" /> {title}
-              {donors.length !== donorCount && (
+              {hiddenCount > 0 ? (
+                <span className="font-semibold text-stone-400">· ada yang tampil tanpa nama</span>
+              ) : donors.length !== donorCount ? (
                 <span className="font-semibold text-stone-400">· {donors.length} catatan kesediaan</span>
-              )}
+              ) : null}
             </p>
             {targetLabel && (
               <p className="mt-1 flex items-start gap-1.5 text-[12px] font-semibold text-stone-500">
@@ -142,8 +147,8 @@ export function DonorList({
             </ul>
 
             <p className="mt-3 text-[11.5px] leading-relaxed text-stone-400">
-              Nama dan jumlah komitmen ditampilkan terbuka sebagai bentuk apresiasi. Nomor WhatsApp donatur
-              hanya dipegang panitia.
+              Nama ditampilkan sesuai izin pemberi; yang memilih tanpa nama tetap dihitung sebagai kebaikan.
+              Tidak ada peringkat donatur. Nomor WhatsApp hanya dipegang panitia.
             </p>
             <button type="button" onClick={() => setOpen(false)} className="btn-secondary mt-4 w-full py-2.5 text-xs">
               Tutup

@@ -529,3 +529,39 @@ button,
     animation: cigatasIkhlasGlow 2.4s ease-in-out infinite;
   }
 }
+
+/* Cetak rekap bendahara: halaman web tetap utuh, hasil cetak hanya isi rekap. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body {
+    background: #fff !important;
+  }
+  header,
+  footer,
+  aside,
+  nav,
+  .print-hidden {
+    display: none !important;
+  }
+  main {
+    max-width: none !important;
+    padding-bottom: 0 !important;
+  }
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  article,
+  tr {
+    break-inside: avoid;
+  }
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}

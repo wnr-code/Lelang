@@ -2,6 +2,14 @@
 // Dipakai oleh jalur SQLite maupun Supabase agar logika status konsisten.
 import type { ItemRow, ItemWithStatus, ItemStatus, FulfillmentRow, SubmissionRow } from "./types";
 import { parseTargetQty } from "./qty";
+import { publicDisplayName } from "./public-name";
+
+export interface ComputeItemsOptions {
+  /** Publik: nama disaring sesuai izin dan memakai kunci samaran. */
+  audience?: "internal" | "public";
+  /** HMAC/acak dari lapisan server; dipakai menghitung orang tanpa nama asli. */
+  contributorKey?: (personName: string) => string;
+}
 
 /**
  * Status kebutuhan. `receivedCount` = jumlah catatan yang sudah diterima fisik.
@@ -132,7 +140,14 @@ export function summarizeAuction(items: ItemWithStatus[]): AuctionSummary {
   // Dulu donors = jumlah donor_count tiap item, sehingga orang yang membantu
   // beberapa kebutuhan dihitung berulang ("15 donatur" padahal 13 orang).
   const orang = new Set<string>();
-  for (const it of items) for (const d of it.donors ?? []) orang.add(d.name.trim().toLowerCase());
+  for (const it of items) {
+    for (const d of it.donors ?? []) orang.add(d.person_key || d.name.trim().toLowerCase());
+    // Yang memilih tanpa nama tetap dihitung sebagai orang, tanpa membuka nama.
+    const hiddenKeys = it.hidden_person_keys?.length
+      ? it.hidden_person_keys
+      : Array.from({ length: it.hidden_donor_count ?? 0 }, (_, i) => `hidden:${it.id}:${i}`);
+    for (const key of hiddenKeys) orang.add(key);
+  }
   const open = items.filter((i) => i.status === "open").length;
   const process = items.filter((i) => i.status === "process").length;
   return {
@@ -252,8 +267,10 @@ export function auctionSort(items: ItemWithStatus[]): ItemWithStatus[] {
 export function computeItemsWithStatus(
   items: ItemRow[],
   fulfillments: FulfillmentRow[],
-  submissions: SubmissionRow[]
+  submissions: SubmissionRow[],
+  options: ComputeItemsOptions = {}
 ): ItemWithStatus[] {
+  const publik = options.audience === "public";
   const fulByItem = new Map<number, FulfillmentRow[]>();
   for (const f of fulfillments) {
     const arr = fulByItem.get(f.item_id) ?? [];
@@ -277,8 +294,10 @@ export function computeItemsWithStatus(
     let receivedAt: string | null = null;
     let receivedUnnumbered = 0;
     const receivedLabels: string[] = [];
+    const hiddenPeople = new Set<string>();
     for (const f of fuls) {
       committedQty += f.qty ?? 0;
+      if (f.show_public === 0) hiddenPeople.add(f.person_name.trim().toLowerCase());
       if (f.received) {
         receivedCount += 1;
         receivedQty += f.qty ?? 0;
@@ -287,18 +306,26 @@ export function computeItemsWithStatus(
         if (f.qty == null) {
           receivedUnnumbered += 1;
           const lbl = String(f.qty_label ?? "").trim();
-          if (lbl) receivedLabels.push(lbl);
+          // Keterangan bisa memuat nama samaran (mis. "Team Randegan").
+          // Pilihan tanpa nama tidak boleh bocor lewat teks penerimaan.
+          if (lbl && (!publik || f.show_public !== 0)) receivedLabels.push(lbl);
         }
         const ts = f.received_at ?? f.created_at;
         if (!receivedAt || ts > receivedAt) receivedAt = ts;
       }
-      if (f.is_pic && f.person_name) picName = f.person_name;
+      if (f.is_pic && f.person_name) {
+        picName = publik
+          ? publicDisplayName(f.show_public, f.public_name)
+          : f.person_name;
+      }
     }
     const unitStr = item.unit ? ` ${item.unit}` : "";
     const donors = [...fuls]
       .sort((a, b) => (b.is_pic - a.is_pic) || (b.received - a.received) || a.id - b.id)
+      .filter((f) => !publik || f.show_public !== 0)
       .map((f) => ({
-        name: f.person_name,
+        name: publik ? publicDisplayName(f.show_public, f.public_name) : f.person_name,
+        person_key: options.contributorKey?.(f.person_name),
         qty_label: fulfillmentQtyLabel(f, item.unit),
         received: !!f.received,
         is_pic: !!f.is_pic,
@@ -325,6 +352,8 @@ export function computeItemsWithStatus(
       delivery_count: fuls.length,
       received_count: receivedCount,
       donors,
+      hidden_donor_count: hiddenPeople.size,
+      hidden_person_keys: [...hiddenPeople].map((n) => options.contributorKey?.(n) || n),
       pic_name: picName,
       received_at: receivedAt,
       status: deriveItemStatus(item, receivedQty, approvedCount, receivedCount),

@@ -2760,7 +2760,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("panel panitia tidak mengirim peran dari browser", !panel.includes("role: \"panitia\"") && panel.includes('enablePush("Panitia")'));
   check("halaman notifikasi panitia memuat panel", halNotif.includes("<PanitiaPushPanel counts={subs} log={notifyLog} />"));
   check("skema SQLite punya peran & riwayat", dbSrc.includes("role TEXT NOT NULL DEFAULT 'anggota'") && dbSrc.includes("CREATE TABLE IF NOT EXISTS notify_log"));
-  check("versi skema naik", dbSrc.includes("const SCHEMA_VERSION = 10"));
+  check("versi skema naik", Number(dbSrc.match(/const SCHEMA_VERSION = (\d+)/)?.[1] ?? 0) >= 13);
   const prefs = rd("src/lib/member-prefs.ts");
   const memberSet = rd("src/components/member-settings.tsx");
   check("kunci data diri satu sumber", prefs.includes('export const NICKNAME_KEY = "cigatas.nickname"') && memberSet.includes('export { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs"'));
@@ -2905,6 +2905,8 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("pulihkan berhasil", r.ok === true);
   publik = await Q.getPublicCashDonations(1);
   check("pulihan kembali ke publik", publik.some((d) => d.id === cashId));
+  const restoredCash = await Q.getCashDonationById(cashId);
+  check("alasan batal tetap menjadi riwayat setelah dipulihkan", restoredCash?.status === "verified" && restoredCash.void_reason === "Uji pembatalan");
 
   // Anonim & privasi.
   r = await A.createCashDonationAction(null, fd({
@@ -2960,6 +2962,506 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("langkah infaq memakai bahasa sehari-hari", pub.includes("Transfer sesuai kemampuan") && pub.includes("Kirim konfirmasi") && pub.includes("Dana sudah masuk") && pub.includes("Pengurus memeriksa rekening"));
   check("penjelasan nama mengikuti izin donatur", pub.includes("jika Anda izinkan") && pub.includes("nama rekening pengirim tidak ditampilkan"));
   check("template WhatsApp memudahkan izin nama", decodeURIComponent(ID.infaqWhatsappLink("Kegiatan Uji")).includes("Nama untuk ditampilkan (jika berkenan)"));
+}
+
+console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const R = await import("../src/lib/cash-recap.ts");
+  const ID = await import("../src/lib/infaq-dana.ts");
+  const E = await import("../src/lib/export.ts");
+
+  // Tiga pilihan nama: publik tidak pernah menerima nama asli untuk anonim/tanpa nama.
+  let r = await A.submitHelpAction(null, fd({
+    item_id: 6,
+    nickname: "Nama Rahasia Anonim",
+    qty: 1,
+    contact: "081200009901",
+    public_visibility: "anonymous",
+  }));
+  check("pilihan Hamba Allah tersimpan", r.ok === true);
+  const anonSub = await Q.getSubmissionByCode(r.code);
+  r = await A.decideSubmissionAction(anonSub.id, "approved", "Silakan, terima kasih.");
+  check("pengajuan anonim disetujui", r.ok === true);
+  let publik = (await Q.getItemsWithStatus(1, "public")).find((i) => i.id === 6);
+  check("anonim tampil sebagai Hamba Allah", !!publik && publik.donors.some((d) => d.name === "Hamba Allah"));
+  check("nama asli anonim tidak bocor", !!publik && !JSON.stringify(publik).includes("Nama Rahasia Anonim"));
+
+  r = await A.submitHelpAction(null, fd({
+    item_id: 6,
+    nickname: "Nama Rahasia Tersembunyi",
+    qty: 1,
+    qty_label: "Team Rahasia",
+    contact: "081200009902",
+    public_visibility: "hidden",
+  }));
+  check("pilihan tanpa nama tersimpan", r.ok === true);
+  const hiddenSub = await Q.getSubmissionByCode(r.code);
+  r = await A.decideSubmissionAction(hiddenSub.id, "approved", "Diterima untuk uji.");
+  check("pengajuan tanpa nama disetujui", r.ok === true);
+  const hiddenFul = (await Q.getFulfillments(6)).find((f) => f.submission_id === hiddenSub.id);
+  r = await A.toggleReceivedAction(hiddenFul.id, true);
+  check("pengajuan tanpa nama dapat diterima", r.ok === true);
+  publik = (await Q.getItemsWithStatus(1, "public")).find((i) => i.id === 6);
+  check("tanpa nama tidak masuk daftar publik", !!publik && !publik.donors.some((d) => d.name === "Nama Rahasia Tersembunyi"));
+  check("tanpa nama tetap dihitung sebagai orang", !!publik && publik.hidden_donor_count >= 1 && publik.donor_count > publik.donors.length);
+  check("keterangan tanpa nama tidak bocor", !!publik && !publik.received_labels.some((x) => x.includes("Team Rahasia")));
+  check("payload publik tanpa nama tidak memuat identitas", !!publik && !JSON.stringify(publik).includes("Nama Rahasia Tersembunyi"));
+
+  // Buku uang masuk dan keluar dipisah per kegiatan; alokasi bukan penerimaan.
+  const before1 = R.summarizeCashRecap(await Q.getCashDonations(1), await Q.getCashAllocations(1));
+  r = await A.createCashDonationAction(null, fd({
+    event_id: 1,
+    donor_name: "Donatur Rekap Satu",
+    public_visibility: "anonymous",
+    amount: "1.000.000",
+    donated_on: "2026-12-06",
+    bank: "BCA",
+    reference: "REKAP-1",
+  }));
+  check("uang masuk rekap tercatat", r.ok === true);
+  const don1 = r.id;
+  r = await A.updateCashDonationAction(null, fd({
+    id: don1,
+    event_id: 2,
+    donor_name: "Donatur Rekap Satu",
+    amount: "1000000",
+    donated_on: "2026-12-06",
+    public_visibility: "anonymous",
+  }));
+  check("donasi acara tidak bisa dipindah dengan edit", r.ok === false);
+  let donationScopeBlocked = false;
+  try {
+    getDb().prepare("UPDATE cash_donations SET event_id=2 WHERE id=?").run(don1);
+  } catch { donationScopeBlocked = true; }
+  check("database mengunci cakupan donasi", donationScopeBlocked);
+  let donationDeleteBlocked = false;
+  try {
+    getDb().prepare("DELETE FROM cash_donations WHERE id=?").run(don1);
+  } catch { donationDeleteBlocked = true; }
+  check("catatan infaq tidak dihapus tanpa jejak", donationDeleteBlocked);
+
+  r = await A.createCashAllocationAction(null, fd({
+    event_id: 1,
+    amount: "400.000",
+    allocated_on: "2026-12-06",
+    spent_on: "2026-12-06",
+    status: "spent",
+    purpose: "Belanja konsumsi acara satu",
+    recipient: "Toko Uji",
+    note: "Nota di bendahara",
+  }));
+  check("penggunaan dana tercatat", r.ok === true);
+  const alloc1 = r.id;
+  let alloc = await Q.getCashAllocationById(alloc1);
+  check("status penggunaan tersimpan", alloc && alloc.status === "spent" && alloc.amount === 400000);
+  let recap1 = R.summarizeCashRecap(await Q.getCashDonations(1), await Q.getCashAllocations(1));
+  check("uang masuk bertambah sekali", recap1.incomeTotal === before1.incomeTotal + 1000000);
+  check("uang keluar bukan penerimaan", recap1.spentTotal === before1.spentTotal + 400000);
+  check("saldo kas sesuai uang masuk dikurangi penggunaan", recap1.cashBalance === recap1.incomeTotal - recap1.spentTotal);
+
+  // Alokasi acara lain tidak boleh menutup/mengotori acara pertama.
+  const before2 = R.summarizeCashRecap(await Q.getCashDonations(2), await Q.getCashAllocations(2));
+  r = await A.createCashDonationAction(null, fd({
+    event_id: 2,
+    donor_name: "Donatur Rekap Dua",
+    amount: "500000",
+    donated_on: "2026-12-06",
+    show_public: "1",
+    public_name: "Keluarga Dua",
+  }));
+  check("uang masuk acara kedua tercatat", r.ok === true);
+  r = await A.createCashAllocationAction(null, fd({
+    event_id: 2,
+    amount: "700000",
+    allocated_on: "2026-12-06",
+    status: "allocated",
+    purpose: "Alokasi melebihi acara dua",
+  }));
+  check("alokasi acara kedua tercatat", r.ok === true);
+  const alloc2 = r.id;
+  r = await A.updateCashAllocationAction(null, fd({
+    id: alloc2,
+    event_id: 1,
+    amount: "700000",
+    allocated_on: "2026-12-06",
+    status: "allocated",
+    purpose: "Alokasi melebihi acara dua",
+  }));
+  check("alokasi tidak bisa dipindah acara dengan edit", r.ok === false);
+  const after2 = R.summarizeCashRecap(await Q.getCashDonations(2), await Q.getCashAllocations(2));
+  const after1 = R.summarizeCashRecap(await Q.getCashDonations(1), await Q.getCashAllocations(1));
+  check("saldo acara pertama tidak tercampur", after1.incomeTotal === before1.incomeTotal + 1000000 && after1.spentTotal === before1.spentTotal + 400000);
+  check("kelebihan alokasi acara kedua terdeteksi", after2.overAllocated === true && after2.incomeTotal === before2.incomeTotal + 500000);
+  const balances = R.summarizeCashByScope(await Q.getCashDonations(), await Q.getCashAllocations(), await Q.getAllEvents());
+  check("rekap per acara memisahkan saldo", balances.find((b) => b.eventId === 2)?.summary.overAllocated === true);
+  check("parse cakupan rekap", R.parseCashScope("general") === "general" && R.parseCashScope("2") === 2 && R.parseCashScope("x") === "all");
+
+  // Penerimaan barang hasil pembelian: tautan saja, nominal tidak disalin.
+  r = await A.addFulfillmentAction(null, fd({
+    item_id: 1,
+    person_name: "Pembeli Rahasia",
+    qty: 2,
+    public_visibility: "anonymous",
+    cash_allocation_id: alloc1,
+  }));
+  check("penerimaan barang tertaut ke alokasi", r.ok === true);
+  const receipts = await Q.getCashAllocationReceipts(1);
+  const linkedReceipt = receipts.find((x) => x.allocation_id === alloc1);
+  check("tautan penerimaan terbaca", !!linkedReceipt);
+  check("nominal alokasi tidak masuk fulfillment", !Object.hasOwn(linkedReceipt || {}, "amount"));
+  const pubItem1 = (await Q.getItemsWithStatus(1, "public")).find((i) => i.id === 1);
+  check("barang hasil pembelian tetap memakai pilihan nama", !!pubItem1 && !JSON.stringify(pubItem1).includes("Pembeli Rahasia"));
+  const item2 = (await Q.getItemsWithStatus(2))[0];
+  r = await A.addFulfillmentAction(null, fd({
+    item_id: item2.id,
+    person_name: "Penjaga Acara",
+    qty: 1,
+    cash_allocation_id: alloc1,
+  }));
+  check("alokasi tidak bisa dipakai lintas acara", r.ok === false);
+  r = await A.setCashAllocationStatusAction(alloc1, "void", "Coba batalkan setelah barang diterima");
+  check("alokasi bertautan tidak bisa dibatalkan tanpa melepas barang", r.ok === false);
+  let allocationStatusBlocked = false;
+  try {
+    getDb().prepare("UPDATE cash_allocations SET status='void' WHERE id=?").run(alloc1);
+  } catch { allocationStatusBlocked = true; }
+  check("database menjaga status alokasi bertautan", allocationStatusBlocked);
+  let allocationDeleteBlocked = false;
+  try {
+    getDb().prepare("DELETE FROM cash_allocations WHERE id=?").run(alloc1);
+  } catch { allocationDeleteBlocked = true; }
+  check("catatan penggunaan tidak dihapus tanpa jejak", allocationDeleteBlocked);
+  r = await A.setCashAllocationStatusAction(alloc1, "allocated");
+  check("alokasi bertautan tidak bisa kembali menjadi belum digunakan", r.ok === false);
+  r = await A.updateCashAllocationAction(null, fd({
+    id: alloc1,
+    event_id: 1,
+    amount: "400000",
+    allocated_on: "2026-12-06",
+    status: "allocated",
+    purpose: "Belanja konsumsi acara satu",
+  }));
+  check("edit tidak bisa melepas status penggunaan yang sudah diterima", r.ok === false);
+
+  // Tautan yang keliru dapat dilepas dengan alasan; setelah itu barulah
+  // status alokasi boleh diubah atau dibatalkan sesuai alur.
+  r = await A.unlinkCashAllocationAction(linkedReceipt.fulfillment_id, "Salah memilih alokasi");
+  check("tautan penerimaan dapat dilepas", r.ok === true);
+  check("penerimaan tidak lagi menautkan alokasi", (await Q.getCashAllocationReceipts(1)).every((x) => x.fulfillment_id !== linkedReceipt.fulfillment_id));
+  r = await A.setCashAllocationStatusAction(alloc1, "void", "Pembatalan setelah tautan dilepas");
+  check("alokasi dapat dibatalkan setelah tautan dilepas", r.ok === true);
+  r = await A.setCashAllocationStatusAction(alloc1, "allocated");
+  check("alokasi dapat diaktifkan setelah tautan dilepas", r.ok === true && (await Q.getCashAllocationById(alloc1))?.void_reason === "Pembatalan setelah tautan dilepas");
+  r = await A.setCashAllocationStatusAction(alloc1, "spent", "", "2026-12-06");
+  check("alokasi dapat ditandai digunakan kembali", r.ok === true && (await Q.getCashAllocationById(alloc1))?.status === "spent");
+
+  // Infaq umum tidak bisa menjadi sumber barang acara.
+  r = await A.createCashAllocationAction(null, fd({
+    event_id: "",
+    amount: "50000",
+    allocated_on: "2026-12-06",
+    spent_on: "2026-12-06",
+    status: "spent",
+    purpose: "Dana umum",
+  }));
+  const allocGeneral = r.id;
+  r = await A.addFulfillmentAction(null, fd({
+    item_id: 1,
+    person_name: "Penjaga Acara",
+    qty: 1,
+    cash_allocation_id: allocGeneral,
+  }));
+  check("infaq umum tidak otomatis menjadi barang acara", r.ok === false);
+  check("infaq umum masuk cakupan terpisah", (await Q.getCashDonations(null)).every((d) => d.event_id === null));
+  check("alokasi umum masuk cakupan terpisah", (await Q.getCashAllocations(null)).some((a) => a.id === allocGeneral));
+
+  // Koreksi tetap berupa pembatalan ber-alasan dan tidak ikut dihitung.
+  r = await A.setCashAllocationStatusAction(alloc2, "void", "Salah alokasi acara");
+  check("pembatalan penggunaan berhasil", r.ok === true);
+  alloc = await Q.getCashAllocationById(alloc2);
+  check("alasan pembatalan tersimpan", alloc && alloc.status === "void" && alloc.void_reason === "Salah alokasi acara");
+  check("void tidak mengurangi saldo", R.summarizeCashRecap([], [alloc]).allocatedTotal === 0);
+  r = await A.setCashAllocationStatusAction(alloc2, "allocated");
+  check("pemulihan alokasi berhasil", r.ok === true);
+  alloc = await Q.getCashAllocationById(alloc2);
+  check("alasan batal alokasi tetap menjadi riwayat setelah dipulihkan", alloc && alloc.status === "allocated" && alloc.void_reason === "Salah alokasi acara");
+  r = await A.setCashAllocationStatusAction(alloc2, "void", "Dibatalkan kembali setelah pemeriksaan");
+  check("pembatalan ulang tetap memakai alasan baru", r.ok === true && (await Q.getCashAllocationById(alloc2))?.void_reason === "Dibatalkan kembali setelah pemeriksaan");
+
+  // Kegiatan dengan buku uang tidak boleh dihapus lalu dananya jadi infaq umum.
+  r = await A.deleteEventAction(2);
+  check("kegiatan bercatatan uang tidak bisa dihapus", r.ok === false);
+  let directDeleteBlocked = false;
+  try {
+    getDb().prepare("DELETE FROM events WHERE id=2").run();
+  } catch {
+    directDeleteBlocked = true;
+  }
+  check("trigger database juga menjaga buku acara", directDeleteBlocked);
+
+  // Realokasi resmi: infaq umum <-> acara, bukan donasi dan bukan pengeluaran.
+  r = await A.createCashDonationAction(null, fd({
+    event_id: "",
+    donor_name: "Donatur Infaq Umum",
+    amount: "1000000",
+    donated_on: "2026-12-06",
+    public_visibility: "hidden",
+  }));
+  check("donasi infaq umum untuk realokasi tercatat", r.ok === true);
+  const generalBefore = R.summarizeCashRecap(await Q.getCashDonations(null), await Q.getCashAllocations(null), await Q.getCashReallocations(null), "general");
+  const eventBefore = R.summarizeCashRecap(await Q.getCashDonations(1), await Q.getCashAllocations(1), await Q.getCashReallocations(1), 1);
+
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_event",
+    event_id: 1,
+    amount: "500000",
+    reallocated_on: "2026-12-06",
+    reason: "Menunjang konsumsi acara sesuai keputusan pengurus",
+    recorded_by: "Jono Sujono",
+    approved_by: "Jono Sujono",
+  }));
+  check("realokasi infaq umum ke acara tercatat", r.ok === true);
+  const reallocId = r.id;
+  const realloc = await Q.getCashReallocationById(reallocId);
+  check("arah, pencatat, dan penyetuju realokasi tersimpan", realloc?.from_event_id === null && realloc?.to_event_id === 1 && realloc.recorded_by === "Jono Sujono" && realloc.approved_by === "Jono Sujono");
+  check("realokasi terbaca pada cakupan umum", (await Q.getCashReallocations(null)).some((x) => x.id === reallocId));
+  check("realokasi terbaca pada cakupan acara", (await Q.getCashReallocations(1)).some((x) => x.id === reallocId));
+  const generalAfterIn = R.summarizeCashRecap(await Q.getCashDonations(null), await Q.getCashAllocations(null), await Q.getCashReallocations(null), "general");
+  const eventAfterIn = R.summarizeCashRecap(await Q.getCashDonations(1), await Q.getCashAllocations(1), await Q.getCashReallocations(1), 1);
+  check("realokasi keluar mengurangi dana tersedia umum", generalAfterIn.availableTotal === generalBefore.availableTotal - 500000 && generalAfterIn.reallocatedOutTotal === 500000);
+  check("penerimaan realokasi menambah dana tersedia acara", eventAfterIn.availableTotal === eventBefore.availableTotal + 500000 && eventAfterIn.reallocatedInTotal === 500000);
+  check("realokasi tidak menjadi donasi baru", eventAfterIn.incomeTotal === eventBefore.incomeTotal && generalAfterIn.incomeTotal === generalBefore.incomeTotal);
+
+  // Kegiatan yang HANYA punya realokasi tetap tidak boleh dihapus. Uji dilakukan
+  // dalam transaksi lalu di-rollback agar tidak meninggalkan data uji.
+  getDb().exec("BEGIN IMMEDIATE");
+  try {
+    const reallocOnlyEventId = Number(getDb().prepare(
+      "INSERT INTO events (slug,title,status) VALUES ('uji-hapus-realokasi','Uji Hapus Realokasi','draft')"
+    ).run().lastInsertRowid);
+    getDb().prepare(
+      "INSERT INTO cash_reallocations (from_event_id,to_event_id,amount,reallocated_on,reason,recorded_by,approved_by) VALUES (NULL,?,1000,'2026-12-06','Uji penjaga hapus','Uji','Uji')"
+    ).run(reallocOnlyEventId);
+    check("realokasi menjadi satu-satunya buku pada kegiatan uji", (await Q.getCashDonations(reallocOnlyEventId)).length === 0 && (await Q.getCashAllocations(reallocOnlyEventId)).length === 0 && (await Q.getCashReallocations(reallocOnlyEventId)).length === 1);
+    r = await A.deleteEventAction(reallocOnlyEventId);
+    check("kegiatan dengan realokasi saja tidak dapat dihapus", r.ok === false);
+    let reallocEventDeleteBlocked = false;
+    try {
+      getDb().prepare("DELETE FROM events WHERE id=?").run(reallocOnlyEventId);
+    } catch { reallocEventDeleteBlocked = true; }
+    check("database juga menolak hapus kegiatan yang hanya memiliki realokasi", reallocEventDeleteBlocked);
+    check("kegagalan hapus tidak menghilangkan kegiatan", !!(await Q.getEventById(reallocOnlyEventId)));
+  } finally {
+    getDb().exec("ROLLBACK");
+  }
+
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_event",
+    event_id: 1,
+    amount: "999999999",
+    reallocated_on: "2026-12-06",
+    reason: "Melebihi saldo sumber",
+    recorded_by: "Jono Sujono",
+    approved_by: "Jono Sujono",
+  }));
+  check("realokasi melebihi saldo sumber ditolak", r.ok === false);
+  let generalOverdrawBlocked = false;
+  try {
+    getDb().prepare("INSERT INTO cash_reallocations (from_event_id,to_event_id,amount,reallocated_on,reason,recorded_by) VALUES (NULL,1,999999999,'2026-12-06','Uji','Uji')").run();
+  } catch { generalOverdrawBlocked = true; }
+  check("database menolak realokasi yang melebihi saldo umum", generalOverdrawBlocked);
+  check("saldo negatif ditandai perlu diperiksa", R.summarizeCashRecap([], [], [
+    { from_event_id: null, to_event_id: 1, amount: 1000, status: "posted" },
+  ], "general").overAllocated === true);
+
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_general",
+    event_id: 1,
+    amount: "100000",
+    reallocated_on: "2026-12-06",
+    reason: "Pengembalian sisa bantuan acara",
+    recorded_by: "Jono Sujono",
+    approved_by: "Jono Sujono",
+  }));
+  check("pengembalian acara ke infaq umum tercatat", r.ok === true);
+  const returnId = r.id;
+  const generalAfterReturn = R.summarizeCashRecap(await Q.getCashDonations(null), await Q.getCashAllocations(null), await Q.getCashReallocations(null), "general");
+  check("pengembalian menambah dana tersedia umum", generalAfterReturn.availableTotal === generalAfterIn.availableTotal + 100000 && generalAfterReturn.reallocatedInTotal === 100000);
+  check("batas pengembalian hanya bantuan umum yang belum terpakai", eventAfterIn.returnableGeneralSupportTotal === 100000);
+
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_general",
+    event_id: 1,
+    amount: "1",
+    reallocated_on: "2026-12-06",
+    reason: "Mencoba memindahkan donasi khusus acara",
+    recorded_by: "Jono Sujono",
+    approved_by: "Jono Sujono",
+  }));
+  check("donasi khusus acara tidak dapat ikut kembali ke infaq umum", r.ok === false);
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_general",
+    event_id: 2,
+    amount: "100000",
+    reallocated_on: "2026-12-06",
+    reason: "Acara tanpa bantuan umum",
+    recorded_by: "Jono Sujono",
+    approved_by: "Jono Sujono",
+  }));
+  check("acara tanpa bantuan umum tidak dapat mengembalikan donasi khusus", r.ok === false);
+  let directEventReturnBlocked = false;
+  try {
+    getDb().prepare("INSERT INTO cash_reallocations (from_event_id,to_event_id,amount,reallocated_on,reason,recorded_by) VALUES (2,NULL,1000,'2026-12-06','Uji','Uji')").run();
+  } catch { directEventReturnBlocked = true; }
+  check("database juga menolak donasi khusus acara kembali ke umum", directEventReturnBlocked);
+
+  r = await A.voidCashReallocationAction(returnId, "Salah nominal pengembalian", "Jono Sujono");
+  check("pembatalan realokasi berhasil", r.ok === true);
+  const voidedRealloc = await Q.getCashReallocationById(returnId);
+  check("alasan dan pelaku pembatalan tersimpan", voidedRealloc?.status === "void" && voidedRealloc.void_reason === "Salah nominal pengembalian" && voidedRealloc.voided_by === "Jono Sujono");
+  const generalAfterVoid = R.summarizeCashRecap(await Q.getCashDonations(null), await Q.getCashAllocations(null), await Q.getCashReallocations(null), "general");
+  check("realokasi void tidak mengubah saldo", generalAfterVoid.availableTotal === generalAfterIn.availableTotal && generalAfterVoid.reallocatedInTotal === 0);
+  let reallocRepostBlocked = false;
+  try {
+    getDb().prepare("UPDATE cash_reallocations SET status='posted' WHERE id=?").run(returnId);
+  } catch { reallocRepostBlocked = true; }
+  check("realokasi batal tidak dapat diaktifkan kembali diam-diam", reallocRepostBlocked);
+
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_event", event_id: 1, amount: "1000", reallocated_on: "2026-12-06", reason: "", recorded_by: "Jono Sujono",
+    approved_by: "Jono Sujono",
+  }));
+  check("realokasi tanpa alasan ditolak", r.ok === false);
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_event", event_id: 1, amount: "1000", reallocated_on: "2026-12-06", reason: "Uji tanpa pencatat", recorded_by: "", approved_by: "Jono Sujono",
+  }));
+  check("realokasi tanpa pencatat ditolak", r.ok === false);
+  r = await A.createCashReallocationAction(null, fd({
+    direction: "to_event", event_id: 1, amount: "1000", reallocated_on: "2026-12-06",
+    reason: "Uji tanpa penyetuju", recorded_by: "Jono Sujono", approved_by: "",
+  }));
+  check("realokasi tanpa penyetuju ditolak", r.ok === false);
+
+  let reallocEditBlocked = false;
+  try {
+    getDb().prepare("UPDATE cash_reallocations SET amount=1 WHERE id=?").run(reallocId);
+  } catch { reallocEditBlocked = true; }
+  check("realokasi tidak bisa diedit langsung", reallocEditBlocked);
+  let reallocDeleteBlocked = false;
+  try {
+    getDb().prepare("DELETE FROM cash_reallocations WHERE id=?").run(reallocId);
+  } catch { reallocDeleteBlocked = true; }
+  check("realokasi tidak bisa dihapus langsung", reallocDeleteBlocked);
+  let eventToEventBlocked = false;
+  try {
+    getDb().prepare("INSERT INTO cash_reallocations (from_event_id,to_event_id,amount,reallocated_on,reason,recorded_by) VALUES (1,2,1000,'2026-12-06','Uji','Uji')").run();
+  } catch { eventToEventBlocked = true; }
+  check("realokasi acara ke acara ditolak database", eventToEventBlocked);
+
+  const allScope = R.summarizeCashRecap(
+    await Q.getCashDonations(),
+    await Q.getCashAllocations(),
+    await Q.getCashReallocations(),
+    "all"
+  );
+  check("rekap gabungan tidak menggandakan penerimaan", allScope.availableTotal === allScope.incomeTotal);
+  const scopeBalances = R.summarizeCashByScope(
+    await Q.getCashDonations(),
+    await Q.getCashAllocations(),
+    await Q.getAllEvents(),
+    await Q.getCashReallocations()
+  );
+  check("saldo per cakupan memasukkan realokasi", scopeBalances.find((b) => b.eventId === 1)?.summary.availableTotal === eventAfterIn.availableTotal);
+  check("halaman semua acara tidak menampilkan saldo operasional gabungan", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("Saldo per Kegiatan") && rd("src/components/panitia-cash-recap.tsx").includes("Saldo operasional tidak digabung"));
+  check("penerimaan realokasi disebut bukan donasi", rd("src/components/panitia-cash-reallocation.tsx").includes("Penerimaan realokasi") && rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("penerimaan realokasi"));
+  check("rekening bendahara memuat nama dan amanah", ID.INFAQ_BANK_ACCOUNT === "0540911088" && ID.INFAQ_BANK_HOLDER === "Jono Sujono, Bendahara Cigatas");
+  const realokasiMigration = rd("supabase/migrations/20261206_realokasi_infaq.sql");
+  check("migrasi realokasi tersedia", realokasiMigration.includes("cash_reallocations_scope_check"));
+  check("realokasi menjaga kegiatan dari penghapusan", (realokasiMigration.match(/references public\.events\(id\) on delete restrict/g) || []).length === 2);
+  const freshSchema = rd("supabase/schema.sql");
+  check("skema pemasangan baru juga menjaga realokasi", (freshSchema.match(/(?:from|to)_event_id bigint references public\.events\(id\) on delete restrict/g) || []).length === 2);
+  const migrationOrder = fs.readdirSync("supabase/migrations").filter((f) => f.startsWith("20261206_") && f.endsWith(".sql")).sort();
+  const migrationAt = (name) => migrationOrder.indexOf(name);
+  const before = (a, b) => migrationAt(a) >= 0 && migrationAt(a) < migrationAt(b);
+  check(
+    "urutan pemasangan baru menyediakan tabel sebelum penjaga dan pengunci terakhir",
+    before("20261206_infaq_dana_manual.sql", "20261206_rekap_bendahara_multi_acara.sql")
+      && before("20261206_realokasi_infaq.sql", "20261206_zz_kunci_cakupan_dana.sql")
+      && before("20261206_rekap_bendahara_multi_acara.sql", "20261206_zz_kunci_cakupan_dana.sql")
+      && before("20261206_zz_kunci_cakupan_dana.sql", "20261206_zzz_audit_jejak_dan_batas_realokasi.sql")
+  );
+  check("migrasi pengunci cakupan tersedia", rd("supabase/migrations/20261206_zz_kunci_cakupan_dana.sql").includes("cash_donations_lock_event") && rd("supabase/migrations/20261206_zz_kunci_cakupan_dana.sql").includes("cash_allocations_lock_status"));
+  check("migrasi audit jejak dan batas realokasi tersedia", rd("supabase/migrations/20261206_zzz_audit_jejak_dan_batas_realokasi.sql").includes("cash_reallocations_guard_balance") && rd("supabase/migrations/20261206_zzz_audit_jejak_dan_batas_realokasi.sql").includes("cash_reallocations_prevent_repost"));
+
+  // Dokumen publik tidak membawa nama asli untuk pilihan anonim/tanpa nama.
+  const ev1 = await Q.getEventById(1);
+  const doc = await E.buildPublicExportData(ev1.slug, "all");
+  const docJson = JSON.stringify(doc);
+  check("rekap publik tidak memuat nama anonim", !docJson.includes("Nama Rahasia Anonim"));
+  check("rekap publik tidak memuat nama tersembunyi", !docJson.includes("Nama Rahasia Tersembunyi"));
+  check("rekap publik tidak memuat pembeli rahasia", !docJson.includes("Pembeli Rahasia"));
+  check("rekap publik tidak memuat referensi transfer", !docJson.includes("REKAP-1"));
+  check("rekap publik tidak memuat catatan internal", !docJson.includes("Nota di bendahara") && !docJson.includes("Donatur Rekap Satu"));
+
+  // Struktur, RLS, filosofi, dan halaman rekap.
+  check("halaman rekap bendahara tersedia", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("CashAllocationManager"));
+  check("buku penggunaan memakai query khusus", rd("src/lib/queries.ts").includes("getCashAllocations"));
+  check("migrasi membuat buku penggunaan", rd("supabase/migrations/20261206_rekap_bendahara_multi_acara.sql").includes("create table if not exists public.cash_allocations"));
+  check("migrasi melindungi buku penggunaan", rd("supabase/migrations/20261206_rekap_bendahara_multi_acara.sql").includes("revoke all on public.cash_allocations from public, anon, authenticated"));
+  const H = await import("../src/lib/hikam.ts");
+  check("lima prinsip hikam", H.HIKAM_PRINCIPLES.map((p) => p.name).join(",") === "Ikhlas,Tawadhu,Ta’awun,Syukur,Amanah");
+  check("pesan hikmah bergantian", H.HIKMAH_MESSAGES.length >= 3);
+  check("pesan hikmah stabil per hari", H.hikmahForDate(new Date("2026-12-06T01:00:00Z")).title === H.hikmahForDate(new Date("2026-12-06T02:00:00Z")).title);
+  const home = rd("src/app/page.tsx");
+  const tentang = rd("src/app/tentang/page.tsx");
+  check("konsep Lelang Kebaikan Bersama tampil", home.includes("HikmahCard") && tentang.includes("LELANG_KEBAIKAN_BERSAMA"));
+  check("hikmah disebut pengingat Cigatas bukan kutipan kitab", rd("src/components/hikmah-card.tsx").includes("bukan kutipan kitab") && tentang.includes("atribusi kepada ulama tertentu"));
+  check("tagline Bersama dalam Kebaikan tampil", tentang.includes("LELANG_KEBAIKAN_TAGLINE"));
+  check("metrik Kebaikan Bersama tetap ada", rd("src/components/public-impact.tsx").includes("Kebaikan Bersama"));
+  check("penjelasan membedakan konsep dan metrik", tentang.includes("bukan nama acara") && tentang.includes("bukan peringkat"));
+  check("pilihan Hamba Allah tersedia", rd("src/lib/public-name.ts").includes("Tampilkan sebagai Hamba Allah"));
+}
+
+console.log("== Bahasa publik ringkas & ikon informasi ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const info = rd("src/components/info-hint.tsx");
+  check("ikon tanda seru dapat diklik", info.includes("CircleAlert") && info.includes("onClick={() => setOpen(true)}") && info.includes("aria-haspopup=\"dialog\""));
+  check("penjelasan muncul dari bawah", info.includes("BottomSheet") && info.includes("aria-expanded={open}"));
+
+  const tentang = rd("src/app/tentang/page.tsx");
+  const pub = rd("src/app/infaq-dana/page.tsx");
+  const home = rd("src/app/page.tsx");
+  const kegiatan = rd("src/app/kegiatan/[slug]/page.tsx");
+  const rekap = rd("src/app/rekap/[slug]/page.tsx");
+  check("halaman publik memakai ikon informasi", [tentang, pub, home, kegiatan, rekap].every((x) => x.includes("InfoHint")));
+  check("FAQ publik ringkas berbasis tanda seru", tentang.includes('variant="row"') && tentang.includes("Pertanyaan Umum"));
+
+  const bahasaPublik = [
+    tentang,
+    pub,
+    home,
+    kegiatan,
+    rekap,
+    rd("src/components/hikmah-card.tsx"),
+    rd("src/components/public-impact.tsx"),
+    rd("src/components/infaq-dana-link.tsx"),
+    rd("src/components/recap-download.tsx"),
+    info,
+  ].join("\n");
+  check("bahasa publik bebas istilah teknis pembukuan", !/\b(agregat|realokasi|saldo|verified|cakupan)\b/i.test(bahasaPublik));
+  check("teks hikmah di lembar info tetap terbaca", !rd("src/components/hikmah-card.tsx").includes("text-emerald-50/95"));
+  check("pembatalan Supabase membersihkan tanggal pakai", rd("src/lib/supabase-actions.ts").includes("patch.spent_on = null"));
+  const CR = await import("../src/lib/cash-recap.ts");
+  check("jumlah realokasi mengikuti cakupan", CR.summarizeCashRecap([], [], [
+    { from_event_id: null, to_event_id: 1, amount: 1000, status: "posted" },
+    { from_event_id: 2, to_event_id: null, amount: 2000, status: "posted" },
+  ], 1).reallocationCount === 1);
+  check("barang bertaut punya jalur pelepasan", rd("src/components/panitia-goods.tsx").includes("unlinkCashAllocationAction") && rd("src/components/panitia-goods.tsx").includes("Lepas dana"));
+  check("Supabase tidak menghapus alasan saat memulihkan", !rd("src/lib/supabase-actions.ts").includes('patch.void_reason = ""'));
 }
 
 console.log("== Logout ==");

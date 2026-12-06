@@ -7,6 +7,7 @@ import { EventRecapBody } from "@/components/event-recap";
 import { RecapDownload } from "@/components/recap-download";
 import { getEventBySlug, getItemsWithStatus, getSurplus, getPhotos } from "@/lib/queries";
 import { formatEventTime } from "@/lib/event-time";
+import { InfoHint } from "@/components/info-hint";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Rekap Pemenuhan" };
@@ -21,7 +22,7 @@ export default async function RekapPage({ params }: { params: Promise<{ slug: st
   const event = await getEventBySlug(slug);
   if (!event || event.status === "draft") notFound();
 
-  const items = await getItemsWithStatus(event.id);
+  const items = await getItemsWithStatus(event.id, "public");
   const surplus = await getSurplus(event.id);
   const photos = await getPhotos(event.id);
 
@@ -64,13 +65,18 @@ export default async function RekapPage({ params }: { params: Promise<{ slug: st
           </Link>
         )}
 
-        <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-emerald-900 ring-1 ring-emerald-100">
-          Rekap ini menampilkan bantuan barang dan tenaga. Untuk berbagi dalam bentuk dana,
-          silakan kunjungi halaman Infaq Dana.{" "}
-          <Link href={`/infaq-dana?kegiatan=${event.slug}`} className="font-extrabold text-emerald-700 underline">
-            Lihat Infaq Dana
-          </Link>
-        </p>
+        <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-emerald-900 ring-1 ring-emerald-100">
+          <span className="min-w-0 flex-1">Rekap ini untuk bantuan barang dan tenaga.</span>
+          <InfoHint title="Bantuan Dana" label="Infaq Dana" variant="chip">
+            <p>
+              Untuk berbagi dalam bentuk dana, silakan kunjungi halaman Infaq Dana. Transfer
+              dilakukan melalui rekening yang tertera, lalu kirim konfirmasi.
+            </p>
+            <Link href={`/infaq-dana?kegiatan=${event.slug}`} className="btn-secondary w-full py-2.5 text-xs">
+              Lihat Infaq Dana
+            </Link>
+          </InfoHint>
+        </div>
 
         <RecapDownload slug={event.slug} eventTitle={event.title} />
 

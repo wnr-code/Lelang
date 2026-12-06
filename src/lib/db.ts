@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 15;
 
 function submissionsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -49,6 +49,8 @@ function submissionsDDL(name: string): string {
     availability TEXT NOT NULL DEFAULT '',
     message TEXT NOT NULL DEFAULT '',
     contact TEXT NOT NULL DEFAULT '',
+    public_name TEXT NOT NULL DEFAULT '',
+    show_public INTEGER NOT NULL DEFAULT 1,
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','needs_confirmation','rejected','done')),
     track_code TEXT NOT NULL UNIQUE,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -87,6 +89,46 @@ function statusLogsDDL(name: string): string {
   );`;
 }
 
+function cashAllocationsDDL(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER REFERENCES events(id) ON DELETE RESTRICT,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    allocated_on TEXT NOT NULL,
+    spent_on TEXT,
+    purpose TEXT NOT NULL DEFAULT '',
+    recipient TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'allocated' CHECK (status IN ('allocated','spent','void')),
+    void_reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`;
+}
+
+function cashReallocationsDDL(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_event_id INTEGER REFERENCES events(id) ON DELETE RESTRICT,
+    to_event_id INTEGER REFERENCES events(id) ON DELETE RESTRICT,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    reallocated_on TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    recorded_by TEXT NOT NULL DEFAULT '',
+    approved_by TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted','void')),
+    void_reason TEXT NOT NULL DEFAULT '',
+    voided_by TEXT NOT NULL DEFAULT '',
+    voided_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK (
+      (from_event_id IS NULL AND to_event_id IS NOT NULL)
+      OR (from_event_id IS NOT NULL AND to_event_id IS NULL)
+    )
+  );`;
+}
+
 function tableColumns(db: DatabaseSync, table: string): Set<string> {
   const rows = db.prepare(`PRAGMA table_info(${table})`).all() as unknown as Array<{ name: string }>;
   return new Set(rows.map((r) => r.name));
@@ -121,7 +163,49 @@ function upgrade(db: DatabaseSync) {
   addColumn(db, "items", "category", "TEXT NOT NULL DEFAULT 'barang'");
   addColumn(db, "submissions", "unit", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "submissions", "availability", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "submissions", "public_name", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "submissions", "show_public", "INTEGER NOT NULL DEFAULT 1");
   addColumn(db, "fulfillments", "received_at", "TEXT");
+  addColumn(db, "fulfillments", "public_name", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "fulfillments", "show_public", "INTEGER NOT NULL DEFAULT 1");
+  addColumn(db, "fulfillments", "cash_allocation_id", "INTEGER REFERENCES cash_allocations(id) ON DELETE SET NULL");
+  db.exec(cashAllocationsDDL("cash_allocations"));
+  db.exec(cashReallocationsDDL("cash_reallocations"));
+  addColumn(db, "cash_reallocations", "approved_by", "TEXT NOT NULL DEFAULT ''");
+  // Data lama tetap tampil seperti sebelumnya: nama yang sudah dikenal publik.
+  db.exec("UPDATE submissions SET public_name = nickname WHERE show_public = 1 AND public_name = ''");
+  db.exec("UPDATE fulfillments SET public_name = person_name WHERE show_public = 1 AND public_name = ''");
+  // Pilihan nama ikut saat pengajuan disetujui menjadi catatan pemenuhan.
+  db.exec(`CREATE TRIGGER IF NOT EXISTS trg_fulfillments_public_from_submission
+    AFTER INSERT ON fulfillments
+    FOR EACH ROW WHEN NEW.submission_id IS NOT NULL
+    BEGIN
+      UPDATE fulfillments SET
+        public_name = COALESCE((SELECT public_name FROM submissions WHERE id = NEW.submission_id), ''),
+        show_public = COALESCE((SELECT show_public FROM submissions WHERE id = NEW.submission_id), 1)
+      WHERE id = NEW.id;
+    END`);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS trg_submissions_public_sync
+    AFTER UPDATE OF public_name, show_public ON submissions
+    FOR EACH ROW
+    BEGIN
+      UPDATE fulfillments SET public_name = NEW.public_name, show_public = NEW.show_public
+      WHERE submission_id = NEW.id;
+    END`);
+  // Jangan biarkan kegiatan dengan catatan uang hilang lalu dananya berpindah
+  // menjadi "infaq umum". Koreksi dilakukan lewat pembatalan ber-alasan.
+  db.exec(`CREATE TRIGGER IF NOT EXISTS trg_events_keep_cash_donations
+    BEFORE DELETE ON events
+    FOR EACH ROW WHEN EXISTS (SELECT 1 FROM cash_donations WHERE event_id = OLD.id)
+    BEGIN
+      SELECT RAISE(ABORT, 'Kegiatan memiliki catatan Infaq Dana; arsipkan, jangan hapus.');
+    END`);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS trg_events_keep_cash_allocations
+    BEFORE DELETE ON events
+    FOR EACH ROW WHEN EXISTS (SELECT 1 FROM cash_allocations WHERE event_id = OLD.id)
+    BEGIN
+      SELECT RAISE(ABORT, 'Kegiatan memiliki catatan penggunaan dana; arsipkan, jangan hapus.');
+    END`);
   // v9: peran perangkat push + riwayat pengiriman notifikasi aktivitas.
   addColumn(db, "push_subscriptions", "role", "TEXT NOT NULL DEFAULT 'anggota'");
   addColumn(db, "notify_log", "tag", "TEXT NOT NULL DEFAULT ''");
@@ -181,6 +265,118 @@ function upgrade(db: DatabaseSync) {
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
+/** Penjaga lintas tabel dipasang setelah upgrade kolom/tabel tersedia. */
+function createIntegrityTriggers(db: DatabaseSync) {
+  db.exec(`
+  DROP TRIGGER IF EXISTS trg_cash_allocations_event_lock;
+  DROP TRIGGER IF EXISTS trg_cash_reallocations_immutable;
+  CREATE TRIGGER IF NOT EXISTS trg_fulfillments_cash_allocation_insert
+  BEFORE INSERT ON fulfillments
+  FOR EACH ROW WHEN NEW.cash_allocation_id IS NOT NULL
+  BEGIN
+    SELECT CASE WHEN NOT EXISTS (
+      SELECT 1 FROM cash_allocations a
+      JOIN items i ON i.id = NEW.item_id
+      WHERE a.id = NEW.cash_allocation_id
+        AND a.event_id = i.event_id
+        AND a.status = 'spent'
+    ) THEN RAISE(ABORT, 'Alokasi harus sudah digunakan dan berasal dari kegiatan yang sama.') END;
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_fulfillments_cash_allocation_update
+  BEFORE UPDATE OF item_id, cash_allocation_id ON fulfillments
+  FOR EACH ROW WHEN NEW.cash_allocation_id IS NOT NULL
+  BEGIN
+    SELECT CASE WHEN NOT EXISTS (
+      SELECT 1 FROM cash_allocations a
+      JOIN items i ON i.id = NEW.item_id
+      WHERE a.id = NEW.cash_allocation_id
+        AND a.event_id = i.event_id
+        AND a.status = 'spent'
+    ) THEN RAISE(ABORT, 'Alokasi harus sudah digunakan dan berasal dari kegiatan yang sama.') END;
+  END;
+  -- Cakupan uang tidak boleh dipindah manual. Koreksi lewat catatan baru
+  -- ber-alasan; infaq umum ke acara wajib memakai realokasi resmi.
+  CREATE TRIGGER IF NOT EXISTS trg_cash_donations_event_lock
+  BEFORE UPDATE OF event_id ON cash_donations
+  FOR EACH ROW WHEN NEW.event_id IS NOT OLD.event_id
+  BEGIN
+    SELECT RAISE(ABORT, 'Cakupan donasi tidak dipindah manual. Batalkan lalu buat catatan baru; gunakan realokasi untuk infaq umum.');
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_allocations_event_lock
+  BEFORE UPDATE OF event_id ON cash_allocations
+  FOR EACH ROW WHEN NEW.event_id IS NOT OLD.event_id
+  BEGIN
+    SELECT RAISE(ABORT, 'Cakupan penggunaan tidak dipindah manual. Batalkan lalu buat catatan baru; gunakan realokasi untuk infaq umum.');
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_allocations_status_lock
+  BEFORE UPDATE OF status ON cash_allocations
+  FOR EACH ROW WHEN NEW.status <> 'spent'
+    AND EXISTS (SELECT 1 FROM fulfillments WHERE cash_allocation_id = OLD.id)
+  BEGIN
+    SELECT RAISE(ABORT, 'Alokasi bertautan penerimaan barang harus tetap sudah digunakan. Lepas tautan lebih dulu.');
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_donations_no_delete
+  BEFORE DELETE ON cash_donations
+  BEGIN
+    SELECT RAISE(ABORT, 'Catatan infaq tidak dihapus. Batalkan dengan alasan agar jejak tetap ada.');
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_allocations_no_delete
+  BEFORE DELETE ON cash_allocations
+  BEGIN
+    SELECT RAISE(ABORT, 'Catatan penggunaan tidak dihapus. Batalkan dengan alasan agar jejak tetap ada.');
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_reallocations_immutable
+  BEFORE UPDATE OF from_event_id, to_event_id, amount, reallocated_on, reason, recorded_by, approved_by
+  ON cash_reallocations
+  BEGIN
+    SELECT RAISE(ABORT, 'Realokasi tidak diedit. Batalkan lalu buat catatan baru.');
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_reallocations_no_delete
+  BEFORE DELETE ON cash_reallocations
+  BEGIN
+    SELECT RAISE(ABORT, 'Realokasi tidak dihapus. Batalkan dengan alasan agar jejak tetap ada.');
+  END;
+  -- Realokasi yang sudah dibatalkan tidak boleh dihidupkan lagi diam-diam.
+  CREATE TRIGGER IF NOT EXISTS trg_cash_reallocations_no_repost
+  BEFORE UPDATE OF status ON cash_reallocations
+  FOR EACH ROW WHEN OLD.status = 'void' AND NEW.status = 'posted'
+  BEGIN
+    SELECT RAISE(ABORT, 'Realokasi yang dibatalkan tidak diaktifkan kembali. Buat catatan baru.');
+  END;
+  -- Infaq umum -> acara tidak boleh melebihi saldo umum yang benar-benar ada.
+  CREATE TRIGGER IF NOT EXISTS trg_cash_reallocations_general_source_guard
+  BEFORE INSERT ON cash_reallocations
+  FOR EACH ROW WHEN NEW.status = 'posted' AND NEW.from_event_id IS NULL
+  BEGIN
+    SELECT CASE WHEN NEW.amount > (
+      COALESCE((SELECT SUM(amount) FROM cash_donations
+                WHERE event_id IS NULL AND status = 'verified'), 0)
+      + COALESCE((SELECT SUM(CASE WHEN to_event_id IS NULL THEN amount ELSE -amount END)
+                  FROM cash_reallocations
+                  WHERE status = 'posted'
+                    AND (from_event_id IS NULL OR to_event_id IS NULL)), 0)
+      - COALESCE((SELECT SUM(amount) FROM cash_allocations
+                  WHERE event_id IS NULL AND status IN ('allocated','spent')), 0)
+    ) THEN RAISE(ABORT, 'Dana Infaq umum yang belum dialokasikan tidak cukup untuk realokasi ini.') END;
+  END;
+  -- Acara -> infaq umum hanya boleh mengembalikan bantuan umum yang belum
+  -- terpakai. Donasi khusus acara tidak boleh ikut pindah lewat realokasi.
+  CREATE TRIGGER IF NOT EXISTS trg_cash_reallocations_general_return_guard
+  BEFORE INSERT ON cash_reallocations
+  FOR EACH ROW WHEN NEW.status = 'posted' AND NEW.to_event_id IS NULL
+  BEGIN
+    SELECT CASE WHEN NEW.amount > MAX(0,
+      COALESCE((SELECT SUM(CASE WHEN from_event_id IS NULL THEN amount ELSE -amount END)
+                FROM cash_reallocations
+                WHERE status = 'posted'
+                  AND (from_event_id = NEW.from_event_id OR to_event_id = NEW.from_event_id)), 0)
+      - COALESCE((SELECT SUM(amount) FROM cash_allocations
+                  WHERE event_id = NEW.from_event_id AND status IN ('allocated','spent')), 0)
+    ) THEN RAISE(ABORT, 'Hanya bantuan Infaq umum yang belum terpakai yang dapat dikembalikan; donasi khusus acara tidak ikut pindah.') END;
+  END;
+  `);
+}
+
 function migrate(db: DatabaseSync) {
   db.exec(`
   CREATE TABLE IF NOT EXISTS events (
@@ -219,6 +415,9 @@ function migrate(db: DatabaseSync) {
     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     submission_id INTEGER REFERENCES submissions(id) ON DELETE SET NULL,
     person_name TEXT NOT NULL,
+    public_name TEXT NOT NULL DEFAULT '',
+    show_public INTEGER NOT NULL DEFAULT 1,
+    cash_allocation_id INTEGER REFERENCES cash_allocations(id) ON DELETE SET NULL,
     qty REAL,
     qty_label TEXT NOT NULL DEFAULT '',
     is_pic INTEGER NOT NULL DEFAULT 0,
@@ -329,7 +528,7 @@ function migrate(db: DatabaseSync) {
   -- fulfillments sehingga tidak mungkin ikut mengubah progres pemenuhan.
   CREATE TABLE IF NOT EXISTS cash_donations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    event_id INTEGER REFERENCES events(id) ON DELETE SET NULL,
+    event_id INTEGER REFERENCES events(id) ON DELETE RESTRICT,
     donor_name TEXT NOT NULL,
     public_name TEXT NOT NULL DEFAULT '',
     show_public INTEGER NOT NULL DEFAULT 1,
@@ -344,6 +543,23 @@ function migrate(db: DatabaseSync) {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS cash_allocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER REFERENCES events(id) ON DELETE RESTRICT,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    allocated_on TEXT NOT NULL,
+    spent_on TEXT,
+    purpose TEXT NOT NULL DEFAULT '',
+    recipient TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'allocated' CHECK (status IN ('allocated','spent','void')),
+    void_reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  ${cashReallocationsDDL("cash_reallocations")}
 
   CREATE TABLE IF NOT EXISTS rate_limits (
     key TEXT PRIMARY KEY,
@@ -361,15 +577,34 @@ function migrate(db: DatabaseSync) {
   CREATE INDEX IF NOT EXISTS idx_status_logs_entity ON status_logs(entity_type, entity_id);
   CREATE INDEX IF NOT EXISTS idx_cash_donations_event ON cash_donations(event_id);
   CREATE INDEX IF NOT EXISTS idx_cash_donations_public ON cash_donations(status, show_public, donated_on);
+  CREATE INDEX IF NOT EXISTS idx_cash_allocations_event ON cash_allocations(event_id);
+  CREATE INDEX IF NOT EXISTS idx_cash_allocations_status ON cash_allocations(status, allocated_on);
+  CREATE INDEX IF NOT EXISTS idx_cash_reallocations_from ON cash_reallocations(from_event_id, reallocated_on);
+  CREATE INDEX IF NOT EXISTS idx_cash_reallocations_to ON cash_reallocations(to_event_id, reallocated_on);
+  CREATE INDEX IF NOT EXISTS idx_cash_reallocations_status ON cash_reallocations(status, reallocated_on);
+  CREATE INDEX IF NOT EXISTS idx_fulfillments_cash_allocation ON fulfillments(cash_allocation_id);
   CREATE TRIGGER IF NOT EXISTS trg_cash_donations_updated
   AFTER UPDATE ON cash_donations
   FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
   BEGIN
     UPDATE cash_donations SET updated_at = datetime('now') WHERE id = NEW.id;
   END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_allocations_updated
+  AFTER UPDATE ON cash_allocations
+  FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+  BEGIN
+    UPDATE cash_allocations SET updated_at = datetime('now') WHERE id = NEW.id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_cash_reallocations_updated
+  AFTER UPDATE ON cash_reallocations
+  FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+  BEGIN
+    UPDATE cash_reallocations SET updated_at = datetime('now') WHERE id = NEW.id;
+  END;
   `);
 
   upgrade(db);
+  createIntegrityTriggers(db);
 
   const count = db.prepare("SELECT COUNT(*) AS c FROM events").get() as { c: number };
   if (count.c === 0) seed(db);

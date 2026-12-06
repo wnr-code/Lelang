@@ -1,7 +1,7 @@
 # Infaq Dana Manual — Terpisah dari Lelang
 
 Tanggal: 6 Desember 2026. Halaman publik: `/infaq-dana`. Halaman panitia:
-`/panitia/infaq-dana`.
+`/panitia/infaq-dana`; rekap bendahara: `/panitia/infaq-dana/rekap`.
 
 ## Tujuan
 
@@ -23,7 +23,7 @@ maupun ekspor laporan barang/tenaga.
 ## Alur manual
 
 1. Pengguna membuka **Infaq Dana** dari beranda, halaman kegiatan, atau Tentang.
-2. Pengguna menyalin rekening **BCA 0540911088 a.n. Jono Sujono**.
+2. Pengguna menyalin rekening **BCA 0540911088 a.n. Jono Sujono, Bendahara Cigatas**.
 3. Pengguna transfer sendiri melalui kanal bank, lalu konfirmasi ke WhatsApp
    **+62 853-2019-9545**. Website tidak memproses uang.
 4. Panitia memeriksa mutasi rekening. Pesan WhatsApp saja belum dianggap dana
@@ -35,15 +35,31 @@ maupun ekspor laporan barang/tenaga.
    yang memang diisi untuk publik. Nama kosong menjadi **Hamba Allah**; bila
    `show_public` mati, catatan tidak tampil.
 7. Salah catat memakai **Batalkan** (`status='void'`), bukan hapus. Catatan tetap
-   ada untuk jejak pembukuan dan dapat dipulihkan.
+   ada untuk jejak pembukuan dan dapat dipulihkan. Alasan pembatalan sebelumnya
+   tidak dihapus ketika catatan diaktifkan kembali.
 
 ## Jika uang dipakai membeli barang
 
-Catat penggunaannya pada catatan internal Infaq Dana, lalu catat barang yang
-benar-benar diterima di **Barang & Patungan**. Jangan memasukkan nominal ke
-pengajuan barang/tenaga dan jangan menghitung uang serta barang sebagai dua
-penerimaan. Dengan demikian penerimaan barang tetap terlihat, sementara sumber
-dananya terdokumentasi di buku Infaq Dana.
+Catat penggunaannya di **Rekap Bendahara** (`cash_allocations`), lalu catat barang
+yang benar-benar diterima di **Barang & Patungan**. Pada formulir penerimaan,
+pilih alokasi yang sudah berstatus `spent` pada kegiatan yang sama. Tautan ini
+hanya metadata; nominal tidak disalin ke `fulfillments`. Bila salah menautkan,
+gunakan **Lepas dana** beserta alasan sebelum status alokasi diubah/dibatalkan.
+
+Empat catatan tetap berjalan sendiri:
+
+1. `cash_donations` = uang masuk yang sudah cocok dengan rekening.
+2. `cash_reallocations` = perpindahan daya guna saldo infaq umum dan acara;
+   bukan donasi baru dan bukan pengeluaran. Pada acara tujuan disebut
+   **Penerimaan realokasi** dan wajib mencatat pencatat serta penyetuju.
+3. `cash_allocations` = uang disisihkan/digunakan; bukan penerimaan baru.
+4. `fulfillments` = barang/tenaga yang benar-benar diterima.
+
+Jangan memasukkan nominal ke pengajuan barang/tenaga dan jangan menghitung uang
+serta barang sebagai dua penerimaan. Cakupan donasi/alokasi tidak dipindah
+manual dengan mengubah `event_id`: batalkan dengan alasan lalu buat catatan baru;
+infaq umum ke acara wajib melalui realokasi resmi. Rincian alur, koreksi, dan
+saldo per acara ada di [Rekap Bendahara](REKAP-BENDAHARA.md).
 
 ## Privasi & keamanan
 
@@ -59,10 +75,16 @@ dananya terdokumentasi di buku Infaq Dana.
 
 ## Berkas terkait
 
-- Skema SQLite: `src/lib/db.ts` (versi 10)
-- Migrasi Supabase: `supabase/migrations/20261206_infaq_dana_manual.sql`
+- Skema SQLite: `src/lib/db.ts` (versi 15)
+- Migrasi Supabase: `supabase/migrations/20261206_infaq_dana_manual.sql`,
+  `supabase/migrations/20261206_rekap_bendahara_multi_acara.sql`,
+  `supabase/migrations/20261206_realokasi_infaq.sql`,
+  `supabase/migrations/20261206_zz_kunci_cakupan_dana.sql`, dan
+  `supabase/migrations/20261206_zzz_audit_jejak_dan_batas_realokasi.sql`
 - Konstanta & validasi: `src/lib/infaq-dana.ts`
 - Kueri aman: `src/lib/queries.ts`
 - Aksi manual: `src/lib/actions.ts`
 - UI publik: `src/app/infaq-dana/page.tsx`
 - UI panitia: `src/app/panitia/infaq-dana/page.tsx`
+- Rekap & penggunaan: `src/app/panitia/infaq-dana/rekap/page.tsx`
+- Filosofi: [Hikam Lelang Kebaikan](HIKAM-LELANG-KEBAIKAN.md)

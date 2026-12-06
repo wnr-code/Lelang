@@ -12,6 +12,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import type { ItemWithStatus } from "@/lib/types";
 import { reportActionError } from "@/lib/action-error";
 import { saveReceipt } from "@/lib/receipts";
+import { PublicNameChoice } from "@/components/public-name-choice";
 
 export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: { item: ItemWithStatus; eventSlug: string; panitiaWa?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -99,6 +100,8 @@ export function HelpForm({ item, eventSlug, panitiaWa = "", compact = false }: {
                 <label className="label" htmlFor={`nickname-${item.id}`}>Nama panggilan (Ikhwan/Akhwat)</label>
                 <input id={`nickname-${item.id}`} name="nickname" required maxLength={80} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="Nama Ikhwan/Akhwat" className="input" />
               </div>
+
+              <PublicNameChoice compact />
 
               {isTenaga ? (
                 <>

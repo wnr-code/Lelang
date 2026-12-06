@@ -4,7 +4,22 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import crypto from "node:crypto";
 import { createSession, destroySession, isPanitia, newTrackCode, newProposalCode, slugify, verifyPassword } from "./auth";
-import { getEventById, getItemById, getItemsWithStatus, getPanitiaWa, surplusExists, announcementExists, getProposalById, getCashDonationById } from "./queries";
+import {
+  getEventById,
+  getItemById,
+  getItemsWithStatus,
+  getPanitiaWa,
+  surplusExists,
+  announcementExists,
+  getProposalById,
+  getCashDonationById,
+  getCashAllocationById,
+  getCashAllocationReceipts,
+  getCashAllocations,
+  getCashDonations,
+  getCashReallocations,
+  getCashReallocationById,
+} from "./queries";
 import { checkSpam, bumpRate } from "./spam";
 import { parseTargetQty as parseQty, guessUnit } from "./qty";
 import { fmtQty } from "./item-status";
@@ -40,7 +55,14 @@ import {
   sbCreateCashDonation,
   sbUpdateCashDonation,
   sbSetCashDonationStatus,
+  sbCreateCashAllocation,
+  sbUpdateCashAllocation,
+  sbSetCashAllocationStatus,
+  sbCreateCashReallocation,
+  sbVoidCashReallocation,
+  sbUnlinkCashAllocation,
   type CashDonationInput,
+  type CashAllocationInput,
 } from "./supabase-actions";
 import { isWorkerd } from "./storage";
 import { SUBMISSION_DECISIONS, SURPLUS_DECISION_LABEL } from "./types";
@@ -52,6 +74,14 @@ import { parseFulfillmentEdit, parseSubmissionEdit, describeEdit, fulfillmentCha
 import { updateFulfillmentConsistent, updateSubmissionConsistent, getFulfillmentById, getSubmissionById, getItemEvent } from "./donor-mutations";
 import { decisionToAction } from "./submission-flow";
 import { isDateOnly, parseRupiah } from "./infaq-dana";
+import { wibToday } from "./infaq-dana";
+import { summarizeCashRecap } from "./cash-recap";
+import {
+  parsePublicVisibility,
+  publicNotificationName,
+  publicVisibilityFields,
+  publicVisibilityOf,
+} from "./public-name";
 
 export type ActionResult = {
   ok: true;
@@ -121,6 +151,8 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
   const contact = String(formData.get("contact") || "").trim().slice(0, 80);
   const unit = String(formData.get("unit") || "").trim().slice(0, 30);
   const availability = String(formData.get("availability") || "").trim().slice(0, 150);
+  const visibility = parsePublicVisibility(formData.get("public_visibility"));
+  const { publicName, showPublic } = publicVisibilityFields(visibility, nickname);
 
   if (!nickname) return fail("Nama panggilan wajib diisi.");
   if (!contact) return fail("Nomor WhatsApp wajib diisi agar panitia bisa follow up.");
@@ -154,12 +186,24 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
   if (!spam.ok) return fail(spam.error);
 
   if (isSupabaseConfigured()) {
-    const r = await sbSubmitHelp({ eventId: item.event_id, itemId, nickname, qty, label, message, contact, unit: finalUnit, availability });
+    const r = await sbSubmitHelp({
+      eventId: item.event_id,
+      itemId,
+      nickname,
+      qty,
+      label,
+      message,
+      contact,
+      unit: finalUnit,
+      availability,
+      publicName,
+      showPublic,
+    });
     if (r.ok && r.id) {
       await bumpRate(spam.key);
       await logStatus("submission", r.id, "pending", "Pengajuan infaq dikirim anggota.", "anggota");
       await notifyActivity("bid", {
-        nickname,
+        nickname: publicNotificationName(visibility, nickname),
         itemName: item.name,
         qtyLabel: label,
         eventSlug: event.slug,
@@ -178,16 +222,17 @@ export async function submitHelpAction(_prev: unknown, formData: FormData): Prom
   while (db.prepare("SELECT 1 FROM submissions WHERE track_code = ?").get(code)) code = newTrackCode();
   const res = db
     .prepare(
-      `INSERT INTO submissions (event_id,item_id,nickname,qty,qty_label,unit,availability,message,contact,status,track_code)
-       VALUES (?,?,?,?,?,?,?,?,?,'pending',?)`
+      `INSERT INTO submissions
+       (event_id,item_id,nickname,public_name,show_public,qty,qty_label,unit,availability,message,contact,status,track_code)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?)`
     )
-    .run(item.event_id, itemId, nickname, qty, label, finalUnit, availability, message, contact, code);
+    .run(item.event_id, itemId, nickname, publicName, showPublic ? 1 : 0, qty, label, finalUnit, availability, message, contact, code);
 
   const newId = Number(res.lastInsertRowid);
   await bumpRate(spam.key);
   await logStatus("submission", newId, "pending", "Pengajuan infaq dikirim anggota.", "anggota");
   await notifyActivity("bid", {
-    nickname,
+    nickname: publicNotificationName(visibility, nickname),
     itemName: item.name,
     qtyLabel: label,
     eventSlug: event.slug,
@@ -613,6 +658,16 @@ export async function deleteEventAction(id: number): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   if (!validId(id)) return fail("Kegiatan tidak valid. Muat ulang halaman lalu coba lagi.");
   if (!(await getEventById(id))) return fail("Kegiatan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
+  // Catatan uang adalah buku bendahara. Jangan biarkan terhapus atau berpindah
+  // menjadi infaq umum hanya karena kegiatannya dihapus. Arsipkan saja.
+  const [donations, allocations, reallocations] = await Promise.all([
+    getCashDonations(id),
+    getCashAllocations(id),
+    getCashReallocations(id),
+  ]);
+  if (donations.length > 0 || allocations.length > 0 || reallocations.length > 0) {
+    return fail("Kegiatan memiliki catatan Infaq Dana. Arsipkan kegiatan, jangan hapus buku bendahara.");
+  }
   if (isSupabaseConfigured()) {
     const r = await sbDeleteEvent(id);
     revalidateAll();
@@ -762,7 +817,10 @@ export async function decideSubmissionAction(id: number, decision: SubmissionSta
         const item = await getItemById(sub.item_id);
         const ev = await getEventById(sub.event_id);
         await notifyActivity("approved", {
-          nickname: sub.nickname,
+          nickname: publicNotificationName(
+            publicVisibilityOf(sub.show_public, sub.public_name),
+            sub.nickname
+          ),
           itemName: item?.name || "kebutuhan",
           qtyLabel: sub.qty_label || "",
           eventSlug: ev?.slug,
@@ -842,18 +900,81 @@ export async function addFulfillmentAction(_prev: unknown, formData: FormData): 
     return fail("Isi jumlah lebih dari 0, atau tulis keterangan jumlah (mis. 2 karung).");
   }
   const label = qtyLabel || (qty != null ? `${qty}${item.unit ? " " + item.unit : ""}` : "");
+  const visibility = parsePublicVisibility(formData.get("public_visibility") ?? "named");
+  const publicRaw = String(formData.get("public_name") || "").trim().slice(0, 120);
+  const { publicName, showPublic } = publicVisibilityFields(visibility, publicRaw || personName);
+
+  // Barang hasil pembelian Infaq Dana: uangnya tetap di buku alokasi, hanya
+  // penerimaan fisiknya yang ditautkan. Alokasi wajib satu kegiatan dengan item.
+  const allocationRaw = String(formData.get("cash_allocation_id") || "").trim();
+  let cashAllocationId: number | null = null;
+  if (allocationRaw) {
+    cashAllocationId = Number(allocationRaw);
+    if (!validId(cashAllocationId)) return fail("Alokasi dana tidak valid.");
+    const allocation = await getCashAllocationById(cashAllocationId);
+    if (!allocation) return fail("Alokasi dana tidak ditemukan. Muat ulang halaman.");
+    if (allocation.status === "void") return fail("Alokasi dana sudah dibatalkan.");
+    if (allocation.status !== "spent") return fail("Tandai alokasi sudah digunakan sebelum menautkan penerimaan barang.");
+    if (allocation.event_id == null || Number(allocation.event_id) !== Number(item.event_id)) {
+      return fail("Alokasi dana harus berasal dari kegiatan yang sama dengan kebutuhan ini.");
+    }
+  }
 
   if (isSupabaseConfigured()) {
-    const r = await sbAddFulfillment({ itemId, personName, qty, label, note });
+    const r = await sbAddFulfillment({ itemId, personName, qty, label, note, cashAllocationId, publicName, showPublic });
     revalidateAll();
     return r;
   }
 
   const { getDb } = await loadSqliteDb();
-  getDb().prepare("INSERT INTO fulfillments (item_id,person_name,qty,qty_label,note) VALUES (?,?,?,?,?)")
-    .run(itemId, personName, qty, label, note);
+  getDb().prepare("INSERT INTO fulfillments (item_id,person_name,public_name,show_public,qty,qty_label,note,cash_allocation_id) VALUES (?,?,?,?,?,?,?,?)")
+    .run(itemId, personName, publicName, showPublic ? 1 : 0, qty, label, note, cashAllocationId);
   revalidateAll();
   return ok("Data barang ditambahkan.");
+}
+
+/**
+ * Melepas metadata alokasi dari penerimaan barang. Nominal tidak pernah ada di
+ * fulfillment, jadi pelepasan ini tidak mengubah saldo. Setelah tautan lepas,
+ * alokasi boleh dikembalikan ke `allocated` atau dibatalkan dengan alasan.
+ */
+export async function unlinkCashAllocationAction(
+  fulfillmentId: number,
+  reason: string
+): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(fulfillmentId)) return fail("Catatan penerimaan tidak valid.");
+  const cleanReason = String(reason || "").trim().slice(0, 300);
+  if (!cleanReason) return fail("Alasan pelepasan tautan wajib diisi.");
+  const fulfillment = await getFulfillmentById(fulfillmentId);
+  if (!fulfillment) return fail("Catatan penerimaan sudah tidak ada. Muat ulang halaman.");
+  if (fulfillment.cash_allocation_id == null) {
+    return fail("Penerimaan ini tidak sedang menautkan alokasi dana.");
+  }
+  const allocationId = fulfillment.cash_allocation_id;
+
+  if (isSupabaseConfigured()) {
+    const r = await sbUnlinkCashAllocation(fulfillmentId);
+    if (!r.ok) return r;
+  } else {
+    const { getDb } = await loadSqliteDb();
+    getDb()
+      .prepare("UPDATE fulfillments SET cash_allocation_id=NULL WHERE id=? AND cash_allocation_id IS NOT NULL")
+      .run(fulfillmentId);
+  }
+
+  // Pelepasan adalah bagian dari jejak pemeriksaan: status uang tidak berubah,
+  // tetapi siapa/alasan tautan dibuka tetap tercatat pada riwayat penerimaan.
+  await logStatus(
+    "fulfillment",
+    fulfillmentId,
+    "tautan-infaq-dilepas",
+    `Alokasi #${allocationId} dilepas: ${cleanReason}`,
+    "panitia"
+  );
+  revalidateCashAllocation();
+  revalidateAll();
+  return ok("Tautan alokasi dilepas. Status penggunaan dana kini dapat diperbaiki.", { id: allocationId });
 }
 
 /**
@@ -1230,11 +1351,22 @@ async function readCashDonationForm(formData: FormData): Promise<CashDonationFor
     if (!event) return { ok: false, error: "Kegiatan tidak ditemukan. Muat ulang halaman." };
   }
 
-  const showPublic = String(formData.get("show_public") || "") === "1";
   const publicRaw = String(formData.get("public_name") || "").trim().slice(0, 120);
-  // Nama asli rekening tidak otomatis dipublikasikan. Bila panitia memilih
-  // tampil namun mengosongkan nama, gunakan sebutan netral.
-  const publicName = showPublic ? publicRaw || "Hamba Allah" : publicRaw;
+  // Form baru memakai tiga pilihan yang sama dengan bantuan barang/tenaga.
+  // Dukungan show_public lama dipertahankan untuk kompatibilitas.
+  const visibilityRaw = formData.get("public_visibility");
+  let showPublic: boolean;
+  let publicName: string;
+  if (visibilityRaw != null) {
+    const fields = publicVisibilityFields(parsePublicVisibility(visibilityRaw), publicRaw);
+    showPublic = fields.showPublic;
+    publicName = fields.publicName;
+  } else {
+    showPublic = String(formData.get("show_public") || "") === "1";
+    // Nama asli rekening tidak otomatis dipublikasikan. Bila panitia memilih
+    // tampil namun mengosongkan nama, gunakan sebutan netral.
+    publicName = showPublic ? publicRaw || "Hamba Allah" : publicRaw;
+  }
 
   return {
     ok: true,
@@ -1256,6 +1388,7 @@ async function readCashDonationForm(formData: FormData): Promise<CashDonationFor
 function revalidateCashDonation(eventSlug = "") {
   revalidatePath("/infaq-dana");
   revalidatePath("/panitia/infaq-dana");
+  revalidatePath("/panitia/infaq-dana/rekap");
   if (eventSlug) revalidatePath(`/kegiatan/${eventSlug}`);
   revalidateAll();
 }
@@ -1305,6 +1438,11 @@ export async function updateCashDonationAction(_prev: unknown, formData: FormDat
   const parsed = await readCashDonationForm(formData);
   if (!parsed.ok) return fail(parsed.error);
   const p = parsed.value;
+  if (p.eventId !== existing.event_id) {
+    return fail(
+      "Cakupan donasi tidak dipindah manual. Batalkan catatan dengan alasan lalu buat catatan baru yang cocok dengan mutasi; infaq umum ke acara harus melalui realokasi resmi."
+    );
+  }
 
   if (isSupabaseConfigured()) {
     const r = await sbUpdateCashDonation({ ...p, id });
@@ -1363,6 +1501,7 @@ export async function restoreCashDonationAction(id: number): Promise<ActionResul
   if (!validId(id)) return fail("Catatan infaq dana tidak valid.");
   const existing = await getCashDonationById(id);
   if (!existing) return fail("Catatan infaq dana sudah tidak ada. Muat ulang halaman.");
+  if (existing.status !== "void") return fail("Catatan ini tidak sedang dibatalkan.");
 
   if (isSupabaseConfigured()) {
     const r = await sbSetCashDonationStatus(id, "verified", "");
@@ -1371,11 +1510,362 @@ export async function restoreCashDonationAction(id: number): Promise<ActionResul
   }
 
   const { getDb } = await loadSqliteDb();
+  // Status diaktifkan kembali, tetapi alasan pembatalan sebelumnya tetap
+  // disimpan sebagai riwayat pemeriksaan.
   getDb()
-    .prepare("UPDATE cash_donations SET status='verified', void_reason='', updated_at=datetime('now') WHERE id=?")
+    .prepare("UPDATE cash_donations SET status='verified', updated_at=datetime('now') WHERE id=? AND status='void'")
     .run(id);
   revalidateCashDonation();
-  return ok("Catatan diaktifkan kembali.", { id });
+  return ok("Catatan diaktifkan kembali. Riwayat pembatalan tetap tersimpan.", { id });
+}
+
+// ---------- Panitia: penggunaan/alokasi Infaq Dana ----------
+
+type CashAllocationFormResult =
+  | { ok: true; value: CashAllocationInput }
+  | { ok: false; error: string };
+
+/**
+ * Buku uang keluar. Status `allocated` baru menyisihkan dana; `spent` berarti
+ * uang sudah digunakan. Penerimaan barang tidak dibuat di sini — panitia
+ * menautkannya dari Barang & Patungan agar tidak ada penerimaan ganda.
+ */
+async function readCashAllocationForm(formData: FormData): Promise<CashAllocationFormResult> {
+  const amount = parseRupiah(formData.get("amount"));
+  if (amount == null) {
+    return { ok: false, error: "Nominal tidak valid. Tulis rupiah bulat, mis. 150000 atau 1.500.000." };
+  }
+  const purpose = String(formData.get("purpose") || "").trim().slice(0, 180);
+  if (!purpose) return { ok: false, error: "Keperluan penggunaan dana wajib diisi." };
+
+  const allocatedOn = String(formData.get("allocated_on") || "").trim();
+  if (!isDateOnly(allocatedOn)) return { ok: false, error: "Tanggal alokasi tidak valid." };
+
+  const status: "allocated" | "spent" = String(formData.get("status") || "") === "spent" ? "spent" : "allocated";
+  let spentOn: string | null = null;
+  if (status === "spent") {
+    const raw = String(formData.get("spent_on") || "").trim();
+    spentOn = raw || allocatedOn;
+    if (!isDateOnly(spentOn)) return { ok: false, error: "Tanggal penggunaan tidak valid." };
+  }
+
+  const eventRaw = String(formData.get("event_id") || "").trim();
+  let eventId: number | null = null;
+  if (eventRaw) {
+    eventId = Number(eventRaw);
+    if (!validId(eventId)) return { ok: false, error: "Kegiatan tidak valid." };
+    const event = await getEventById(eventId);
+    if (!event) return { ok: false, error: "Kegiatan tidak ditemukan. Muat ulang halaman." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      eventId,
+      amount,
+      allocatedOn,
+      spentOn,
+      purpose,
+      recipient: String(formData.get("recipient") || "").trim().slice(0, 120),
+      note: String(formData.get("note") || "").trim().slice(0, 1500),
+      status,
+    },
+  };
+}
+
+function revalidateCashAllocation(eventSlug = "") {
+  revalidatePath("/panitia/infaq-dana");
+  revalidatePath("/panitia/infaq-dana/rekap");
+  revalidatePath("/panitia/barang");
+  if (eventSlug) revalidatePath(`/kegiatan/${eventSlug}`);
+  revalidateAll();
+}
+
+export async function createCashAllocationAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const parsed = await readCashAllocationForm(formData);
+  if (!parsed.ok) return fail(parsed.error);
+  const p = parsed.value;
+
+  if (isSupabaseConfigured()) {
+    const r = await sbCreateCashAllocation(p);
+    if (r.ok) revalidateCashAllocation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  const res = getDb()
+    .prepare(
+      `INSERT INTO cash_allocations
+       (event_id, amount, allocated_on, spent_on, purpose, recipient, note, status)
+       VALUES (?,?,?,?,?,?,?,?)`
+    )
+    .run(p.eventId, p.amount, p.allocatedOn, p.spentOn, p.purpose, p.recipient, p.note, p.status);
+  const id = Number(res.lastInsertRowid);
+  revalidateCashAllocation();
+  return ok("Penggunaan dana tercatat.", { id });
+}
+
+export async function updateCashAllocationAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const id = Number(formData.get("id"));
+  if (!validId(id)) return fail("Catatan penggunaan dana tidak valid.");
+  const existing = await getCashAllocationById(id);
+  if (!existing) return fail("Catatan penggunaan dana sudah tidak ada. Muat ulang halaman.");
+  if (existing.status === "void") {
+    return fail("Catatan yang dibatalkan harus diaktifkan lagi lewat tombol Aktifkan lagi, bukan disunting langsung.");
+  }
+  const parsed = await readCashAllocationForm(formData);
+  if (!parsed.ok) return fail(parsed.error);
+  const p = parsed.value;
+
+  const linked = (await getCashAllocationReceipts()).some((r) => r.allocation_id === id);
+  if (existing.event_id !== p.eventId) {
+    return fail(
+      linked
+        ? "Alokasi sudah menautkan penerimaan barang dan cakupannya tidak dapat dipindah. Lepas tautan di Barang & Patungan lebih dulu."
+        : "Cakupan penggunaan tidak dipindah manual. Batalkan dengan alasan lalu buat catatan baru; infaq umum ke acara harus melalui realokasi resmi."
+    );
+  }
+  // Tautan penerimaan barang juga mengunci keadaan "sudah digunakan".
+  if (linked && p.status !== "spent") {
+    return fail("Alokasi sudah menautkan penerimaan barang. Biarkan berstatus sudah digunakan atau lepas tautannya lebih dulu.");
+  }
+
+  if (isSupabaseConfigured()) {
+    const r = await sbUpdateCashAllocation({ ...p, id });
+    if (r.ok) revalidateCashAllocation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  getDb()
+    .prepare(
+      `UPDATE cash_allocations SET
+         event_id=?, amount=?, allocated_on=?, spent_on=?, purpose=?, recipient=?, note=?, status=?, updated_at=datetime('now')
+       WHERE id=?`
+    )
+    .run(p.eventId, p.amount, p.allocatedOn, p.spentOn, p.purpose, p.recipient, p.note, p.status, id);
+  revalidateCashAllocation();
+  return ok("Catatan penggunaan dana diperbarui.", { id });
+}
+
+export async function setCashAllocationStatusAction(
+  id: number,
+  status: "allocated" | "spent" | "void",
+  reason = "",
+  spentOn = ""
+): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Catatan penggunaan dana tidak valid.");
+  const existing = await getCashAllocationById(id);
+  if (!existing) return fail("Catatan penggunaan dana sudah tidak ada. Muat ulang halaman.");
+  if (!["allocated", "spent", "void"].includes(status)) return fail("Status penggunaan dana tidak valid.");
+  if (existing.status === "void" && status === "void") {
+    return fail("Catatan penggunaan dana ini sudah dibatalkan.");
+  }
+  if (existing.status === "void" && status !== "allocated") {
+    return fail("Aktifkan dulu sebagai alokasi sebelum menandai penggunaan dana.");
+  }
+  if (status !== "spent") {
+    const linked = (await getCashAllocationReceipts()).some((r) => r.allocation_id === id);
+    if (linked) {
+      return fail("Alokasi sudah menautkan penerimaan barang. Lepas tautannya dulu sebelum mengubah status dari sudah digunakan.");
+    }
+  }
+  const cleanReason = String(reason || "").trim().slice(0, 300) || "Dibatalkan oleh panitia.";
+  let cleanSpentOn: string | null = null;
+  if (status === "spent") {
+    cleanSpentOn = String(spentOn || "").trim() || existing.spent_on || wibToday();
+    if (!isDateOnly(cleanSpentOn)) return fail("Tanggal penggunaan tidak valid.");
+  }
+
+  if (isSupabaseConfigured()) {
+    const r = await sbSetCashAllocationStatus(id, status, {
+      reason: cleanReason,
+      spentOn: cleanSpentOn,
+    });
+    if (r.ok) revalidateCashAllocation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  const db = getDb();
+  if (status === "void") {
+    db.prepare(
+      `UPDATE cash_allocations SET
+         status='void', spent_on=NULL, void_reason=?, updated_at=datetime('now')
+       WHERE id=?`
+    ).run(cleanReason, id);
+  } else if (status === "spent") {
+    // Alasan pembatalan sebelumnya tidak dihapus: tetap menjadi riwayat.
+    db.prepare(
+      `UPDATE cash_allocations SET
+         status='spent', spent_on=?, updated_at=datetime('now')
+       WHERE id=?`
+    ).run(cleanSpentOn, id);
+  } else {
+    db.prepare(
+      `UPDATE cash_allocations SET
+         status='allocated', spent_on=NULL, updated_at=datetime('now')
+       WHERE id=?`
+    ).run(id);
+  }
+  revalidateCashAllocation();
+  return ok(
+    status === "void"
+      ? "Penggunaan dana dibatalkan dan tidak dihitung lagi."
+      : status === "spent"
+        ? "Dana ditandai sudah digunakan."
+        : existing.status === "void"
+          ? "Catatan diaktifkan kembali sebagai alokasi. Riwayat pembatalan tetap tersimpan."
+          : "Dana dikembalikan menjadi alokasi.",
+    { id }
+  );
+}
+
+// ---------- Panitia: realokasi resmi Infaq umum <-> acara ----------
+
+type CashReallocationFormResult =
+  | { ok: true; value: { fromEventId: number | null; toEventId: number | null; amount: number; reallocatedOn: string; reason: string; recordedBy: string; approvedBy: string } }
+  | { ok: false; error: string };
+
+/**
+ * Realokasi hanya antara infaq umum dan SATU acara. Tidak mengubah donasi,
+ * tidak menjadi penerimaan baru, dan tidak bisa dilakukan acara ke acara.
+ */
+async function readCashReallocationForm(formData: FormData): Promise<CashReallocationFormResult> {
+  const amount = parseRupiah(formData.get("amount"));
+  if (amount == null) {
+    return { ok: false, error: "Nominal tidak valid. Tulis rupiah bulat, mis. 150000 atau 1.500.000." };
+  }
+  const reallocatedOn = String(formData.get("reallocated_on") || "").trim();
+  if (!isDateOnly(reallocatedOn)) return { ok: false, error: "Tanggal realokasi tidak valid." };
+
+  const eventId = Number(String(formData.get("event_id") || "").trim());
+  if (!validId(eventId)) return { ok: false, error: "Pilih acara untuk realokasi." };
+  const event = await getEventById(eventId);
+  if (!event) return { ok: false, error: "Acara tidak ditemukan. Muat ulang halaman." };
+
+  const direction = String(formData.get("direction") || "to_event");
+  if (direction !== "to_event" && direction !== "to_general") {
+    return { ok: false, error: "Arah realokasi tidak valid." };
+  }
+  const reason = String(formData.get("reason") || "").trim().slice(0, 300);
+  if (!reason) return { ok: false, error: "Alasan realokasi wajib diisi agar dapat dipertanggungjawabkan." };
+  const recordedBy = String(formData.get("recorded_by") || "").trim().slice(0, 120);
+  if (!recordedBy) return { ok: false, error: "Nama pencatat wajib diisi." };
+  const approvedBy = String(formData.get("approved_by") || "").trim().slice(0, 120);
+  if (!approvedBy) return { ok: false, error: "Nama penyetuju realokasi wajib diisi." };
+
+  return {
+    ok: true,
+    value: {
+      fromEventId: direction === "to_event" ? null : eventId,
+      toEventId: direction === "to_event" ? eventId : null,
+      amount,
+      reallocatedOn,
+      reason,
+      recordedBy,
+      approvedBy,
+    },
+  };
+}
+
+function revalidateCashReallocation() {
+  revalidatePath("/panitia/infaq-dana");
+  revalidatePath("/panitia/infaq-dana/rekap");
+  revalidateAll();
+}
+
+export async function createCashReallocationAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const parsed = await readCashReallocationForm(formData);
+  if (!parsed.ok) return fail(parsed.error);
+  const p = parsed.value;
+  // Realokasi memindahkan dana yang benar-benar tersedia, bukan dana yang
+  // sudah disisihkan untuk penggunaan. Pemeriksaan ini menjaga saldo sumber
+  // tidak menjadi negatif karena salah nominal.
+  const sourceScope = p.fromEventId == null ? "general" : p.fromEventId;
+  const [sourceDonations, sourceAllocations, sourceReallocations] = await Promise.all([
+    getCashDonations(p.fromEventId),
+    getCashAllocations(p.fromEventId),
+    getCashReallocations(p.fromEventId),
+  ]);
+  const source = summarizeCashRecap(
+    sourceDonations,
+    sourceAllocations,
+    sourceReallocations,
+    sourceScope
+  );
+  if (p.amount > source.unallocatedBalance) {
+    return fail("Dana yang belum dialokasikan pada cakupan sumber tidak cukup untuk realokasi ini.");
+  }
+  if (p.toEventId === null && p.amount > source.returnableGeneralSupportTotal) {
+    return fail(
+      "Pengembalian ke Infaq umum hanya boleh berasal dari bantuan Infaq umum yang belum terpakai. " +
+      "Donasi yang sejak awal dikhususkan untuk acara tidak dapat dipindahkan tanpa persetujuan donatur."
+    );
+  }
+
+  if (isSupabaseConfigured()) {
+    const r = await sbCreateCashReallocation(p);
+    if (r.ok) revalidateCashReallocation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  const res = getDb()
+    .prepare(
+      `INSERT INTO cash_reallocations
+       (from_event_id, to_event_id, amount, reallocated_on, reason, recorded_by, approved_by, status)
+       VALUES (?,?,?,?,?,?,?, 'posted')`
+    )
+    .run(
+      p.fromEventId,
+      p.toEventId,
+      p.amount,
+      p.reallocatedOn,
+      p.reason,
+      p.recordedBy,
+      p.approvedBy
+    );
+  const id = Number(res.lastInsertRowid);
+  revalidateCashReallocation();
+  return ok("Realokasi dana tercatat.", { id });
+}
+
+export async function voidCashReallocationAction(
+  id: number,
+  reason: string,
+  actor: string
+): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Catatan realokasi tidak valid.");
+  const existing = await getCashReallocationById(id);
+  if (!existing) return fail("Catatan realokasi sudah tidak ada. Muat ulang halaman.");
+  if (existing.status === "void") return fail("Realokasi ini sudah dibatalkan.");
+  const cleanReason = String(reason || "").trim().slice(0, 300);
+  const cleanActor = String(actor || "").trim().slice(0, 120);
+  if (!cleanReason) return fail("Alasan pembatalan wajib diisi.");
+  if (!cleanActor) return fail("Nama pembatal wajib diisi.");
+
+  if (isSupabaseConfigured()) {
+    const r = await sbVoidCashReallocation(id, cleanReason, cleanActor);
+    if (r.ok) revalidateCashReallocation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  getDb()
+    .prepare(
+      `UPDATE cash_reallocations SET
+         status='void', void_reason=?, voided_by=?, voided_at=datetime('now'), updated_at=datetime('now')
+       WHERE id=? AND status='posted'`
+    )
+    .run(cleanReason, cleanActor, id);
+  revalidateCashReallocation();
+  return ok("Realokasi dibatalkan dan tidak dihitung lagi.", { id });
 }
 
 function photoActionError(e: unknown): ActionResult {

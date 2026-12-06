@@ -5,6 +5,7 @@ import { getSupabase, throwIfError, TABLES, PHOTO_BUCKET } from "./supabase";
 import { newTrackCode, newProposalCode, slugify } from "./auth";
 import { mapPhoto } from "./mappers";
 import { parseTargetQty as parseQty } from "./qty";
+import { wibToday } from "./infaq-dana";
 
 type Res = { ok: true; message?: string; code?: string; id?: number } | { ok: false; error: string };
 const ok = (message?: string, extra?: { code?: string; id?: number }): Res => ({ ok: true, message, ...extra });
@@ -26,6 +27,8 @@ export async function sbSubmitHelp(p: {
   contact: string;
   unit: string;
   availability: string;
+  publicName: string;
+  showPublic: boolean;
 }): Promise<Res> {
   const sb = getSupabase();
   let code = newTrackCode();
@@ -47,6 +50,8 @@ export async function sbSubmitHelp(p: {
       availability: p.availability,
       message: p.message,
       contact: p.contact,
+      public_name: p.publicName,
+      show_public: p.showPublic,
       status: "pending",
       track_code: code,
     })
@@ -209,6 +214,9 @@ export async function sbAddFulfillment(p: {
   qty: number | null;
   label: string;
   note: string;
+  cashAllocationId?: number | null;
+  publicName: string;
+  showPublic: boolean;
 }): Promise<Res> {
   const { error } = await getSupabase().from(TABLES.fulfillments).insert({
     item_id: p.itemId,
@@ -216,12 +224,28 @@ export async function sbAddFulfillment(p: {
     qty: p.qty,
     qty_label: p.label,
     note: p.note,
+    cash_allocation_id: p.cashAllocationId ?? null,
+    public_name: p.publicName,
+    show_public: p.showPublic,
   });
   throwIfError(error, "addFulfillment");
   return ok("Data barang ditambahkan.");
 }
 
-/** Catat jumlah nyata pada satu penyerahan (lihat setFulfillmentQtyAction). */
+/** Lepas metadata alokasi dari penerimaan barang; nominal tidak ikut berpindah. */
+export async function sbUnlinkCashAllocation(fulfillmentId: number): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.fulfillments)
+    .update({ cash_allocation_id: null })
+    .eq("id", fulfillmentId)
+    .not("cash_allocation_id", "is", null)
+    .select("id");
+  throwIfError(error, "unlinkCashAllocation");
+  if (!data || data.length === 0) {
+    return fail("Tautan alokasi sudah dilepas atau catatan penerimaan tidak ditemukan.");
+  }
+  return ok("Tautan alokasi dilepas.");
+}
 export async function sbSetFulfillmentQty(id: number, qty: number): Promise<Res> {
   const sb = getSupabase();
   const { data, error } = await sb.from(TABLES.fulfillments).update({ qty }).eq("id", id).select("id");
@@ -582,16 +606,164 @@ export async function sbSetCashDonationStatus(
   status: "verified" | "void",
   reason: string
 ): Promise<Res> {
-  const { data, error } = await getSupabase()
+  const patch: Record<string, unknown> = {
+    status,
+    updated_at: nowISO(),
+  };
+  // Alasan pembatalan adalah riwayat. Saat diaktifkan kembali, alasan lama
+  // tidak dihapus agar pemeriksaan tetap dapat menelusuri koreksi.
+  if (status === "void") patch.void_reason = reason;
+  let query = getSupabase()
     .from(TABLES.cash_donations)
+    .update(patch)
+    .eq("id", id);
+  if (status === "verified") query = query.eq("status", "void");
+  const { data, error } = await query.select("id");
+  throwIfError(error, "setCashDonationStatus");
+  if (!data || data.length === 0) {
+    return fail(status === "void" ? "Catatan infaq dana sudah tidak ada." : "Catatan tidak sedang dibatalkan.");
+  }
+  return ok(status === "void" ? "Catatan dibatalkan dan tidak dihitung lagi." : "Catatan diaktifkan kembali. Riwayat pembatalan tetap tersimpan.", { id });
+}
+
+// ---------- Infaq Dana: penggunaan/alokasi uang keluar ----------
+
+export type CashAllocationInput = {
+  eventId: number | null;
+  amount: number;
+  allocatedOn: string;
+  spentOn: string | null;
+  purpose: string;
+  recipient: string;
+  note: string;
+  status: "allocated" | "spent";
+};
+
+export async function sbCreateCashAllocation(p: CashAllocationInput): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_allocations)
+    .insert({
+      event_id: p.eventId,
+      amount: p.amount,
+      allocated_on: p.allocatedOn,
+      spent_on: p.status === "spent" ? p.spentOn : null,
+      purpose: p.purpose,
+      recipient: p.recipient,
+      note: p.note,
+      status: p.status,
+    })
+    .select("id")
+    .single();
+  throwIfError(error, "createCashAllocation");
+  return ok("Penggunaan dana tercatat.", { id: Number(data!.id) });
+}
+
+export async function sbUpdateCashAllocation(p: CashAllocationInput & { id: number }): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_allocations)
     .update({
-      status,
-      void_reason: status === "void" ? reason : "",
+      event_id: p.eventId,
+      amount: p.amount,
+      allocated_on: p.allocatedOn,
+      spent_on: p.status === "spent" ? p.spentOn : null,
+      purpose: p.purpose,
+      recipient: p.recipient,
+      note: p.note,
+      status: p.status,
+      updated_at: nowISO(),
+    })
+    .eq("id", p.id)
+    .select("id");
+  throwIfError(error, "updateCashAllocation");
+  if (!data || data.length === 0) return fail("Catatan penggunaan dana sudah tidak ada. Muat ulang halaman.");
+  return ok("Catatan penggunaan dana diperbarui.", { id: p.id });
+}
+
+export async function sbSetCashAllocationStatus(
+  id: number,
+  status: "allocated" | "spent" | "void",
+  options: { reason?: string; spentOn?: string | null } = {}
+): Promise<Res> {
+  const patch: Record<string, unknown> = {
+    status,
+    updated_at: nowISO(),
+  };
+  if (status === "void") {
+    patch.void_reason = options.reason ?? "Dibatalkan oleh panitia.";
+    // Tanggal pemakaian lama tidak lagi relevan setelah catatan dibatalkan.
+    // Samakan dengan jalur SQLite agar void tidak tampak seperti uang keluar.
+    patch.spent_on = null;
+  } else {
+    // Jangan kosongkan void_reason: alasan pembatalan lama adalah riwayat.
+    if (status === "spent") patch.spent_on = options.spentOn ?? wibToday();
+    if (status === "allocated") patch.spent_on = null;
+  }
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_allocations)
+    .update(patch)
+    .eq("id", id)
+    .select("id");
+  throwIfError(error, "setCashAllocationStatus");
+  if (!data || data.length === 0) return fail("Catatan penggunaan dana sudah tidak ada. Muat ulang halaman.");
+  return ok(
+    status === "void"
+      ? "Penggunaan dana dibatalkan dan tidak dihitung lagi."
+      : status === "spent"
+        ? "Dana ditandai sudah digunakan."
+        : "Catatan diaktifkan kembali sebagai alokasi. Riwayat pembatalan tetap tersimpan.",
+    { id }
+  );
+}
+
+// ---------- Infaq Dana: realokasi resmi umum <-> acara ----------
+
+export type CashReallocationInput = {
+  fromEventId: number | null;
+  toEventId: number | null;
+  amount: number;
+  reallocatedOn: string;
+  reason: string;
+  recordedBy: string;
+  approvedBy: string;
+};
+
+export async function sbCreateCashReallocation(p: CashReallocationInput): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_reallocations)
+    .insert({
+      from_event_id: p.fromEventId,
+      to_event_id: p.toEventId,
+      amount: p.amount,
+      reallocated_on: p.reallocatedOn,
+      reason: p.reason,
+      recorded_by: p.recordedBy,
+      approved_by: p.approvedBy,
+      status: "posted",
+    })
+    .select("id")
+    .single();
+  throwIfError(error, "createCashReallocation");
+  return ok("Realokasi dana tercatat.", { id: Number(data!.id) });
+}
+
+export async function sbVoidCashReallocation(
+  id: number,
+  reason: string,
+  actor: string
+): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_reallocations)
+    .update({
+      status: "void",
+      void_reason: reason,
+      voided_by: actor,
+      voided_at: nowISO(),
       updated_at: nowISO(),
     })
     .eq("id", id)
+    .eq("status", "posted")
     .select("id");
-  throwIfError(error, "setCashDonationStatus");
-  if (!data || data.length === 0) return fail("Catatan infaq dana sudah tidak ada. Muat ulang halaman.");
-  return ok(status === "void" ? "Catatan dibatalkan dan tidak dihitung lagi." : "Catatan diaktifkan kembali.", { id });
+  throwIfError(error, "voidCashReallocation");
+  if (!data || data.length === 0) return fail("Realokasi sudah dibatalkan atau tidak ditemukan.");
+  return ok("Realokasi dibatalkan dan tidak dihitung lagi.", { id });
 }

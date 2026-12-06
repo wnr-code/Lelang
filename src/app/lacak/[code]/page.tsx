@@ -97,7 +97,7 @@ function SubmissionBody({ sub }: { sub: NonNullable<Awaited<ReturnType<typeof ge
             </p>
           )}
           <p className="mt-2 text-xs text-emerald-700">
-            Kesediaanmu tercatat, namun belum dihitung sebagai barang diterima sampai panitia memverifikasi penyerahan.
+            Kesediaanmu tercatat, namun belum dihitung sebagai barang diterima sampai panitia memastikan penyerahannya.
           </p>
         </div>
       )}
@@ -113,7 +113,7 @@ function SubmissionBody({ sub }: { sub: NonNullable<Awaited<ReturnType<typeof ge
             <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Selesai — bantuanmu sudah diterima
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-emerald-800">
-            Panitia sudah memverifikasi penerimaan bantuanmu. Jazakumullahu khairan atas kebaikan yang dititipkan.
+            Panitia sudah memastikan bantuanmu diterima. Jazakumullahu khairan atas kebaikan yang dititipkan.
           </p>
           {sub.decision_note && <p className="mt-1.5 text-xs italic text-emerald-700">“{sub.decision_note}”</p>}
         </div>

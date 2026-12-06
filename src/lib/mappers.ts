@@ -13,6 +13,8 @@ import type {
   AnnouncementRow,
   CashDonationRow,
   CashDonationStatus,
+  CashAllocationRow,
+  CashReallocationRow,
 } from "./types";
 
 /** timestamptz ISO ("2026-11-27T10:00:00+00:00") -> "2026-11-27 10:00:00" (UTC). */
@@ -82,6 +84,8 @@ export function mapSubmission(r: Raw): SubmissionRow {
     availability: String(r.availability ?? ""),
     message: String(r.message ?? ""),
     contact: String(r.contact ?? ""),
+    public_name: String(r.public_name ?? ""),
+    show_public: r.show_public == null ? 1 : b(r.show_public),
     status: r.status as SubmissionRow["status"],
     track_code: String(r.track_code),
     created_at: normTs(r.created_at) ?? "",
@@ -96,6 +100,9 @@ export function mapFulfillment(r: Raw): FulfillmentRow {
     item_id: Number(r.item_id),
     submission_id: r.submission_id == null ? null : Number(r.submission_id),
     person_name: String(r.person_name),
+    public_name: String(r.public_name ?? ""),
+    show_public: r.show_public == null ? 1 : b(r.show_public),
+    cash_allocation_id: r.cash_allocation_id == null ? null : Number(r.cash_allocation_id),
     qty: r.qty == null ? null : Number(r.qty),
     qty_label: String(r.qty_label ?? ""),
     is_pic: b(r.is_pic),
@@ -183,6 +190,42 @@ export function mapCashDonation(r: Raw): CashDonationRow {
     note: String(r.note ?? ""),
     status: (r.status === "void" ? "void" : "verified") as CashDonationStatus,
     void_reason: String(r.void_reason ?? ""),
+    created_at: normTs(r.created_at) ?? "",
+    updated_at: normTs(r.updated_at) ?? "",
+  };
+}
+
+export function mapCashAllocation(r: Raw): CashAllocationRow {
+  return {
+    id: Number(r.id),
+    event_id: r.event_id == null ? null : Number(r.event_id),
+    amount: Number(r.amount ?? 0),
+    allocated_on: normDate(r.allocated_on) ?? "",
+    spent_on: normDate(r.spent_on),
+    purpose: String(r.purpose ?? ""),
+    recipient: String(r.recipient ?? ""),
+    note: String(r.note ?? ""),
+    status: (r.status === "spent" || r.status === "void" ? r.status : "allocated") as CashAllocationRow["status"],
+    void_reason: String(r.void_reason ?? ""),
+    created_at: normTs(r.created_at) ?? "",
+    updated_at: normTs(r.updated_at) ?? "",
+  };
+}
+
+export function mapCashReallocation(r: Raw): CashReallocationRow {
+  return {
+    id: Number(r.id),
+    from_event_id: r.from_event_id == null ? null : Number(r.from_event_id),
+    to_event_id: r.to_event_id == null ? null : Number(r.to_event_id),
+    amount: Number(r.amount ?? 0),
+    reallocated_on: normDate(r.reallocated_on) ?? "",
+    reason: String(r.reason ?? ""),
+    recorded_by: String(r.recorded_by ?? ""),
+    approved_by: String(r.approved_by ?? ""),
+    status: r.status === "void" ? "void" : "posted",
+    void_reason: String(r.void_reason ?? ""),
+    voided_by: String(r.voided_by ?? ""),
+    voided_at: normTs(r.voided_at),
     created_at: normTs(r.created_at) ?? "",
     updated_at: normTs(r.updated_at) ?? "",
   };

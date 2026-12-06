@@ -10,7 +10,7 @@ Papan gotong royong digital untuk komunitas Cigatas — bukan marketplace, bukan
 | --- | --- |
 | Anggota | Tanpa login, identitas cukup nama panggilan |
 | Panitia | Login kata sandi (cookie sesi tertanda tangan HMAC) |
-| Uang | Tidak ada nominal uang — semua bantuan berbentuk barang/kesediaan |
+| Uang | Lelang tanpa nominal; Infaq Dana terpisah melalui transfer manual dan rekap bendahara |
 | Keputusan | Anggota mengajukan, panitia yang menetapkan penerima & penanggung jawab |
 | Kegiatan | Setiap kegiatan punya link sendiri (`/kegiatan/<slug>`) untuk dibagikan ke WhatsApp |
 | Sisa barang | Dicatat dengan keputusan (disimpan/ditukar/dijual/didonasikan/dll), riwayat permanen |
@@ -26,12 +26,13 @@ Papan gotong royong digital untuk komunitas Cigatas — bukan marketplace, bukan
 4. Cek status di `/lacak/<kode>` — menunggu / disetujui / ditolak, lengkap dengan catatan panitia.
 5. Jika disetujui dan ditetapkan sebagai penanggung jawab, informasi itu tampil di halaman lacak.
 
-## Dashboard Panitia — 4 Menu
+## Dashboard Panitia — Menu Utama
 
 1. **Kelola Kegiatan** — buat acara (draft → aktif → selesai/arsip), susun daftar kebutuhan, salin link publik.
 2. **Pengajuan Anggota** — setujui/tolak dengan catatan; persetujuan otomatis mencatat kesediaan.
 3. **Barang & Penanggung Jawab** — tandai barang diterima, tetapkan PJ per item, tambah bantuan manual.
 4. **Laporan & Sisa Barang** — rekap pemenuhan, catat sisa/kelebihan barang + keputusan + hasil, upload dokumentasi foto.
+5. **Infaq Dana & Rekap Bendahara** — pencocokan transfer, saldo per acara/infaq umum, realokasi resmi, dan penggunaan dana terpisah dari lelang. Tampilan semua kegiatan tidak memakai saldo operasional gabungan.
 
 ## Teknologi
 
@@ -82,7 +83,7 @@ Di menu **Laporan & Sisa Barang**, panel **Unduh Laporan** menyediakan:
 ```bash
 npm run icons      # regenerasi ikon PWA dari SVG
 npm run db:reset   # hapus database (seed ulang otomatis)
-npm test           # uji logika bisnis server actions + ekspor (54 pemeriksaan, tanpa browser)
+npm test           # uji logika bisnis server actions + ekspor (1.400+ pemeriksaan)
 ```
 
 > `npm test` menjalankan kode action asli di Node dengan mock `next/headers`, `next/cache`,
@@ -105,9 +106,11 @@ npm run deploy                     # build OpenNext + deploy ke worker `lelang`
 
 Target: worker `lelang.appwnr.workers.dev` + domain `lelang.cgs.my.id`. Alternatif otomatis:
 Cloudflare **Workers Builds** (hubungkan repo GitHub, build `npx opennextjs-cloudflare build`,
-deploy `npx wrangler deploy`). Skema + seed Supabase dan bucket `photos` sudah diterapkan ke
-proyek asli. Preview sandbox memakai SQLite karena jaringan sandbox terbatas. Catatan ukuran
-bundle & paket Cloudflare ada di `DEPLOYMENT.md` §6.
+deploy `npx wrangler deploy`). Skema awal + seed Supabase dan bucket `photos` sudah diterapkan
+ke proyek asli; migrasi Infaq Dana terbaru tetap harus diterapkan dan diverifikasi terpisah.
+Jangan menganggap draf lokal sudah live sebelum migrasi dan deployment selesai. Preview sandbox
+memakai SQLite karena jaringan sandbox terbatas. Catatan ukuran bundle & paket Cloudflare ada
+di `DEPLOYMENT.md` §6.
 
 ## Struktur
 

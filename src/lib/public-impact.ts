@@ -31,7 +31,12 @@ export function tallyPublicImpact(events: number, items: ItemWithStatus[]): Publ
   let received = 0;
   for (const it of items) {
     received += it.received_count;
-    for (const d of it.donors ?? []) orang.add(d.name.trim().toLowerCase());
+    for (const d of it.donors ?? []) orang.add(d.person_key || d.name.trim().toLowerCase());
+    // Kontribusi tanpa nama tetap dihitung sekali per orang lintas kebutuhan.
+    const hiddenKeys = it.hidden_person_keys?.length
+      ? it.hidden_person_keys
+      : Array.from({ length: it.hidden_donor_count ?? 0 }, (_, i) => `hidden:${it.id}:${i}`);
+    for (const key of hiddenKeys) orang.add(key);
   }
   return {
     events,

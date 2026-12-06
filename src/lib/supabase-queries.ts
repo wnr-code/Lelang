@@ -11,10 +11,13 @@ import {
   mapProposal,
   mapAnnouncement,
   mapCashDonation,
+  mapCashAllocation,
+  mapCashReallocation,
   normTs,
 } from "./mappers";
-import { computeItemsWithStatus } from "./item-status";
+import { computeItemsWithStatus, type ComputeItemsOptions } from "./item-status";
 import { tallyPublicImpact, type PublicImpact } from "./public-impact";
+import { publicContributorKey } from "./privacy";
 import type {
   EventRow,
   ItemRow,
@@ -28,6 +31,9 @@ import type {
   ItemProposalRow,
   AnnouncementRow,
   CashDonationRow,
+  CashAllocationRow,
+  CashAllocationReceipt,
+  CashReallocationRow,
   PublicCashDonation,
 } from "./types";
 
@@ -103,7 +109,10 @@ export async function sbGetItemById(id: number): Promise<ItemRow | undefined> {
   return data ? mapItem(data) : undefined;
 }
 
-export async function sbGetItemsWithStatus(eventId: number): Promise<ItemWithStatus[]> {
+export async function sbGetItemsWithStatus(
+  eventId: number,
+  options: ComputeItemsOptions = {}
+): Promise<ItemWithStatus[]> {
   const sb = getSupabase();
   const { data: itemData, error: itemErr } = await sb
     .from(TABLES.items)
@@ -124,7 +133,7 @@ export async function sbGetItemsWithStatus(eventId: number): Promise<ItemWithSta
   throwIfError(subErr, "getItemsWithStatus(submissions)");
   const fulfillments = (fulData ?? []).map(mapFulfillment);
   const submissions = (subData ?? []).map(mapSubmission);
-  return computeItemsWithStatus(items, fulfillments, submissions);
+  return computeItemsWithStatus(items, fulfillments, submissions, options);
 }
 
 /**
@@ -159,7 +168,12 @@ export async function sbGetPublicImpact(): Promise<PublicImpact> {
 
   return tallyPublicImpact(
     eventIds.length,
-    computeItemsWithStatus(items, (fulRes.data ?? []).map(mapFulfillment), (subRes.data ?? []).map(mapSubmission))
+    computeItemsWithStatus(
+      items,
+      (fulRes.data ?? []).map(mapFulfillment),
+      (subRes.data ?? []).map(mapSubmission),
+      { audience: "public", contributorKey: publicContributorKey }
+    )
   );
 }
 
@@ -474,9 +488,10 @@ export async function sbGetLatestAnnouncement(): Promise<AnnouncementRow | null>
 
 // ---------- Infaq Dana manual (terpisah dari lelang) ----------
 
-export async function sbGetCashDonations(eventId?: number): Promise<CashDonationRow[]> {
+export async function sbGetCashDonations(eventId?: number | null): Promise<CashDonationRow[]> {
   let q = getSupabase().from(TABLES.cash_donations).select("*");
-  if (eventId) q = q.eq("event_id", eventId);
+  if (eventId === null) q = q.is("event_id", null);
+  else if (eventId) q = q.eq("event_id", eventId);
   const { data, error } = await q
     .order("donated_on", { ascending: false })
     .order("id", { ascending: false });
@@ -518,4 +533,80 @@ export async function sbGetPublicCashDonations(
     donated_on: String(r.donated_on ?? ""),
     purpose: String(r.purpose ?? ""),
   }));
+}
+
+// ---------- Infaq Dana: penggunaan/alokasi uang keluar ----------
+
+export async function sbGetCashAllocations(eventId?: number | null): Promise<CashAllocationRow[]> {
+  let q = getSupabase().from(TABLES.cash_allocations).select("*");
+  if (eventId === null) q = q.is("event_id", null);
+  else if (eventId) q = q.eq("event_id", eventId);
+  const { data, error } = await q
+    .order("allocated_on", { ascending: false })
+    .order("id", { ascending: false });
+  throwIfError(error, "getCashAllocations");
+  return (data ?? []).map(mapCashAllocation);
+}
+
+export async function sbGetCashAllocationById(id: number): Promise<CashAllocationRow | undefined> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_allocations)
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  throwIfError(error, "getCashAllocationById");
+  return data ? mapCashAllocation(data) : undefined;
+}
+
+/** Tautan penerimaan barang hasil pembelian; nominal tidak ikut dibaca. */
+export async function sbGetCashAllocationReceipts(eventId?: number | null): Promise<CashAllocationReceipt[]> {
+  let q = getSupabase()
+    .from(TABLES.fulfillments)
+    .select("id, cash_allocation_id, person_name, qty_label, received, received_at, items!inner(id, event_id, name), cash_allocations!inner(event_id)")
+    .not("cash_allocation_id", "is", null);
+  if (eventId === null) q = q.is("cash_allocations.event_id", null);
+  else if (eventId) q = q.eq("items.event_id", eventId);
+  const { data, error } = await q.order("id", { ascending: true });
+  throwIfError(error, "getCashAllocationReceipts");
+  return ((data ?? []) as Raw[]).map((r) => {
+    const item = (r.items ?? {}) as Raw;
+    return {
+      allocation_id: Number(r.cash_allocation_id),
+      fulfillment_id: Number(r.id),
+      event_id: Number(item.event_id ?? 0),
+      item_id: Number(item.id ?? 0),
+      item_name: String(item.name ?? ""),
+      person_name: String(r.person_name ?? ""),
+      qty_label: String(r.qty_label ?? ""),
+      received: r.received ? 1 : 0,
+      received_at: normTs(r.received_at),
+    };
+  });
+}
+
+// ---------- Infaq Dana: realokasi umum <-> acara ----------
+
+/**
+ * `undefined` = semua, `null` = yang menyentuh infaq umum,
+ * angka = yang menyentuh satu kegiatan (sebagai sumber atau tujuan).
+ */
+export async function sbGetCashReallocations(eventId?: number | null): Promise<CashReallocationRow[]> {
+  let q = getSupabase().from(TABLES.cash_reallocations).select("*");
+  if (eventId === null) q = q.or("from_event_id.is.null,to_event_id.is.null");
+  else if (eventId) q = q.or(`from_event_id.eq.${eventId},to_event_id.eq.${eventId}`);
+  const { data, error } = await q
+    .order("reallocated_on", { ascending: false })
+    .order("id", { ascending: false });
+  throwIfError(error, "getCashReallocations");
+  return (data ?? []).map(mapCashReallocation);
+}
+
+export async function sbGetCashReallocationById(id: number): Promise<CashReallocationRow | undefined> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_reallocations)
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  throwIfError(error, "getCashReallocationById");
+  return data ? mapCashReallocation(data) : undefined;
 }

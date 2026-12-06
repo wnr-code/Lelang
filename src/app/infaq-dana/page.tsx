@@ -15,6 +15,7 @@ import { PublicHeader } from "@/components/public-header";
 import { PublicFooter } from "@/components/ui";
 import { CopyAccountButton } from "@/components/infaq-copy-account";
 import { InfaqSeparationNote } from "@/components/infaq-dana-link";
+import { InfoHint } from "@/components/info-hint";
 import { getEventBySlug, getPublicCashDonations } from "@/lib/queries";
 import {
   INFAQ_BANK_ACCOUNT,
@@ -105,64 +106,97 @@ export default async function InfaqDanaPage({
         </section>
 
         <section className="mt-5">
-          <h2 className="mb-3 text-[15px] font-extrabold text-ink">Cara Infaq Dana</h2>
-          <ol className="card space-y-3.5 px-5 py-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-[15px] font-extrabold text-ink">Cara Infaq Dana</h2>
+            <InfoHint title="Catatan Infaq Dana" label="Penting" variant="chip">
+              <p>
+                Konfirmasi WhatsApp belum berarti uang sudah diterima. Pengurus lebih dahulu
+                mencocokkan transfer dengan rekening.
+              </p>
+              <p>
+                Nama dapat ditampilkan setelah infaq diterima dan sesuai izin Anda. Jumlah infaq
+                tidak ditampilkan.
+              </p>
+            </InfoHint>
+          </div>
+          <ol className="space-y-2">
             {[
-              ["Transfer sesuai kemampuan", `Kirim ke ${INFAQ_BANK_NAME} ${INFAQ_BANK_ACCOUNT} a.n. ${INFAQ_BANK_HOLDER}. Transfer dilakukan langsung melalui bank, bukan melalui website.`],
-              ["Kirim konfirmasi", `Hubungi WhatsApp ${INFAQ_CONFIRM_WA_DISPLAY}. Sertakan nama dan tanggal transfer; bukti transfer boleh disertakan.`],
-              ["Dana sudah masuk", "Pengurus memeriksa rekening dan memastikan dana sudah masuk. Konfirmasi WhatsApp saja belum berarti dana diterima."],
-              ["Terima kasih disampaikan", "Setelah dana diterima, nama Anda dapat tampil di halaman ini jika Anda izinkan. Saat konfirmasi, sampaikan apakah nama Anda boleh ditampilkan. Jumlah infaq tidak ditampilkan."],
-            ].map(([title, desc], i) => (
-              <li key={title} className="flex items-start gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">
+              {
+                title: "Transfer sesuai kemampuan",
+                desc: `Kirim ke ${INFAQ_BANK_NAME} ${INFAQ_BANK_ACCOUNT} a.n. ${INFAQ_BANK_HOLDER}. Transfer dilakukan langsung melalui bank, bukan melalui website.`,
+              },
+              {
+                title: "Kirim konfirmasi",
+                desc: `Hubungi WhatsApp ${INFAQ_CONFIRM_WA_DISPLAY}. Sertakan nama dan tanggal transfer; bukti transfer boleh disertakan.`,
+              },
+              {
+                title: "Dana sudah masuk",
+                desc: "Pengurus memeriksa rekening dan memastikan dana sudah masuk. Konfirmasi WhatsApp saja belum berarti dana diterima.",
+              },
+              {
+                title: "Terima kasih disampaikan",
+                desc: "Setelah dana diterima, nama Anda dapat tampil di halaman ini jika Anda izinkan. Saat konfirmasi, pilih tampilkan nama, tampil sebagai Hamba Allah, atau tidak menampilkan nama. Jumlah infaq tidak ditampilkan.",
+              },
+            ].map(({ title, desc }, i) => (
+              <li key={title} className="card flex items-center gap-3 px-4 py-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">
                   {i + 1}
                 </span>
-                <span>
-                  <span className="block text-[13px] font-extrabold text-ink">{title}</span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-stone-500">{desc}</span>
-                </span>
+                <span className="min-w-0 flex-1 text-[13px] font-extrabold text-ink">{title}</span>
+                <InfoHint title={title}>{desc}</InfoHint>
               </li>
             ))}
           </ol>
         </section>
 
         <section className="mt-5 grid gap-2.5 sm:grid-cols-2">
-          <div className="card flex items-start gap-3 px-4 py-4">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-            <div>
-              <p className="text-[13px] font-extrabold text-ink">Nama boleh tampil, jumlah infaq tidak</p>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-stone-500">
-                Kami hanya mencantumkan nama yang Anda izinkan. Jumlah infaq dan nama rekening pengirim tidak ditampilkan.
+          <div className="card flex items-center gap-3 px-4 py-3.5">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-700" />
+            <p className="min-w-0 flex-1 text-[13px] font-extrabold text-ink">Nama boleh tampil, jumlah infaq tidak</p>
+            <InfoHint title="Nama dan Jumlah Infaq">
+              <p>
+                Kami hanya mencantumkan nama yang Anda izinkan: nama Anda, Hamba Allah, atau
+                tanpa nama. Jumlah infaq dan nama rekening pengirim tidak ditampilkan.
               </p>
-            </div>
+              <p>Tidak ada urutan berdasarkan jumlah pemberian.</p>
+            </InfoHint>
           </div>
-          <div className="card flex items-start gap-3 px-4 py-4">
-            <ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-            <div>
-              <p className="text-[13px] font-extrabold text-ink">Mudah &amp; langsung</p>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-stone-500">
-                Anda transfer langsung melalui bank, lalu kirim konfirmasi. Tidak ada pembayaran melalui website.
+          <div className="card flex items-center gap-3 px-4 py-3.5">
+            <ClipboardCheck className="h-5 w-5 shrink-0 text-emerald-700" />
+            <p className="min-w-0 flex-1 text-[13px] font-extrabold text-ink">Mudah &amp; langsung</p>
+            <InfoHint title="Transfer Langsung">
+              <p>
+                Anda transfer langsung melalui bank, lalu kirim konfirmasi. Tidak ada pembayaran
+                melalui website.
               </p>
-            </div>
+            </InfoHint>
           </div>
         </section>
 
         <section className="mt-7">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-ink">
-              <Users className="h-4 w-4 text-emerald-700" /> Terima Kasih, Orang Baik
-            </h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-ink">
+                <Users className="h-4 w-4 text-emerald-700" /> Terima Kasih, Orang Baik
+              </h2>
+              <InfoHint title="Tentang Ucapan Terima Kasih">
+                <p>
+                  {event ? `Khusus ${event.title}. ` : ""}
+                  Nama ditampilkan setelah infaq diterima dan jika Anda berkenan. Jumlah infaq
+                  tidak ditampilkan.
+                </p>
+                <p>
+                  Anda dapat memilih tampil dengan nama, tampil sebagai Hamba Allah, atau tidak
+                  menampilkan nama.
+                </p>
+              </InfoHint>
+            </div>
             {event && (
               <Link href="/infaq-dana" className="text-[12px] font-bold text-emerald-700">
                 Semua kegiatan
               </Link>
             )}
           </div>
-          <p className="mb-3 text-[11.5px] leading-relaxed text-stone-400">
-            {event ? `Khusus ${event.title}. ` : ""}
-            Terima kasih kepada para dermawan yang telah berbagi. Nama ditampilkan setelah infaq
-            diterima dan jika Anda berkenan. Jumlah infaq tidak ditampilkan.
-          </p>
 
           {donations.length === 0 ? (
             <div className="card flex flex-col items-center gap-2 px-6 py-9 text-center">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Users, PackageCheck, HandHeart, CalendarCheck, ChevronRight } from "lucide-react";
 import type { PublicImpact } from "@/lib/public-impact";
+import { InfoHint } from "./info-hint";
 
 /**
  * Angka kebaikan bersama di beranda publik.
@@ -23,7 +24,20 @@ export function PublicImpactStrip({ impact, recapHref }: { impact: PublicImpact;
   return (
     <section className="mt-7 px-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-extrabold text-ink">Kebaikan Bersama</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-[15px] font-extrabold text-ink">Kebaikan Bersama</h2>
+          <InfoHint title="Tentang Angka Kebaikan Bersama">
+            <p>
+              Angka ini dihitung dari bantuan barang dan tenaga yang sudah diterima untuk{" "}
+              <b>{impact.items} kebutuhan</b>. Satu orang yang membantu beberapa kebutuhan tetap
+              dihitung satu orang.
+            </p>
+            <p>
+              Angka ini bukan jumlah uang dan bukan peringkat orang yang paling banyak memberi.
+              Infaq Dana tersedia di halaman tersendiri.
+            </p>
+          </InfoHint>
+        </div>
         <Link href={recapHref} className="inline-flex items-center gap-0.5 text-[12px] font-bold text-emerald-700">
           Lihat rekap <ChevronRight className="h-3.5 w-3.5" />
         </Link>
@@ -39,11 +53,6 @@ export function PublicImpactStrip({ impact, recapHref }: { impact: PublicImpact;
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
-        Dihitung dari bantuan barang dan tenaga yang sudah diterima untuk {impact.items} kebutuhan.
-        Satu orang yang membantu beberapa kebutuhan tetap dihitung satu orang. Infaq Dana tersedia
-        di halaman tersendiri.
-      </p>
     </section>
   );
 }
