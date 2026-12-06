@@ -15,6 +15,9 @@ import { ShareBanner } from "@/components/share-banner";
 import { PublicImpactStrip } from "@/components/public-impact";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
 import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
+import { HikmahCard, HikamPrinciples } from "@/components/hikmah-card";
+import { hikmahForDate } from "@/lib/hikam";
+import { InfoHint } from "@/components/info-hint";
 
 export const dynamic = "force-dynamic";
 
@@ -169,6 +172,37 @@ export default async function HomePage() {
 
         {/* ---------- Angka kebaikan bersama (dulu hanya di dasbor panitia) ---------- */}
         <PublicImpactStrip impact={impact} recapHref={recapHref} />
+
+        {/* ---------- Ruh aplikasi: Ilmu Hikam, tanpa peringkat kebaikan ---------- */}
+        <section className="mt-7 px-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-[15px] font-extrabold text-ink">Ruh Lelang Kebaikan</h2>
+                <InfoHint title="Tentang Ruh Lelang Kebaikan">
+                  <p>
+                    Pesan hikmah berganti setiap hari sebagai pengingat, bukan untuk membanggakan
+                    diri. Lima prinsipnya menjadi cara mengelola kegiatan: ikhlas, tawadhu,
+                    ta’awun, syukur, dan amanah.
+                  </p>
+                  <p>
+                    Pengingat Cigatas ini terinspirasi Ilmu Hikam, bukan kutipan kitab dan bukan
+                    atas nama ulama tertentu. Nama konsep <b>Lelang Kebaikan Bersama</b> juga
+                    berbeda dari angka <b>Kebaikan Bersama</b> di beranda.
+                  </p>
+                </InfoHint>
+              </div>
+              <p className="mt-0.5 text-[11.5px] text-stone-400">Bukan prestasi, bukan tempat mencari pengakuan.</p>
+            </div>
+            <Link href="/tentang#hikam" className="inline-flex shrink-0 items-center gap-0.5 text-[12px] font-bold text-emerald-700">
+              Pelajari <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <HikmahCard message={hikmahForDate()} />
+          <div className="mt-2.5">
+            <HikamPrinciples compact />
+          </div>
+        </section>
 
         {/* ---------- Menu Utama ---------- */}
         <section className="mt-7 px-4">

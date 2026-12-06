@@ -33,6 +33,7 @@ import {
 import { unitConflict } from "./qty";
 import { formatWIBDate, formatWIBDateTime, wibDateKey } from "./event-time";
 import { publicRecapUrl } from "./site";
+import { HIDDEN_PUBLIC_NAME, publicDisplayName } from "./public-name";
 import { REPORT_LOGO_PNG_BASE64, REPORT_LOGO_WIDTH, REPORT_LOGO_HEIGHT } from "./report-logo";
 
 export type ExportScope = ReportScope;
@@ -209,13 +210,17 @@ export function wrapLines(text: string, maxW: number, measure: (s: string) => nu
   return lines.length ? lines : [""];
 }
 
-export async function buildExportData(eventId: number, scope: ExportScope): Promise<ExportData | null> {
+export async function buildExportData(
+  eventId: number,
+  scope: ExportScope,
+  audience: "internal" | "public" = "internal"
+): Promise<ExportData | null> {
   const event = await getEventById(eventId);
   if (!event) return null;
   // Foto tidak ikut ke dokumen: gambarnya tidak dicetak dan tautannya hanya
   // menambah panjang berkas. Dokumentasi tetap utuh di halaman rekap web.
   const [items, fulfillments, surplus, submissions] = await Promise.all([
-    getItemsWithStatus(eventId),
+    getItemsWithStatus(eventId, audience),
     getFulfillmentsForEvent(eventId),
     getSurplus(eventId),
     getSubmissions(eventId),
@@ -275,7 +280,11 @@ export async function buildExportData(eventId: number, scope: ExportScope): Prom
       return {
         no: idx + 1,
         item: it?.name ?? `#${f.item_id}`,
-        name: f.person_name,
+        // Rekap publik memakai nama yang diizinkan. Yang memilih tanpa nama
+        // tetap tercatat sebagai "Tanpa nama" tanpa membuka identitasnya.
+        name: audience === "public"
+          ? publicDisplayName(f.show_public, f.public_name) || HIDDEN_PUBLIC_NAME
+          : f.person_name,
         qty: fulfillmentQtyLabel(f, it?.unit ?? ""),
         status: f.received ? "Diterima" : "Menunggu penyerahan",
         receivedAt: f.received ? formatWIBDate(f.received_at ?? f.created_at, true) : "—",
@@ -350,7 +359,9 @@ export async function buildAdminExportData(eventId: number, scope: ExportScope):
 export async function buildPublicExportData(slug: string, scope: ExportScope): Promise<ExportData | null> {
   const event = await getEventBySlug(slug);
   if (!event || event.status === "draft") return null;
-  const data = await buildExportData(event.id, scope);
+  // Dokumen publik wajib memakai penyaring nama yang sama dengan halaman web:
+  // nama asli, nomor WA, dan nominal tidak boleh ikut ke PDF/Excel anggota.
+  const data = await buildExportData(event.id, scope, "public");
   if (!data) return null;
   return { ...data, variant: "public" };
 }
@@ -758,7 +769,7 @@ export async function generatePdf(data: ExportData): Promise<Buffer> {
     main,
     data.rows.map((r) => [String(r.no), r.name, r.target, r.submitted, r.approved, r.donors, r.collected, r.deliveries, r.remaining, r.status, r.receivedAt, r.pic]),
     {
-      empty: "Tidak ada kebutuhan pada cakupan ini.",
+      empty: isPublic ? "Tidak ada kebutuhan pada pilihan ini." : "Tidak ada kebutuhan pada cakupan ini.",
       color: (row, ci) => (ci === 9 ? statusColor(row[9]) : ci === 6 && row[6].includes("tanpa angka") ? rose : undefined),
     }
   );

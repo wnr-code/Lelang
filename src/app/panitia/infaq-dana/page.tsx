@@ -4,6 +4,7 @@ import { isPanitia } from "@/lib/auth";
 import { getAllEvents, getCashDonations, getCashDonationSummary } from "@/lib/queries";
 import { CashDonationManager } from "@/components/panitia-cash-donations";
 import { wibToday } from "@/lib/infaq-dana";
+import { cashScopeEventId, parseCashScope } from "@/lib/cash-recap";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Infaq Dana — Panitia" };
@@ -15,12 +16,13 @@ export default async function PanitiaInfaqDanaPage({
 }) {
   if (!(await isPanitia())) redirect("/panitia/login");
   const sp = await searchParams;
-  const requested = Number(sp.event);
-  const selectedEventId = Number.isInteger(requested) && requested > 0 ? requested : null;
+  const scope = parseCashScope(sp.event);
+  const scopeEventId = cashScopeEventId(scope);
+  const selectedEventId = typeof scope === "number" ? scope : null;
   const [events, donations, summary] = await Promise.all([
     getAllEvents(),
-    getCashDonations(selectedEventId ?? undefined),
-    getCashDonationSummary(selectedEventId ?? undefined),
+    getCashDonations(scopeEventId),
+    getCashDonationSummary(scopeEventId),
   ]);
 
   return (
@@ -38,9 +40,9 @@ export default async function PanitiaInfaqDanaPage({
       <div className="mb-4 flex items-start gap-2 rounded-xl bg-white px-4 py-3 text-[12px] leading-relaxed text-stone-500 ring-1 ring-emerald-900/5">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
         <p>
-          Jika dana dipakai membeli barang, catat penggunaan pada catatan internal ini, lalu catat barang
-          yang diterima di <b>Barang &amp; Patungan</b>. Jangan menambah nominal ke pengajuan barang/tenaga
-          dan jangan menghitung uang serta barang sebagai dua penerimaan.
+          Jika dana dipakai membeli barang, catat penggunaan di <b>Rekap Bendahara</b>, lalu catat barang
+          yang diterima di <b>Barang &amp; Patungan</b> dan tautkan ke alokasi dananya. Jangan menambah
+          nominal ke pengajuan barang/tenaga dan jangan menghitung uang serta barang sebagai dua penerimaan.
         </p>
       </div>
 
@@ -48,6 +50,7 @@ export default async function PanitiaInfaqDanaPage({
         donations={donations}
         events={events}
         selectedEventId={selectedEventId}
+        scope={scope}
         today={wibToday()}
         summary={summary}
       />

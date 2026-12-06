@@ -14,7 +14,7 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
   const event = await getEventBySlug(slug);
   if (!event || (event.status !== "completed" && event.status !== "archived")) notFound();
 
-  const items = await getItemsWithStatus(event.id);
+  const items = await getItemsWithStatus(event.id, "public");
   const surplus = await getSurplus(event.id);
   const photos = await getPhotos(event.id);
 

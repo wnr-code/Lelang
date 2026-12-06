@@ -11,7 +11,7 @@ export default async function ArchivePage() {
   const eventData = await Promise.all(
     events.map(async (ev) => ({
       ev,
-      items: await getItemsWithStatus(ev.id),
+      items: await getItemsWithStatus(ev.id, "public"),
       surplus: await getSurplus(ev.id),
       photos: await getPhotos(ev.id),
     }))

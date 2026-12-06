@@ -177,6 +177,9 @@ export function PwaOnboarding() {
             <p className="mt-1 text-center text-[13px] font-bold italic text-emerald-700">
               Satu Kepedulian, Banyak Kebaikan
             </p>
+            <p className="mt-0.5 text-center text-[11.5px] font-semibold text-emerald-700/80">
+              Lelang Kebaikan Bersama · Bersama dalam Kebaikan
+            </p>
             <p className="mt-2.5 text-center text-[13.5px] leading-relaxed text-stone-600">
               Wadah gotong royong digital untuk memenuhi kebutuhan kegiatan bersama. Pilih barang atau tenaga
               yang masih dibutuhkan, atau berbagi melalui Infaq Dana.
@@ -185,6 +188,7 @@ export function PwaOnboarding() {
               <Point icon={<HandHeart className="h-4 w-4" />} text="Terbuka untuk umum — siapa pun dapat ikut berbagi." />
               <Point icon={<Sparkles className="h-4 w-4" />} text="Progres setiap kebutuhan terlihat jelas dan diperbarui langsung." />
               <Point icon={<BellRing className="h-4 w-4" />} text="Kabar kebaikan sampai ke layar HP Anda, kapan pun." />
+              <Point icon={<HandHeart className="h-4 w-4" />} text="Boleh tampil sebagai Hamba Allah atau tanpa nama. Kebaikan bukan lomba." />
             </ul>
             <button onClick={() => setStep(1)} className="btn-primary mt-5 w-full justify-center py-3.5 text-[15px]">
               Lihat Cara Ikut Lelang <ChevronRight className="h-4 w-4" />

@@ -20,7 +20,16 @@ function nowISO(): string {
   return new Date().toISOString();
 }
 
-type SubRow = { id: number; status: SubmissionStatus; item_id: number; nickname: string; qty: number | null; qty_label: string };
+type SubRow = {
+  id: number;
+  status: SubmissionStatus;
+  item_id: number;
+  nickname: string;
+  public_name: string;
+  show_public: number;
+  qty: number | null;
+  qty_label: string;
+};
 type FulRow = { id: number; received: number; received_at: string | null; submission_id: number | null };
 
 // ---------- Transisi status pengajuan (satu tombol / keputusan eksplisit) ----------
@@ -47,7 +56,7 @@ async function sqliteTransition(id: number, action: SubmissionAction, note: stri
   const db = getDb();
   db.exec("BEGIN IMMEDIATE");
   try {
-    const sub = db.prepare("SELECT id,status,item_id,nickname,qty,qty_label FROM submissions WHERE id=?").get(id) as SubRow | undefined;
+    const sub = db.prepare("SELECT id,status,item_id,nickname,public_name,show_public,qty,qty_label FROM submissions WHERE id=?").get(id) as SubRow | undefined;
     if (!sub) { db.exec("ROLLBACK"); return fail("Pengajuan tidak ditemukan."); }
     const t = resolveTransition(sub.status, action);
     if ("error" in t) { db.exec("ROLLBACK"); return fail(t.error); }
@@ -60,8 +69,8 @@ async function sqliteTransition(id: number, action: SubmissionAction, note: stri
 
     if (t.to === "approved") {
       if (!f) {
-        const r = db.prepare("INSERT INTO fulfillments (item_id,submission_id,person_name,qty,qty_label,received,received_at) VALUES (?,?,?,?,?,0,NULL)")
-          .run(sub.item_id, id, sub.nickname, sub.qty, sub.qty_label);
+        const r = db.prepare("INSERT INTO fulfillments (item_id,submission_id,person_name,public_name,show_public,qty,qty_label,received,received_at) VALUES (?,?,?,?,?,?,?,0,NULL)")
+          .run(sub.item_id, id, sub.nickname, sub.public_name, sub.show_public, sub.qty, sub.qty_label);
         fulfillmentId = Number(r.lastInsertRowid);
       } else {
         db.prepare("UPDATE fulfillments SET received=0, received_at=NULL WHERE id=?").run(f.id);
@@ -69,8 +78,8 @@ async function sqliteTransition(id: number, action: SubmissionAction, note: stri
       }
     } else if (t.to === "done") {
       if (!f) {
-        const r = db.prepare("INSERT INTO fulfillments (item_id,submission_id,person_name,qty,qty_label,received,received_at) VALUES (?,?,?,?,?,1,?)")
-          .run(sub.item_id, id, sub.nickname, sub.qty, sub.qty_label, now);
+        const r = db.prepare("INSERT INTO fulfillments (item_id,submission_id,person_name,public_name,show_public,qty,qty_label,received,received_at) VALUES (?,?,?,?,?,?,?,1,?)")
+          .run(sub.item_id, id, sub.nickname, sub.public_name, sub.show_public, sub.qty, sub.qty_label, now);
         fulfillmentId = Number(r.lastInsertRowid);
         receivedAt = now;
       } else {

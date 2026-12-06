@@ -2,10 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PackageCheck, CalendarClock } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
-import { getAllEvents, getItemsWithStatus, getFulfillmentsWithContactForEvent, getEventProgress } from "@/lib/queries";
+import { getAllEvents, getItemsWithStatus, getFulfillmentsWithContactForEvent, getEventProgress, getCashAllocations } from "@/lib/queries";
 import { GoodsBoard } from "@/components/panitia-goods";
 import { EmptyState, ProgressBar } from "@/components/ui";
 import { fulfillmentDeadline, formatDeadlineWIB, deadlinePhase, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
+import type { CashAllocationWithEvent } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +47,11 @@ export default async function BarangPage({ searchParams }: { searchParams: Promi
 }
 
 async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; eventTitle: string; eventDate: string | null }) {
-  const items = await getItemsWithStatus(eventId);
-  const progress = await getEventProgress(eventId);
+  const [items, progress, allocations] = await Promise.all([
+    getItemsWithStatus(eventId),
+    getEventProgress(eventId),
+    getCashAllocations(eventId),
+  ]);
   // Satu kueri massal, bukan 2 kueri per item (dulu 14 item = 28 round-trip Supabase).
   const allFuls = await getFulfillmentsWithContactForEvent(eventId);
   const byItem = new Map<number, typeof allFuls>();
@@ -93,7 +97,12 @@ async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; 
       {items.length === 0 ? (
         <EmptyState title="Belum ada item kebutuhan" subtitle="Tambahkan kebutuhan di menu Kelola Kebutuhan." />
       ) : (
-        <GoodsBoard eventId={eventId} eventTitle={eventTitle} rows={itemFuls} />
+        <GoodsBoard
+          eventId={eventId}
+          eventTitle={eventTitle}
+          rows={itemFuls}
+          cashAllocations={allocations.filter((a) => a.status === "spent")}
+        />
       )}
     </div>
   );

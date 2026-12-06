@@ -6,7 +6,7 @@
 
 export const INFAQ_BANK_NAME = "BCA";
 export const INFAQ_BANK_ACCOUNT = "0540911088";
-export const INFAQ_BANK_HOLDER = "Jono Sujono";
+export const INFAQ_BANK_HOLDER = "Jono Sujono, Bendahara Cigatas";
 export const INFAQ_CONFIRM_WA = "6285320199545";
 export const INFAQ_CONFIRM_WA_DISPLAY = "+62 853-2019-9545";
 
@@ -18,7 +18,7 @@ export const CASH_DONATION_STATUS_LABEL = {
 /** Tautan konfirmasi manual, dengan nama kegiatan bila dibuka dari satu acara. */
 export function infaqWhatsappLink(eventTitle?: string): string {
   const tujuan = eventTitle?.trim() ? ` untuk kegiatan "${eventTitle.trim()}"` : "";
-  const text = `Assalamu'alaikum, saya ingin konfirmasi infaq dana${tujuan}. Nama: . Tanggal transfer: . Nama untuk ditampilkan (jika berkenan): . Terima kasih.`;
+  const text = `Assalamu'alaikum, saya ingin konfirmasi infaq dana${tujuan}. Nama: . Tanggal transfer: . Pilihan nama (tampilkan nama / Hamba Allah / tanpa nama): . Nama untuk ditampilkan (jika berkenan): . Terima kasih.`;
   return `https://wa.me/${INFAQ_CONFIRM_WA}?text=${encodeURIComponent(text)}`;
 }
 

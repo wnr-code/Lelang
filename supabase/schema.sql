@@ -44,6 +44,8 @@ create table if not exists public.submissions (
   availability text not null default '',
   message text not null default '',
   contact text not null default '',
+  public_name text not null default '',
+  show_public boolean not null default true,
   status text not null default 'pending' check (status in ('pending','approved','needs_confirmation','rejected','done')),
   track_code text not null unique,
   created_at timestamptz not null default now(),
@@ -56,6 +58,9 @@ create table if not exists public.fulfillments (
   item_id bigint not null references public.items(id) on delete cascade,
   submission_id bigint references public.submissions(id) on delete set null,
   person_name text not null,
+  public_name text not null default '',
+  show_public boolean not null default true,
+  cash_allocation_id bigint,
   qty double precision,
   qty_label text not null default '',
   is_pic boolean not null default false,
@@ -221,7 +226,7 @@ alter table public.rate_limits enable row level security;
 -- ------------------------------------------------------------
 create table if not exists public.cash_donations (
   id bigint generated always as identity primary key,
-  event_id bigint references public.events(id) on delete set null,
+  event_id bigint references public.events(id) on delete restrict,
   donor_name text not null,
   public_name text not null default '',
   show_public boolean not null default true,
@@ -242,3 +247,244 @@ create index if not exists idx_cash_donations_public
 alter table public.cash_donations enable row level security;
 revoke all on public.cash_donations from public, anon, authenticated;
 grant select, insert, update on public.cash_donations to service_role;
+
+-- Penggunaan/alokasi dana (uang keluar) — terpisah dari penerimaan.
+create table if not exists public.cash_allocations (
+  id bigint generated always as identity primary key,
+  event_id bigint references public.events(id) on delete restrict,
+  amount bigint not null check (amount > 0),
+  allocated_on date not null,
+  spent_on date,
+  purpose text not null default '',
+  recipient text not null default '',
+  note text not null default '',
+  status text not null default 'allocated' check (status in ('allocated','spent','void')),
+  void_reason text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_cash_allocations_event on public.cash_allocations(event_id);
+create index if not exists idx_cash_allocations_status
+  on public.cash_allocations(status, allocated_on desc);
+create index if not exists idx_fulfillments_cash_allocation
+  on public.fulfillments(cash_allocation_id);
+alter table public.cash_allocations enable row level security;
+revoke all on public.cash_allocations from public, anon, authenticated;
+grant select, insert, update on public.cash_allocations to service_role;
+
+-- Tautan penerimaan barang hasil pembelian ke buku penggunaan dana.
+alter table public.fulfillments
+  drop constraint if exists fulfillments_cash_allocation_id_fkey;
+alter table public.fulfillments
+  add constraint fulfillments_cash_allocation_id_fkey
+  foreign key (cash_allocation_id) references public.cash_allocations(id) on delete set null;
+
+-- Penjaga silang-tabel: alokasi dan barang harus berada pada kegiatan yang sama.
+create or replace function public.fulfillments_check_cash_allocation() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_alloc_event bigint;
+  v_alloc_status text;
+  v_item_event bigint;
+begin
+  if new.cash_allocation_id is null then
+    return new;
+  end if;
+  select a.event_id, a.status into v_alloc_event, v_alloc_status
+  from public.cash_allocations a where a.id = new.cash_allocation_id;
+  if not found then
+    raise exception 'Alokasi dana tidak ditemukan.';
+  end if;
+  select i.event_id into v_item_event from public.items i where i.id = new.item_id;
+  if v_item_event is distinct from v_alloc_event or v_alloc_status <> 'spent' then
+    raise exception 'Alokasi harus sudah digunakan dan berasal dari kegiatan yang sama.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_fulfillments_check_cash_allocation on public.fulfillments;
+create trigger trg_fulfillments_check_cash_allocation
+  before insert or update of item_id, cash_allocation_id on public.fulfillments
+  for each row execute function public.fulfillments_check_cash_allocation();
+
+create or replace function public.cash_allocations_lock_event() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.event_id is distinct from old.event_id then
+    raise exception 'Cakupan penggunaan tidak dipindah manual. Batalkan lalu buat catatan baru; infaq umum ke acara melalui realokasi resmi.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_cash_allocations_lock_event on public.cash_allocations;
+create trigger trg_cash_allocations_lock_event
+  before update of event_id on public.cash_allocations
+  for each row execute function public.cash_allocations_lock_event();
+
+create or replace function public.cash_allocations_lock_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status <> 'spent'
+     and exists (select 1 from public.fulfillments f where f.cash_allocation_id = old.id) then
+    raise exception 'Alokasi bertautan penerimaan barang harus tetap sudah digunakan. Lepas tautan lebih dulu.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_cash_allocations_lock_status on public.cash_allocations;
+create trigger trg_cash_allocations_lock_status
+  before update of status on public.cash_allocations
+  for each row execute function public.cash_allocations_lock_status();
+
+create or replace function public.cash_donations_lock_event() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.event_id is distinct from old.event_id then
+    raise exception 'Cakupan donasi tidak dipindah manual. Batalkan lalu buat catatan baru; gunakan realokasi untuk infaq umum.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_cash_donations_lock_event on public.cash_donations;
+create trigger trg_cash_donations_lock_event
+  before update of event_id on public.cash_donations
+  for each row execute function public.cash_donations_lock_event();
+
+create or replace function public.cash_donations_prevent_delete() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'Catatan infaq tidak dihapus. Batalkan dengan alasan agar jejak tetap ada.';
+end $$;
+
+drop trigger if exists trg_cash_donations_prevent_delete on public.cash_donations;
+create trigger trg_cash_donations_prevent_delete
+  before delete on public.cash_donations
+  for each row execute function public.cash_donations_prevent_delete();
+
+create or replace function public.cash_allocations_prevent_delete() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'Catatan penggunaan tidak dihapus. Batalkan dengan alasan agar jejak tetap ada.';
+end $$;
+
+drop trigger if exists trg_cash_allocations_prevent_delete on public.cash_allocations;
+create trigger trg_cash_allocations_prevent_delete
+  before delete on public.cash_allocations
+  for each row execute function public.cash_allocations_prevent_delete();
+
+-- ------------------------------------------------------------
+-- Realokasi resmi Infaq umum <-> satu acara (2026-12-06).
+-- Bukan donasi baru dan bukan pengeluaran; hanya perpindahan daya guna.
+-- ------------------------------------------------------------
+create table if not exists public.cash_reallocations (
+  id bigint generated always as identity primary key,
+  from_event_id bigint references public.events(id) on delete restrict,
+  to_event_id bigint references public.events(id) on delete restrict,
+  amount bigint not null check (amount > 0),
+  reallocated_on date not null,
+  reason text not null default '',
+  recorded_by text not null default '',
+  approved_by text not null default '',
+  status text not null default 'posted' check (status in ('posted', 'void')),
+  void_reason text not null default '',
+  voided_by text not null default '',
+  voided_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint cash_reallocations_scope_check check (
+    (from_event_id is null and to_event_id is not null)
+    or (from_event_id is not null and to_event_id is null)
+  )
+);
+create index if not exists idx_cash_reallocations_from
+  on public.cash_reallocations(from_event_id, reallocated_on desc);
+create index if not exists idx_cash_reallocations_to
+  on public.cash_reallocations(to_event_id, reallocated_on desc);
+create index if not exists idx_cash_reallocations_status
+  on public.cash_reallocations(status, reallocated_on desc);
+alter table public.cash_reallocations enable row level security;
+revoke all on public.cash_reallocations from public, anon, authenticated;
+grant select, insert, update on public.cash_reallocations to service_role;
+
+create or replace function public.cash_reallocations_prevent_edit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'Realokasi tidak diedit. Batalkan lalu buat catatan baru.';
+end $$;
+drop trigger if exists trg_cash_reallocations_prevent_edit on public.cash_reallocations;
+create trigger trg_cash_reallocations_prevent_edit
+  before update of from_event_id, to_event_id, amount, reallocated_on, reason, recorded_by, approved_by
+  on public.cash_reallocations
+  for each row execute function public.cash_reallocations_prevent_edit();
+
+create or replace function public.cash_reallocations_prevent_delete() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'Realokasi tidak dihapus. Batalkan dengan alasan agar jejak tetap ada.';
+end $$;
+drop trigger if exists trg_cash_reallocations_prevent_delete on public.cash_reallocations;
+create trigger trg_cash_reallocations_prevent_delete
+  before delete on public.cash_reallocations
+  for each row execute function public.cash_reallocations_prevent_delete();
+
+-- Batas pengembalian bantuan umum dan jejak audit pembatalan.
+create or replace function public.cash_reallocations_guard_balance() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_income bigint := 0;
+  v_usage bigint := 0;
+  v_net_support bigint := 0;
+begin
+  if new.status <> 'posted' then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(918273645);
+  if new.from_event_id is null then
+    select coalesce(sum(amount), 0) into v_income
+    from public.cash_donations
+    where event_id is null and status = 'verified';
+    select coalesce(sum(case when to_event_id is null then amount else -amount end), 0)
+    into v_net_support
+    from public.cash_reallocations
+    where status = 'posted' and (from_event_id is null or to_event_id is null);
+    select coalesce(sum(amount), 0) into v_usage
+    from public.cash_allocations
+    where event_id is null and status in ('allocated', 'spent');
+    if new.amount > v_income + v_net_support - v_usage then
+      raise exception 'Dana Infaq umum yang belum dialokasikan tidak cukup untuk realokasi ini.';
+    end if;
+  elsif new.to_event_id is null then
+    select coalesce(sum(case when from_event_id is null then amount else -amount end), 0)
+    into v_net_support
+    from public.cash_reallocations
+    where status = 'posted'
+      and (from_event_id = new.from_event_id or to_event_id = new.from_event_id);
+    select coalesce(sum(amount), 0) into v_usage
+    from public.cash_allocations
+    where event_id = new.from_event_id and status in ('allocated', 'spent');
+    if new.amount > greatest(0, v_net_support - v_usage) then
+      raise exception 'Hanya bantuan Infaq umum yang belum terpakai yang dapat dikembalikan; donasi khusus acara tidak ikut pindah.';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_cash_reallocations_guard_balance on public.cash_reallocations;
+create trigger trg_cash_reallocations_guard_balance
+  before insert on public.cash_reallocations
+  for each row execute function public.cash_reallocations_guard_balance();
+
+create or replace function public.cash_reallocations_prevent_repost() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'Realokasi yang dibatalkan tidak diaktifkan kembali. Buat catatan baru.';
+end $$;
+drop trigger if exists trg_cash_reallocations_prevent_repost on public.cash_reallocations;
+create trigger trg_cash_reallocations_prevent_repost
+  before update of status on public.cash_reallocations
+  for each row when (old.status = 'void' and new.status = 'posted')
+  execute function public.cash_reallocations_prevent_repost();
+
+comment on column public.cash_donations.void_reason is
+  'Riwayat alasan pembatalan; tetap dipertahankan saat catatan diaktifkan kembali.';
+comment on column public.cash_allocations.void_reason is
+  'Riwayat alasan pembatalan; tetap dipertahankan saat catatan diaktifkan kembali.';

@@ -95,9 +95,14 @@ export function AuctionCard({
           itemName={item.name}
           donors={item.donors}
           donorCount={item.donor_count}
+          hiddenCount={item.hidden_donor_count}
           targetLabel={item.target_label}
           className="mt-2.5"
         />
+      ) : item.donor_count > 0 ? (
+        <span className="chip mt-2.5 self-start bg-emerald-50 text-emerald-700">
+          {item.donor_count} orang membantu · nama tidak ditampilkan
+        </span>
       ) : (
         !selesai && (
           <span className="chip mt-2.5 self-start bg-amber-100 text-amber-800">

@@ -15,7 +15,7 @@ Target: **Cloudflare Worker** `lelang.appwnr.workers.dev` + domain kustom **`lel
 | Supabase (database) | ✅ Skema + seed diterapkan; foto hanya menyimpan metadata di tabel `photos` |
 | Cloudflare R2 (bucket `liqo`, binding `Lelang`) | ✅ Wajib untuk foto produksi — sudah diatur di `wrangler.jsonc` |
 | Ekspor PDF/Excel (pilihan data) | ✅ Selesai & teruji |
-| Uji logika bisnis | ✅ `npm test` → 54/54 lulus |
+| Uji logika bisnis | ✅ `npm test` → 1.454 pemeriksaan lulus |
 | Deploy ke Worker + domain | ⚠️ Tinggal dijalankan di akun Cloudflare Anda (lihat §3) |
 
 > Preview di sandbox ini memakai **SQLite** (`node:sqlite`) karena jaringan sandbox tidak bisa
@@ -176,7 +176,7 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 | --- | --- |
 | `npm run dev` | Next dev (SQLite, preview lokal) |
 | `npm start` | Next produksi lokal (SQLite) — dipakai preview sandbox |
-| `npm test` | 54 pemeriksaan logika bisnis (mode SQLite) |
+| `npm test` | 1.400+ pemeriksaan logika bisnis (mode SQLite) |
 | `npm run db:reset` | Reset database SQLite ke seed ilustrasi |
 | `npm run cf:build` | Build bundle Worker (`.open-next/`) |
 | `npm run preview` | Build + wrangler dev (baca `.dev.vars`) |
@@ -187,13 +187,15 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 
 ## 8. Supabase (sudah siap)
 
-- Migrasi terbaru: `supabase/migrations/20261128_barang_tenaga_status.sql` (sudah diterapkan ke proyek asli)
-  menambah `items.kind` (barang/tenaga), `submissions.unit` & `submissions.availability`,
-  `fulfillments.received_at`, status pengajuan 5 tahap (pending/approved/needs_confirmation/rejected/done),
-  dan pilihan sisa barang `disalurkan`. Untuk proyek baru cukup jalankan `schema.sql` terbaru.
-
-- Skema: `supabase/schema.sql` — 6 tabel (events, items, submissions, fulfillments, surplus, photos),
-  RLS aktif, akses server via service-role (bypass RLS).
+- Migrasi fondasi `supabase/migrations/20261128_barang_tenaga_status.sql` sudah
+  diterapkan ke proyek asli. Untuk proyek baru cukup jalankan `schema.sql` terbaru.
+- Migrasi Infaq Dana tanggal 2026-12-06 tersedia di repo: `20261206_infaq_dana_manual.sql`,
+  `20261206_realokasi_infaq.sql`, `20261206_rekap_bendahara_multi_acara.sql`,
+  `20261206_zz_kunci_cakupan_dana.sql`, dan
+  `20261206_zzz_audit_jejak_dan_batas_realokasi.sql`. **Cek status penerapannya sebelum dipakai.**
+  Keberadaan berkas tidak berarti fitur draf sudah live.
+- Skema: `supabase/schema.sql` — tabel inti kegiatan/pemenuhan, buku Infaq Dana,
+  realokasi, dan RLS. Akses buku uang hanya lewat service-role di server.
 - Seed: `supabase/seed.sql` — 2 kegiatan, 12 item, 11 pengajuan, 9 pemenuhan, 4 sisa, 2 foto.
   **Sudah diterapkan** ke proyek asli. Jangan jalankan ulang seed (ID eksplisit bisa bentrok).
 - Foto: **Cloudflare R2** bucket `liqo` dengan binding **`Lelang`** (lihat `wrangler.jsonc`).
@@ -206,7 +208,7 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 ## 9. Ringkasan
 
 - **Selesai:** aplikasi + kompatibilitas Worker (build & dry-run lulus) + ekspor PDF/Excel +
-  skema/seed Supabase + bucket Storage + 54/54 uji.
+  skema/seed Supabase + bucket Storage + 1.454 pemeriksaan lokal.
 - **Tinggal Anda lakukan:** deploy via Jalur A (`wrangler login` + `npm run deploy`) atau Jalur B
   (Workers Builds), isi 4 env vars, pastikan domain `lelang.cgs.my.id` aktif. Perhatikan §6 (paket
   Workers Paid untuk ukuran bundle ini).
