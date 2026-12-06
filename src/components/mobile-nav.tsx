@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Heart, ClipboardList, Settings } from "lucide-react";
+import { Home, Gavel, ClipboardList, Settings } from "lucide-react";
 
 const ITEMS = [
   { href: "/", label: "Beranda", icon: Home },
-  { href: "/#kegiatan", label: "Kegiatan", icon: Heart },
+  { href: "/lelang", label: "Lelang", icon: Gavel },
   { href: "/arsip", label: "Riwayat", icon: ClipboardList },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
@@ -26,8 +26,8 @@ export function MobileNav() {
           const active =
             href === "/"
               ? pathname === "/"
-              : href === "/#kegiatan"
-                ? pathname.startsWith("/kegiatan")
+              : href === "/lelang"
+                ? pathname.startsWith("/lelang") || pathname.startsWith("/kegiatan")
                 : pathname.startsWith(href);
           return (
             <Link

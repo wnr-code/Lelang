@@ -3494,6 +3494,20 @@ console.log("== Bahasa publik ringkas & ikon informasi ==");
   check("Supabase tidak menghapus alasan saat memulihkan", !rd("src/lib/supabase-actions.ts").includes('patch.void_reason = ""'));
 }
 
+console.log("== Navigasi daftar lelang ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const nav = rd("src/components/mobile-nav.tsx");
+  const list = rd("src/app/lelang/page.tsx");
+  const detail = rd("src/app/kegiatan/[slug]/page.tsx");
+  check("tab bawah Lelang menuju halaman daftar dan memakai ikon palu", nav.includes('href: "/lelang", label: "Lelang", icon: Gavel'));
+  check("tab Lelang tetap aktif saat membuka detail acara", nav.includes('pathname.startsWith("/kegiatan")'));
+  check("daftar hanya mengambil kegiatan aktif", list.includes("getActiveEvents") && !list.includes("getArchivedEvents"));
+  check("setiap kartu daftar membuka detail acara yang sesuai", list.includes('href={`/kegiatan/${event.slug}`}'));
+  check("detail acara kembali ke daftar lelang", detail.includes('href="/lelang"') && detail.includes("Kembali ke daftar lelang"));
+}
+
 console.log("== Logout ==");
 await A.logoutAction().catch(() => {});
 check("cookie dihapus", !jar.has("cigatas_panitia"));
