@@ -161,47 +161,66 @@ export default async function InfaqDanaPage({
           </ol>
         </section>
 
-        <section className="mt-5 rounded-[22px] bg-emerald-50 px-4 py-4 ring-1 ring-emerald-100 sm:px-5" aria-labelledby="infaq-transparency-title">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 ring-1 ring-emerald-100">
-              <ClipboardCheck className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h2 id="infaq-transparency-title" className="text-[15px] font-extrabold text-emerald-950">
-                Laporan &amp; Transparansi Infaq Dana
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-emerald-900/80">
-                Ingin mengetahui ringkasan penerimaan, penggunaan, atau alokasi dana Infaq Dana? Silakan minta laporan atau penjelasan kepada Admin atau Bendahara melalui WhatsApp.
-              </p>
+        <section
+          className="relative mt-5 overflow-hidden rounded-[24px] border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50 shadow-sm"
+          aria-labelledby="infaq-transparency-title"
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-emerald-100/70 blur-2xl" />
+          <div className="relative p-4 sm:p-5">
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-sm ring-4 ring-emerald-100">
+                <ClipboardCheck className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-emerald-700">Keterbukaan Dana</p>
+                <h2 id="infaq-transparency-title" className="mt-0.5 text-[15px] font-extrabold leading-snug text-emerald-950 sm:text-base">
+                  Laporan &amp; Transparansi Infaq Dana
+                </h2>
+                <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-stone-600">
+                  Ingin mengetahui ringkasan penerimaan, penggunaan, atau alokasi dana Infaq Dana? Silakan minta laporan atau penjelasan kepada Admin atau Bendahara melalui WhatsApp.
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <a
-              href={transparencyTreasurerHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-14 min-w-0 items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-emerald-200 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              aria-label={`WhatsApp Bendahara ${INFAQ_CONFIRM_WA_DISPLAY}`}
-            >
-              <MessageCircle className="h-4 w-4 shrink-0 text-emerald-700" />
-              <span className="min-w-0">
-                <span className="block text-xs font-extrabold text-ink">WhatsApp Bendahara</span>
-                <span className="block text-[11px] text-stone-600">Jono Sujono · {INFAQ_CONFIRM_WA_DISPLAY}</span>
-              </span>
-            </a>
-            <a
-              href={transparencyAdminHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-14 min-w-0 items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-emerald-200 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              aria-label={`WhatsApp Admin ${INFAQ_ADMIN_WA_DISPLAY}`}
-            >
-              <MessageCircle className="h-4 w-4 shrink-0 text-emerald-700" />
-              <span className="min-w-0">
-                <span className="block text-xs font-extrabold text-ink">WhatsApp Admin</span>
-                <span className="block text-[11px] text-stone-600">{INFAQ_ADMIN_WA_DISPLAY}</span>
-              </span>
-            </a>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <a
+                href={transparencyTreasurerHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white/90 px-3.5 py-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                aria-label={`WhatsApp Bendahara ${INFAQ_CONFIRM_WA_DISPLAY}`}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 group-hover:bg-emerald-100">
+                    <MessageCircle className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">Bendahara</span>
+                    <span className="block truncate text-xs font-extrabold text-ink">Jono Sujono</span>
+                    <span className="block text-[11px] text-stone-500">{INFAQ_CONFIRM_WA_DISPLAY}</span>
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5" />
+              </a>
+              <a
+                href={transparencyAdminHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white/90 px-3.5 py-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                aria-label={`WhatsApp Admin ${INFAQ_ADMIN_WA_DISPLAY}`}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 group-hover:bg-emerald-100">
+                    <MessageCircle className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">Admin</span>
+                    <span className="block text-xs font-extrabold text-ink">WhatsApp</span>
+                    <span className="block text-[11px] text-stone-500">{INFAQ_ADMIN_WA_DISPLAY}</span>
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5" />
+              </a>
+            </div>
           </div>
         </section>
 
