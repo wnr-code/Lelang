@@ -6,10 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 
 const HOME_HERO_ILLUSTRATIONS = [
   { src: "/images/hero-mosque.webp", label: "Masjid dan bulan sabit" },
-  { src: "/images/hero-illustration-giving.webp", label: "Berbagi kebutuhan pokok" },
-  { src: "/images/hero-illustration-gotong-royong.webp", label: "Gotong royong merawat lingkungan" },
-  { src: "/images/hero-illustration-learning.webp", label: "Belajar bersama warga" },
-  { src: "/images/hero-illustration-bazaar.webp", label: "Bazar kebaikan warga" },
+  { src: "/images/hero-illustration-ikhwan.webp", label: "Kajian Ikhwan Majelis Qurrotul'ain" },
+  { src: "/images/hero-illustration-akhwat.webp", label: "Pengajian Akhwat Korwil Cigatas" },
+  { src: "/images/hero-illustration-lelang-majelis.webp", label: "Lelang kebaikan saat kajian" },
+  { src: "/images/hero-illustration-panitia-majelis.webp", label: "Persiapan panitia acara Majelis" },
 ] as const;
 
 const ROTATION_INTERVAL_MS = 7000;
@@ -17,8 +17,9 @@ const FADE_DURATION_MS = 900;
 
 /**
  * Latar ilustrasi Beranda. Ilustrasi masjid lama tetap menjadi slide pertama,
- * lalu empat ilustrasi baru berganti pelan. Tombol titik dan jeda dapat dipakai
- * manual; rotasi otomatis berhenti saat hover atau reduced motion aktif.
+ * lalu empat ilustrasi bertema Majelis Qurrotul'ain dan acara Cigatas berganti pelan.
+ * Tombol titik dan jeda dapat dipakai manual; rotasi otomatis berhenti saat hover
+ * atau reduced motion aktif.
  */
 export function HomeHeroIllustrations() {
   const [activeIndex, setActiveIndex] = useState(0);
