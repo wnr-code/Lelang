@@ -43,9 +43,11 @@ export function DashboardEventActions({ event }: { event: EventRow }) {
             <Link href="/panitia/kegiatan" className="btn-ghost w-full py-2 text-xs">
               <CalendarDays className="h-3.5 w-3.5" /> Kelola Kegiatan (edit, status, link)
             </Link>
-            <a href={`/kegiatan/${event.slug}`} target="_blank" rel="noopener noreferrer" className="btn-ghost w-full py-2 text-xs">
-              <Link2 className="h-3.5 w-3.5" /> Link Publik
-            </a>
+            {event.status !== "draft" && (
+              <a href={`/kegiatan/${event.slug}`} target="_blank" rel="noopener noreferrer" className="btn-ghost w-full py-2 text-xs">
+                <Link2 className="h-3.5 w-3.5" /> Link Publik
+              </a>
+            )}
           </div>
           {!danger ? (
             <button type="button" onClick={() => setDanger(true)} className="btn-danger w-full py-2 text-xs">

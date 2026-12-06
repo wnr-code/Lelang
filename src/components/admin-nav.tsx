@@ -6,9 +6,10 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Home, CalendarDays, ClipboardList, Package, Gift, BarChart3, Settings, LogOut, Lightbulb,
-  LayoutGrid, Megaphone, HandCoins, ReceiptText,
+  LayoutGrid, Megaphone, HandCoins, ReceiptText, Globe,
 } from "lucide-react";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { isActiveNavPath } from "@/lib/admin-navigation";
 
 const ITEMS = [
   { href: "/panitia", label: "Dashboard", icon: Home },
@@ -24,8 +25,10 @@ const ITEMS = [
   { href: "/panitia/pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
+const ALL_ADMIN_HREFS = ITEMS.map(({ href }) => href);
+
 function isActive(pathname: string, href: string) {
-  return href === "/panitia" ? pathname === "/panitia" : pathname.startsWith(href);
+  return isActiveNavPath(pathname, href, ALL_ADMIN_HREFS);
 }
 
 /** Sidebar panitia (layar besar) — meniru tata letak referensi Android. */
@@ -108,6 +111,7 @@ const MORE_NAV = [
   { href: "/panitia/infaq-dana/rekap", label: "Rekap Bendahara", desc: "Saldo, penggunaan & penerimaan", icon: ReceiptText },
   { href: "/panitia/informasi", label: "Kelola Informasi", desc: "Pengumuman untuk anggota", icon: Megaphone },
   { href: "/panitia/pengaturan", label: "Pengaturan", desc: "Sistem, kontak & ekspor", icon: Settings },
+  { href: "/", label: "Situs Publik", desc: "Buka halaman utama", icon: Globe },
 ];
 
 /** Navigasi bawah panitia (Android) — maksimal 5 menu; sisanya di sheet "Lainnya". */
@@ -123,7 +127,7 @@ export function AdminNav({
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   if (!pathname.startsWith("/panitia") || pathname.startsWith("/panitia/login")) return null;
-  const moreActive = MORE_NAV.some((m) => pathname.startsWith(m.href));
+  const moreActive = MORE_NAV.some(({ href }) => href !== "/" && isActive(pathname, href));
 
   return (
     <>
@@ -170,23 +174,29 @@ export function AdminNav({
 
       <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Menu Lainnya">
         <div className="grid grid-cols-2 gap-2.5">
-          {MORE_NAV.map(({ href, label, desc, icon: Icon, badgeProposal }) => (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => setMoreOpen(false)}
-              className="press relative flex flex-col gap-1.5 rounded-[22px] bg-emerald-50/70 px-3.5 py-3.5 ring-1 ring-emerald-100 hover:bg-emerald-100"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white"><Icon className="h-5 w-5" /></span>
-              <span className="text-[13px] font-extrabold text-ink">{label}</span>
-              <span className="text-[11px] leading-snug text-stone-500">{desc}</span>
-              {badgeProposal && proposalCount > 0 && (
-                <span className="absolute right-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white">
-                  {proposalCount > 9 ? "9+" : proposalCount}
-                </span>
-              )}
-            </Link>
-          ))}
+          {MORE_NAV.map(({ href, label, desc, icon: Icon, badgeProposal }) => {
+            const active = href !== "/" && isActive(pathname, href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setMoreOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={`press relative flex flex-col gap-1.5 rounded-[22px] px-3.5 py-3.5 ring-1 ${
+                  active ? "bg-emerald-100 ring-emerald-300" : "bg-emerald-50/70 ring-emerald-100 hover:bg-emerald-100"
+                }`}
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white"><Icon className="h-5 w-5" /></span>
+                <span className="text-[13px] font-extrabold text-ink">{label}</span>
+                <span className="text-[11px] leading-snug text-stone-500">{desc}</span>
+                {badgeProposal && proposalCount > 0 && (
+                  <span className="absolute right-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white">
+                    {proposalCount > 9 ? "9+" : proposalCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </div>
         {logoutAction && (
           <form action={logoutAction} className="mt-3">

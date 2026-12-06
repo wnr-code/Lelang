@@ -215,6 +215,45 @@ create table if not exists public.rate_limits (
   window_start timestamptz not null,
   count integer not null default 0
 );
+create or replace function public.consume_rate_limit(
+  p_key text,
+  p_limit integer,
+  p_window_ms bigint
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_now timestamptz := clock_timestamp();
+  v_allowed boolean;
+begin
+  if p_key is null or btrim(p_key) = '' or p_limit is null or p_limit < 1
+     or p_window_ms is null or p_window_ms < 1 then
+    return false;
+  end if;
+
+  insert into public.rate_limits as rl (key, window_start, count)
+  values (p_key, v_now, 1)
+  on conflict (key) do update
+  set window_start = case
+        when rl.window_start < v_now - (p_window_ms * interval '1 millisecond') then v_now
+        else rl.window_start
+      end,
+      count = case
+        when rl.window_start < v_now - (p_window_ms * interval '1 millisecond') then 1
+        else rl.count + 1
+      end
+  where rl.window_start < v_now - (p_window_ms * interval '1 millisecond')
+     or rl.count < p_limit
+  returning true into v_allowed;
+
+  return coalesce(v_allowed, false);
+end;
+$$;
+revoke all on function public.consume_rate_limit(text, integer, bigint) from public, anon, authenticated;
+grant execute on function public.consume_rate_limit(text, integer, bigint) to service_role;
 alter table public.item_proposals enable row level security;
 alter table public.status_logs enable row level security;
 alter table public.rate_limits enable row level security;

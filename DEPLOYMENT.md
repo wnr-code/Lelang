@@ -189,6 +189,10 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 
 - Migrasi fondasi `supabase/migrations/20261128_barang_tenaga_status.sql` sudah
   diterapkan ke proyek asli. Untuk proyek baru cukup jalankan `schema.sql` terbaru.
+- Migrasi atomik `supabase/migrations/20261206_audit_admin_atomic_rate_limit.sql` sudah
+  diterapkan ke proyek asli (RPC `consume_rate_limit`, hanya dapat dipanggil `service_role`).
+  Untuk proyek yang sudah ada, terapkan migrasi ini sebelum deploy kode limiter; `schema.sql`
+  terbaru juga menyertakan fungsi tersebut untuk pemasangan baru.
 - Migrasi Infaq Dana tanggal 2026-12-06 tersedia di repo: `20261206_infaq_dana_manual.sql`,
   `20261206_realokasi_infaq.sql`, `20261206_rekap_bendahara_multi_acara.sql`,
   `20261206_zz_kunci_cakupan_dana.sql`, dan
@@ -278,7 +282,9 @@ usulan (waktu, pelaku anggota/panitia/sistem, catatan). Ditampilkan di halaman l
 
 **Proteksi spam publik (tanpa akun).** `src/lib/spam.ts`: honeypot (`company`),
 jebakan waktu (`_ts`, tolak <1,2 detik atau >3 jam), dan rate limit `rate_limits`
-(maks. 8 pengajuan/jam per nomor WA/IP). Validasi tetap di server.
+(maks. 20 pengajuan/jam per nomor WA/IP). Kuota dikonsumsi atomik agar request serentak
+tidak melewati batas. RPC Supabase sudah tersedia di proyek asli lewat migrasi
+`20261206_audit_admin_atomic_rate_limit.sql`.
 
 **WhatsApp panitia.** Disetel di `/panitia/pengaturan` (tabel `app_settings`, kunci
 `panitia_wa`), dinormalisasi ke `62xxx`. Dipakai tombol konfirmasi pengajuan/usulan.
