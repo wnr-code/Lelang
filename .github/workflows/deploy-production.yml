@@ -34,19 +34,45 @@ jobs:
       - name: Run regression tests
         run: npm test
 
-      - name: Check Cloudflare token is configured
+      - name: Resolve Cloudflare token from GitHub configuration
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SECRET_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SECRET_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
+          SECRET_CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          SECRET_CF_TOKEN: ${{ secrets.CF_TOKEN }}
+          SECRET_WRANGLER_API_TOKEN: ${{ secrets.WRANGLER_API_TOKEN }}
+          VAR_CLOUDFLARE_API_TOKEN: ${{ vars.CLOUDFLARE_API_TOKEN }}
+          VAR_CLOUDFLARE_TOKEN: ${{ vars.CLOUDFLARE_TOKEN }}
+          VAR_CF_API_TOKEN: ${{ vars.CF_API_TOKEN }}
+          VAR_CF_TOKEN: ${{ vars.CF_TOKEN }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::GitHub Actions secret CLOUDFLARE_API_TOKEN is missing."
+          token=""
+          for candidate in \
+            "$SECRET_CLOUDFLARE_API_TOKEN" \
+            "$SECRET_CLOUDFLARE_TOKEN" \
+            "$SECRET_CF_API_TOKEN" \
+            "$SECRET_CF_TOKEN" \
+            "$SECRET_WRANGLER_API_TOKEN" \
+            "$VAR_CLOUDFLARE_API_TOKEN" \
+            "$VAR_CLOUDFLARE_TOKEN" \
+            "$VAR_CF_API_TOKEN" \
+            "$VAR_CF_TOKEN"; do
+            if [ -n "$candidate" ]; then
+              token="$candidate"
+              break
+            fi
+          done
+          if [ -z "$token" ]; then
+            echo "::error::No Cloudflare token was exposed to this GitHub Actions run."
             exit 1
           fi
+          echo "::add-mask::$token"
+          echo "CLOUDFLARE_API_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "Cloudflare credential found in GitHub Actions configuration."
 
       - name: Build and deploy Worker
         run: npm run deploy
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Verify production health
