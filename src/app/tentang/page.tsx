@@ -10,6 +10,8 @@ import { PublicHeader } from "@/components/public-header";
 import { ContactSheet } from "@/components/contact-sheet";
 import { HikmahCard, HikamPrinciples } from "@/components/hikmah-card";
 import { InfoHint } from "@/components/info-hint";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
+import { FloatingLeaves } from "@/components/floating-leaves";
 import {
   HIKAM_PRINCIPLES,
   LELANG_KEBAIKAN_BERSAMA,
@@ -61,7 +63,12 @@ export default function TentangPage() {
       <PublicHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4">
         {/* Hero ringkas */}
-        <section className="pt-8 pb-6 text-center">
+        <section className="hero-grad relative overflow-hidden rounded-b-[28px] pt-8 text-center">
+          <FloatingLeaves
+            variant="sprig"
+            tone="green"
+            className="left-0 top-4 h-16 w-16 sm:left-3 sm:top-5 sm:h-24 sm:w-24"
+          />
           <Image
             src="/images/logo-cigatas.webp"
             alt="Logo Lelang Kebaikan Cigatas"
@@ -82,9 +89,15 @@ export default function TentangPage() {
           <p className="mt-3 text-sm font-extrabold text-emerald-800">Korwil Cigatas</p>
           <p className="text-xs italic text-emerald-700">{LELANG_KEBAIKAN_TAGLINE}</p>
           <p className="mt-1 text-[11px] font-bold text-emerald-700">{LELANG_KEBAIKAN_BERSAMA}</p>
-          <p className="mt-2 text-xs font-bold uppercase tracking-widest text-stone-400">
+          <p className="mt-2 pb-6 text-xs font-bold uppercase tracking-widest text-stone-400">
             Satu Kepedulian, Banyak Kebaikan
           </p>
+          <OrganicWaveDivider
+            variant="dune"
+            size="md"
+            color={ORGANIC_WAVE_COLORS.page}
+            accent="rgba(255,255,255,0.5)"
+          />
         </section>
 
         {/* Arti “Lelang” — penjelasan ada di balik ikon tanda seru */}

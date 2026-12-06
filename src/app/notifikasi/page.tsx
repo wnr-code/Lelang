@@ -6,6 +6,7 @@ import { getMemberNotifications, type NotifKind } from "@/lib/notifications";
 import { getActiveEvents } from "@/lib/queries";
 import { eventStartsAt } from "@/lib/event-time";
 import { EventCountdown } from "@/components/event-countdown";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Notifikasi" };
@@ -52,14 +53,21 @@ export default async function NotifikasiPage() {
 
         {next && (
           <section className="card mt-4 overflow-hidden">
-            <div className="banner-grad px-5 py-4 text-white">
-              <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-widest text-emerald-100">
-                <Clock3 className="h-3.5 w-3.5" /> Acara terdekat
-              </p>
-              <h2 className="mt-1 text-[18px] font-extrabold">{next.ev.title}</h2>
-              <div className="mt-3">
-                <EventCountdown startsAt={next.starts!.toISOString()} />
+            <div className="banner-grad text-white">
+              <div className="px-5 pb-1 pt-4">
+                <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-widest text-emerald-100">
+                  <Clock3 className="h-3.5 w-3.5" /> Acara terdekat
+                </p>
+                <h2 className="mt-1 text-[18px] font-extrabold">{next.ev.title}</h2>
+                <div className="mt-3">
+                  <EventCountdown startsAt={next.starts!.toISOString()} />
+                </div>
               </div>
+              <OrganicWaveDivider
+                variant="flow"
+                size="sm"
+                color={ORGANIC_WAVE_COLORS.white}
+              />
             </div>
             <div className="px-5 py-3">
               <Link href={`/kegiatan/${next.ev.slug}`} className="inline-flex items-center gap-1.5 text-[14px] font-extrabold text-emerald-700">

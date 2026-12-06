@@ -8,6 +8,7 @@ import { RecapDownload } from "@/components/recap-download";
 import { getEventBySlug, getItemsWithStatus, getSurplus, getPhotos } from "@/lib/queries";
 import { formatEventTime } from "@/lib/event-time";
 import { InfoHint } from "@/components/info-hint";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Rekap Pemenuhan" };
@@ -38,19 +39,26 @@ export default async function RekapPage({ params }: { params: Promise<{ slug: st
         </Link>
 
         <section className="card mt-3 overflow-hidden">
-          <div className="banner-grad px-5 py-5 text-white">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-100">
-              <ClipboardList className="h-3.5 w-3.5" /> Rekap Pemenuhan · {statusLabel}
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold">{event.title}</h1>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-emerald-50">
-              <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}</span>
-              {event.event_time && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{formatEventTime(event.event_time)}</span>}
-              {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
+          <div className="banner-grad text-white">
+            <div className="px-5 pb-2 pt-5">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-100">
+                <ClipboardList className="h-3.5 w-3.5" /> Rekap Pemenuhan · {statusLabel}
+              </p>
+              <h1 className="mt-1 text-2xl font-extrabold">{event.title}</h1>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-emerald-50">
+                <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}</span>
+                {event.event_time && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{formatEventTime(event.event_time)}</span>}
+                {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
+              </div>
+              <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold">
+                {fulfilled} dari {items.length} kebutuhan terpenuhi
+              </p>
             </div>
-            <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold">
-              {fulfilled} dari {items.length} kebutuhan terpenuhi
-            </p>
+            <OrganicWaveDivider
+              variant="calm"
+              size="md"
+              color={event.description ? ORGANIC_WAVE_COLORS.white : ORGANIC_WAVE_COLORS.page}
+            />
           </div>
           {event.description && (
             <div className="px-5 py-4">

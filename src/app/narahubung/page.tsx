@@ -4,6 +4,7 @@ import { PublicFooter } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { ContactDirectory } from "@/components/contact-directory";
 import { CONTACT_SECTION_TITLE } from "@/lib/contacts";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -26,15 +27,22 @@ export default function NarahubungPage() {
         </Link>
 
         <section className="card mt-3 overflow-hidden">
-          <div className="banner-grad px-5 py-5 text-white">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-100">
-              <Contact className="h-3.5 w-3.5" /> {CONTACT_SECTION_TITLE}
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold">Narahubung Cigatas</h1>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-emerald-50">
-              Majelis Pusat Qurrotul Ain, Pengurus Korwil Cigatas, dan penghubung tiap wilayah.
-              Setiap narahubung punya tombol WhatsApp sendiri.
-            </p>
+          <div className="banner-grad text-white">
+            <div className="px-5 pb-2 pt-5">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-100">
+                <Contact className="h-3.5 w-3.5" /> {CONTACT_SECTION_TITLE}
+              </p>
+              <h1 className="mt-1 text-2xl font-extrabold">Narahubung Cigatas</h1>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-emerald-50">
+                Majelis Pusat Qurrotul Ain, Pengurus Korwil Cigatas, dan penghubung tiap wilayah.
+                Setiap narahubung punya tombol WhatsApp sendiri.
+              </p>
+            </div>
+            <OrganicWaveDivider
+              variant="calm"
+              size="sm"
+              color={ORGANIC_WAVE_COLORS.page}
+            />
           </div>
         </section>
 

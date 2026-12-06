@@ -16,6 +16,7 @@ import { PublicFooter } from "@/components/ui";
 import { CopyAccountButton } from "@/components/infaq-copy-account";
 import { InfaqSeparationNote } from "@/components/infaq-dana-link";
 import { InfoHint } from "@/components/info-hint";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
 import { getEventBySlug, getPublicCashDonations } from "@/lib/queries";
 import {
   INFAQ_BANK_ACCOUNT,
@@ -59,21 +60,28 @@ export default async function InfaqDanaPage({
         </div>
 
         <section className="card mt-3 overflow-hidden">
-          <div className="banner-grad px-5 py-6 text-white">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-gold ring-1 ring-white/20">
-              <HandCoins className="h-6 w-6" />
-            </span>
-            <p className="mt-3 text-[11px] font-bold uppercase tracking-widest text-emerald-100">
-              Berbagi Melalui Transfer
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold">Infaq Dana</h1>
-            <p className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-emerald-50">
-              {event ? (
-                <>Untuk <b>{event.title}</b>. </>
-              ) : null}
-              Bila ingin berbagi dalam bentuk dana, transfer ke rekening yang tersedia, lalu sampaikan
-              konfirmasi melalui WhatsApp. Semoga menjadi kebaikan yang bermanfaat.
-            </p>
+          <div className="banner-grad text-white">
+            <div className="px-5 pb-2 pt-6">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-gold ring-1 ring-white/20">
+                <HandCoins className="h-6 w-6" />
+              </span>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-widest text-emerald-100">
+                Berbagi Melalui Transfer
+              </p>
+              <h1 className="mt-1 text-2xl font-extrabold">Infaq Dana</h1>
+              <p className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-emerald-50">
+                {event ? (
+                  <>Untuk <b>{event.title}</b>. </>
+                ) : null}
+                Bila ingin berbagi dalam bentuk dana, transfer ke rekening yang tersedia, lalu sampaikan
+                konfirmasi melalui WhatsApp. Semoga menjadi kebaikan yang bermanfaat.
+              </p>
+            </div>
+            <OrganicWaveDivider
+              variant="flow"
+              size="md"
+              color={ORGANIC_WAVE_COLORS.white}
+            />
           </div>
           <div className="space-y-4 px-5 py-5">
             <InfaqSeparationNote />

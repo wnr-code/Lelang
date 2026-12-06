@@ -18,6 +18,8 @@ import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
 import { HikmahCard, HikamPrinciples } from "@/components/hikmah-card";
 import { hikmahForDate } from "@/lib/hikam";
 import { InfoHint } from "@/components/info-hint";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
+import { FloatingLeaves } from "@/components/floating-leaves";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +72,12 @@ export default async function HomePage() {
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-r from-emerald-50 via-emerald-50/85 to-transparent sm:via-emerald-50/55" />
-          <div className="relative px-4 pt-8 pb-6">
+          <FloatingLeaves
+            variant="sprig"
+            tone="green"
+            className="right-0 top-3 h-24 w-24 sm:right-5 sm:top-6 sm:h-40 sm:w-40"
+          />
+          <div className="relative px-4 pb-6 pt-8">
             <div className="max-w-[72%] sm:max-w-[56%]">
               <div className="flex items-start gap-2">
                 {/* Palu mengetuk beranimasi — sama dengan loader & banner Lelang Live. */}
@@ -113,10 +120,16 @@ export default async function HomePage() {
               </Link>
             )}
           </div>
+          <OrganicWaveDivider
+            variant="flow"
+            size="lg"
+            color={ORGANIC_WAVE_COLORS.page}
+            accent="rgba(255,255,255,0.42)"
+          />
         </section>
 
         {/* ---------- Kegiatan Mendatang (berjalan otomatis) ---------- */}
-        <section id="kegiatan" className="mt-6 scroll-mt-24 px-4">
+        <section id="kegiatan" className="scroll-mt-24 px-4 pt-1">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[15px] font-extrabold text-ink">Kegiatan Mendatang</h2>
             <Link href="/informasi" className="inline-flex items-center gap-0.5 text-[12px] font-bold text-emerald-700">

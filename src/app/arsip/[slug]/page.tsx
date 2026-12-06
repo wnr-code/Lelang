@@ -5,6 +5,7 @@ import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { EventRecapBody } from "@/components/event-recap";
 import { RecapDownload } from "@/components/recap-download";
+import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
 import { getEventBySlug, getItemsWithStatus, getSurplus, getPhotos } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -27,13 +28,20 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
         </Link>
 
         <section className="card mt-3 overflow-hidden">
-          <div className="bg-stone-800 px-5 py-5 text-white">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-stone-300">Arsip Kegiatan</p>
-            <h1 className="mt-1 text-2xl font-extrabold">{event.title}</h1>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-300">
-              <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}</span>
-              {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
+          <div className="bg-stone-800 text-white">
+            <div className="px-5 pb-2 pt-5">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-stone-300">Arsip Kegiatan</p>
+              <h1 className="mt-1 text-2xl font-extrabold">{event.title}</h1>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-300">
+                <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}</span>
+                {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
+              </div>
             </div>
+            <OrganicWaveDivider
+              variant="dune"
+              size="md"
+              color={ORGANIC_WAVE_COLORS.white}
+            />
           </div>
           <div className="px-5 py-4">
             <p className="text-sm leading-relaxed text-stone-600">{event.description}</p>
