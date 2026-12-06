@@ -5,7 +5,7 @@ import { isPanitia } from "@/lib/auth";
 import { getAllEvents, getItemsWithStatus, getFulfillmentsWithContactForEvent, getEventProgress, getCashAllocations } from "@/lib/queries";
 import { GoodsBoard } from "@/components/panitia-goods";
 import { EmptyState, ProgressBar } from "@/components/ui";
-import { fulfillmentDeadline, formatDeadlineWIB, deadlinePhase, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
+import { fulfillmentDeadline, fulfillmentCutoff, formatDeadlineWIB, formatWIBDateTime, deadlinePhase, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 import type { CashAllocationWithEvent } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -40,13 +40,13 @@ export default async function BarangPage({ searchParams }: { searchParams: Promi
       {!selected ? (
         <EmptyState icon={<PackageCheck className="h-10 w-10" />} title="Belum ada kegiatan" subtitle="Buat kegiatan dulu di menu Kelola Kegiatan." />
       ) : (
-        <GoodsView eventId={selected.id} eventTitle={selected.title} eventDate={selected.event_date} />
+        <GoodsView eventId={selected.id} eventTitle={selected.title} eventDate={selected.event_date} eventTime={selected.event_time} />
       )}
     </div>
   );
 }
 
-async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; eventTitle: string; eventDate: string | null }) {
+async function GoodsView({ eventId, eventTitle, eventDate, eventTime }: { eventId: number; eventTitle: string; eventDate: string | null; eventTime: string | null }) {
   const [items, progress, allocations] = await Promise.all([
     getItemsWithStatus(eventId),
     getEventProgress(eventId),
@@ -62,11 +62,12 @@ async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; 
   }
   const itemFuls = items.map((item) => ({ item, fulfillments: byItem.get(item.id) ?? [] }));
   const deadline = fulfillmentDeadline(eventDate);
+  const cutoff = fulfillmentCutoff(eventDate, eventTime);
   const allFulfilled = progress.total > 0 && progress.fulfilled >= progress.total;
-  const phase = deadlinePhase(eventDate);
+  const phase = deadlinePhase(eventDate, eventTime);
   const sisa = progress.total - progress.fulfilled;
   // Peringatan hanya bila masih ada yang kurang — jangan menakuti saat sudah cukup.
-  const telat = !allFulfilled && sisa > 0 && (phase === "lewat-target" || phase === "hari-acara" || phase === "lewat-acara");
+  const telat = !allFulfilled && sisa > 0 && (phase === "lewat-target" || phase === "hari-acara" || phase === "lewat-batas" || phase === "lewat-acara");
 
   return (
     <div>
@@ -75,14 +76,16 @@ async function GoodsView({ eventId, eventTitle, eventDate }: { eventId: number; 
           <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <div className="min-w-0">
             <p className="text-[13px] font-extrabold text-emerald-800">
-              Target {formatDeadlineWIB(deadline)} <span className="font-bold text-stone-400">({FULFILLMENT_DEADLINE_LABEL})</span> · batas akhir hari acara
+              Target H-2: {formatDeadlineWIB(deadline)} sampai 23.59 WIB · batas akhir penyerahan: {cutoff ? formatWIBDateTime(cutoff) : "saat acara dimulai"}
             </p>
             <p className={`mt-1 text-[12px] font-bold ${allFulfilled ? "text-emerald-700" : telat ? "text-rose-600" : "text-amber-600"}`}>
               {allFulfilled
                 ? "Seluruh kebutuhan sudah terpenuhi. ✓"
-                : telat
-                  ? `${sisa} item belum terpenuhi — target ${FULFILLMENT_DEADLINE_LABEL} sudah terlewat. Segera hubungi donatur.`
-                  : `${sisa} item masih perlu dipenuhi.`}
+                : phase === "lewat-batas" || phase === "lewat-acara"
+                  ? `${sisa} item belum terpenuhi — batas penyerahan saat acara dimulai sudah lewat.`
+                  : telat
+                    ? `${sisa} item belum terpenuhi — target ${FULFILLMENT_DEADLINE_LABEL} terlewati, tetapi masih bisa dipenuhi sebelum acara dimulai.`
+                    : `${sisa} item masih perlu dipenuhi.`}
             </p>
           </div>
         </div>

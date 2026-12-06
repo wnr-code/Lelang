@@ -63,7 +63,7 @@ export default async function PanitiaPengaturanPage() {
         </h2>
         <ul className="space-y-1.5 text-[13px] leading-relaxed text-stone-600">
           <li>• <b>Setujui</b> di Pengajuan → <b>tandai diterima</b> di Barang &amp; Patungan. Progres publik hanya naik setelah diterima fisik.</li>
-          <li>• Target pemenuhan <b>{FULFILLMENT_DEADLINE_LABEL}</b> (dua hari sebelum acara); batas akhir hari acara.</li>
+          <li>• Target pemenuhan <b>{FULFILLMENT_DEADLINE_LABEL}</b> sampai 23.59 WIB; batas akhir penyerahan saat acara dimulai.</li>
           <li>• Nomor WhatsApp anggota <b>hanya terlihat panitia</b>, tidak pernah tampil di publik.</li>
           <li>• <b>Infaq Dana</b> dicatat manual setelah rekening diperiksa. Nominal hanya untuk panitia dan tidak mengubah progres lelang.</li>
           <li>• Batas form publik: <b>{MAX_PER_WINDOW} pengajuan/jam</b> per nomor atau IP.</li>

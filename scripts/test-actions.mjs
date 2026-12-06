@@ -681,39 +681,50 @@ console.log("== Gotong Royong: target pemenuhan H-2 (sebelum acara) ==");
   check("FULFILLMENT_LEAD_DAYS = 2", ET.FULFILLMENT_LEAD_DAYS === 2);
   check("label target = H-2", ET.FULFILLMENT_DEADLINE_LABEL === "H-2");
   const dl = ET.fulfillmentDeadline("2026-12-23");
-  // 21 Des 00:00 WIB = 20 Des 17:00 UTC. Dulu keliru 25 Des (sesudah acara).
-  check("H-2 dari 23 Des = 21 Des 00:00 WIB", dl.toISOString() === "2026-12-20T17:00:00.000Z");
+  // H-2 tetap berlaku sepanjang 21 Desember: 23:59:59.999 WIB = 16:59:59.999 UTC.
+  check("H-2 dari 23 Des = akhir 21 Des WIB", dl.toISOString() === "2026-12-21T16:59:59.999Z");
   check("formatDeadlineWIB 21 Desember 2026", ET.formatDeadlineWIB(dl) === "21 Desember 2026");
   check("target selalu SEBELUM tanggal acara", dl.getTime() < new Date("2026-12-23T00:00:00+07:00").getTime());
   const screenshotTime = new Date("2026-12-06T11:41:00.000Z");
   const bannerCountdown = ET.countdownParts(dl, screenshotTime);
-  check("countdown banner menuju target H-2 (14 hari 5 jam 19 menit)", bannerCountdown.days === 14 && bannerCountdown.hours === 5 && bannerCountdown.minutes === 19);
+  check("countdown banner menuju akhir H-2 (15 hari 5 jam 18 menit)", bannerCountdown.days === 15 && bannerCountdown.hours === 5 && bannerCountdown.minutes === 18);
   const eventStart = ET.eventStartsAt({ event_date: "2026-12-23", event_time: "19:30" });
   const eventCountdown = ET.countdownParts(eventStart, screenshotTime);
   check("countdown acara tetap menuju tanggal dan jam mulai (17 hari 49 menit)", eventCountdown.days === 17 && eventCountdown.hours === 0 && eventCountdown.minutes === 49);
   const fs = await import("node:fs");
   const lelangLive = fs.readFileSync("src/components/lelang-live.tsx", "utf8");
   const eventCountdownComponent = fs.readFileSync("src/components/event-countdown.tsx", "utf8");
+  const eventPage = fs.readFileSync("src/app/kegiatan/[slug]/page.tsx", "utf8");
   check("banner lelang memakai timestamp H-2", lelangLive.includes("new Date(deadlineAt)") && lelangLive.includes("countdownParts(target, new Date(now))"));
+  check("banner lelang menyebut target, bukan waktu berakhir", lelangLive.includes("Target pemenuhan (H-2) dalam") && !lelangLive.includes("Berakhir dalam"));
+  check("banner menjelaskan batas penyerahan saat acara dimulai", lelangLive.includes("Batas akhir penyerahan: saat acara dimulai"));
   check("countdown acara tetap memakai startsAt", eventCountdownComponent.includes("new Date(startsAt)") && eventCountdownComponent.includes("countdownParts(target, new Date(now))"));
+  check("event countdown mendapat tanggal dan jam mulai WIB", eventPage.includes("EventCountdown startsAt={starts.toISOString()}") && eventPage.includes("eventStartLabel={starts ? formatWIBDateTime(starts) : \"\"}"));
+  check("lelang aktif tidak ditutup otomatis oleh hitungan target", eventPage.includes('const isActive = event.status === "active"') && eventPage.includes("{isActive && ("));
   check("deadline null bila tanggal kosong", ET.fulfillmentDeadline(null) === null && ET.fulfillmentDeadline("") === null);
   check("deadline null bila tanggal rusak", ET.fulfillmentDeadline("bukan-tanggal") === null);
   const dl2 = ET.fulfillmentDeadline("2027-01-01");
   check("H-2 lintas tahun = 30 Desember 2026", ET.formatDeadlineWIB(dl2) === "30 Desember 2026");
   check("tanggal dengan jam tetap dipakai harinya saja", ET.formatDeadlineWIB(ET.fulfillmentDeadline("2026-12-23T19:30:00")) === "21 Desember 2026");
 
-  // Batas keras = awal hari acara, bukan target H-2.
-  const cut = ET.fulfillmentCutoff("2026-12-23");
-  check("batas keras = hari acara 00:00 WIB", cut.toISOString() === "2026-12-22T17:00:00.000Z");
+  // Batas keras = tanggal dan jam mulai acara; bila jam kosong, eventStartsAt memakai 00:00 WIB.
+  const cut = ET.fulfillmentCutoff("2026-12-23", "19:30");
+  check("batas keras mengikuti jam mulai 19:30 WIB", cut.toISOString() === "2026-12-23T12:30:00.000Z");
+  const cutNoTime = ET.fulfillmentCutoff("2026-12-23");
+  check("batas keras mempertahankan fallback 00:00 WIB", cutNoTime.toISOString() === "2026-12-22T17:00:00.000Z");
   check("batas keras null bila tanggal kosong", ET.fulfillmentCutoff(null) === null);
 
-  // Fase: dipakai untuk peringatan jujur di panel panitia.
+  // Fase: target H-2 berakhir setelah hari H-2, lalu cutoff persis saat acara dimulai.
   const jam = (s) => new Date(s + "+07:00");
-  check("sebelum target = tepat-waktu", ET.deadlinePhase("2026-12-23", jam("2026-12-20T10:00:00")) === "tepat-waktu");
-  check("tepat di target = lewat-target", ET.deadlinePhase("2026-12-23", jam("2026-12-21T00:00:00")) === "lewat-target");
-  check("antara target dan acara = lewat-target", ET.deadlinePhase("2026-12-23", jam("2026-12-22T10:00:00")) === "lewat-target");
-  check("hari acara = hari-acara", ET.deadlinePhase("2026-12-23", jam("2026-12-23T08:00:00")) === "hari-acara");
-  check("setelah hari acara = lewat-acara", ET.deadlinePhase("2026-12-23", jam("2026-12-24T01:00:00")) === "lewat-acara");
+  check("sebelum target = tepat-waktu", ET.deadlinePhase("2026-12-23", "19:30", jam("2026-12-20T10:00:00")) === "tepat-waktu");
+  check("akhir H-2 masih tepat-waktu", ET.deadlinePhase("2026-12-23", "19:30", jam("2026-12-21T23:59:59.999")) === "tepat-waktu");
+  check("setelah akhir H-2 = lewat-target", ET.deadlinePhase("2026-12-23", "19:30", jam("2026-12-22T00:00:00")) === "lewat-target");
+  check("hari acara sebelum mulai = hari-acara", ET.deadlinePhase("2026-12-23", "19:30", jam("2026-12-23T08:00:00")) === "hari-acara");
+  check("tepat saat mulai acara = lewat-batas", ET.deadlinePhase("2026-12-23", "19:30", jam("2026-12-23T19:30:00")) === "lewat-batas");
+  check("sesudah jam acara pada hari yang sama = lewat-batas", ET.deadlinePhase("2026-12-23", "19:30", jam("2026-12-23T20:00:00")) === "lewat-batas");
+  check("hari setelah acara = lewat-acara", ET.deadlinePhase("2026-12-23", "19:30", jam("2026-12-24T01:00:00")) === "lewat-acara");
+  check("API fase lama dengan Date sebagai argumen kedua tetap didukung", ET.deadlinePhase("2026-12-23", jam("2026-12-22T10:00:00")) === "lewat-target");
+  check("jam kosong mengikuti cutoff 00:00 WIB", ET.deadlinePhase("2026-12-23", null, jam("2026-12-23T00:00:00")) === "lewat-batas");
   check("fase null bila tanggal kosong", ET.deadlinePhase(null) === null);
 }
 
@@ -1656,7 +1667,8 @@ console.log("== Tentang: kata-kata sesuai alur nyata ==");
   check("cara membaca progres emas/hijau ada", t.includes("Cara Membaca Progres") && t.includes("Emas = komitmen") && t.includes("Hijau = diterima fisik"));
   check("target H-2 disebut", t.includes("H-2"));
   check("tidak lagi menjanjikan H+2", !t.includes("H+2"));
-  check("batas akhir hari acara disebut", t.includes("batas akhirnya hari acara"));
+  check("target H-2 sampai akhir hari dan batas akhir saat acara dimulai dijelaskan", t.includes("sampai 23.59 WIB") && t.includes("Batas akhir penyerahan adalah saat acara dimulai"));
+  check("FAQ menjelaskan bantuan masih bisa dipenuhi setelah target H-2", t.includes("Bantuan masih bisa dipenuhi sampai acara dimulai"));
   check("notifikasi di Pengaturan disebut", t.includes("notifikasi di menu Pengaturan"));
   check("rekap publik tanpa login disebut", t.includes("tanpa login"));
   check("tidak memakai label Koordinator", !t.includes("Koordinator"));
@@ -1751,10 +1763,11 @@ console.log("== Panel panitia: ringkas, tanpa mengulang halaman publik ==");
   check("target H-2 disebut di aturan kerja", set.includes("{FULFILLMENT_DEADLINE_LABEL}"));
 
   const barang = rd("src/app/panitia/barang/page.tsx");
-  check("kartu target menyebut H-2", barang.includes("{FULFILLMENT_DEADLINE_LABEL}"));
-  check("kartu target menyebut batas hari acara", barang.includes("batas akhir hari acara"));
+  check("kartu target menyebut H-2 dan akhir hari", barang.includes("Target H-2:") && barang.includes("sampai 23.59 WIB"));
+  check("kartu target memakai jam acara sebagai batas penyerahan", barang.includes("batas akhir penyerahan") && barang.includes("formatWIBDateTime(cutoff)"));
   check("tidak lagi menjanjikan H+2", !barang.includes("H+2"));
-  check("peringatan bila target terlewat", barang.includes("sudah terlewat"));
+  check("peringatan target tetap membolehkan pemenuhan sebelum acara", barang.includes("target ${FULFILLMENT_DEADLINE_LABEL} terlewati, tetapi masih bisa dipenuhi sebelum acara dimulai"));
+  check("peringatan setelah cutoff dibedakan dari target H-2", barang.includes("batas penyerahan saat acara dimulai sudah lewat"));
   check("peringatan hanya bila masih kurang", barang.includes("!allFulfilled && sisa > 0"));
 
   // Tidak ada paragraf penjelasan panjang yang mengulang halaman publik.

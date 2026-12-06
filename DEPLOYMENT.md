@@ -1,7 +1,7 @@
 # Panduan Deploy — Lelang Kebaikan Cigatas (Cloudflare Worker)
 
 Target: **Cloudflare Worker** `lelang.appwnr.workers.dev` + domain kustom **`lelang.cgs.my.id`**
-+ database **Supabase**. Worker dan domain sudah Anda buat; aplikasi kini **siap di-deploy**.
++ database **Supabase**. Worker dan domain sudah Anda buat; aplikasi diterbitkan melalui Cloudflare Workers Builds.
 
 ---
 
@@ -15,9 +15,14 @@ Target: **Cloudflare Worker** `lelang.appwnr.workers.dev` + domain kustom **`lel
 | Supabase (database) | ✅ Skema + seed diterapkan; foto hanya menyimpan metadata di tabel `photos` |
 | Cloudflare R2 (bucket `liqo`, binding `Lelang`) | ✅ Wajib untuk foto produksi — sudah diatur di `wrangler.jsonc` |
 | Ekspor PDF/Excel (pilihan data) | ✅ Selesai & teruji |
-| Uji logika bisnis | ✅ `npm test` → 1.454 pemeriksaan lulus |
-| Deploy ke Worker + domain | ⚠️ Tinggal dijalankan di akun Cloudflare Anda (lihat §3) |
+| Uji logika bisnis | ✅ `npm test` → 1.519 pemeriksaan lulus |
+| Deploy ke Worker + domain | ✅ Cloudflare Workers Builds sudah terhubung ke `main`; verifikasi build production setelah merge (lihat §3) |
 
+> **Alur rilis repo ini:** merge ke `main` memicu Cloudflare Workers Builds untuk environment `production`.
+> Periksa check `Workers Builds: lelang` pada commit merge, bukan hanya status build PR; build PR dapat gagal
+> sementara build production pada commit merge berhasil. Jangan membuat GitHub Actions workflow deploy terpisah.
+> GitHub Releases juga bukan mekanisme rilis aplikasi ini.
+>
 > Preview di sandbox ini memakai **SQLite** (`node:sqlite`) karena jaringan sandbox tidak bisa
 > menjangkau `supabase.co`. Di produksi (Worker), aplikasi otomatis memakai **Supabase** bila
 > env `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` diisi. Tidak ada perubahan kode yang diperlukan.
@@ -53,54 +58,37 @@ Adapter: `@opennextjs/cloudflare` + `wrangler`. Konfigurasi: `wrangler.jsonc`, `
 
 ## 3. Deploy ke Cloudflare Worker
 
-Tidak ada koneksi API Cloudflare dari sandbox ini, jadi deploy dijalankan di akun Anda.
-Pilih **salah satu** jalur berikut.
+### Jalur utama — Cloudflare Workers Builds (sudah terhubung)
 
-### Jalur A — Paling langsung: `wrangler` dari komputer Anda
+Repo **`wnr-code/Lelang`** sudah terhubung ke Cloudflare Workers Builds untuk Worker **`lelang`**.
+Merge perubahan ke `main` memicu build dan deployment production; tidak perlu membuat GitHub Actions
+workflow deploy atau menjalankan `wrangler deploy` dari sandbox.
+
+1. Selesaikan perubahan pada branch Arena aktif, jalankan validasi, lalu push branch dan merge PR ke `main` saat pengguna meminta rilis.
+2. Setelah merge, periksa check **`Workers Builds: lelang` pada commit merge di `main`**. Contoh:
+
+   ```bash
+   gh api repos/wnr-code/Lelang/commits/<merge-sha>/check-runs \
+     --jq '.check_runs[] | select(.name == "Workers Builds: lelang") | {status, conclusion, details_url}'
+   ```
+
+3. Check PR dapat berstatus gagal meskipun build production setelah merge berhasil. Karena itu, jangan menyimpulkan hasil rilis hanya dari check PR; gunakan check pada commit merge.
+4. Nyatakan rilis selesai hanya setelah Workers Build di environment `production` berstatus sukses. Jika akses tersedia, lanjutkan dengan `/api/health` dan pastikan `ready: true`.
+
+Cloudflare Workers Builds sudah berhasil pada merge PR **#69**, **#81**, dan **#82**. GitHub Releases bukan mekanisme rilis aplikasi ini.
+
+### Jalur manual — cadangan saja
+
+Gunakan jalur ini hanya jika integrasi Workers Builds memang tidak tersedia/gagal dan ada akses Cloudflare yang sah. Jangan meminta pengguna menempelkan token atau menjalankan perintah ini bila alur Workers Builds dapat dipakai.
 
 ```bash
-# 1. Ambil kode terbaru (branch arena/f17867f4-lelang atau main setelah di-merge)
-git clone https://github.com/wnr-code/Lelang.git
-cd Lelang
 npm install
-
-# 2. Login ke Cloudflare (membuka browser)
 npx wrangler login
-
-# 3. Isi rahasia produksi (lihat §5). Contoh:
-npx wrangler secret put PANITIA_PASSWORD
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put SUPABASE_URL
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-
-# 4. Build + deploy sekaligus
 npm run deploy
 ```
 
 `npm run deploy` = `opennextjs-cloudflare build && opennextjs-cloudflare deploy`.
-Setelah selesai, situs live di `https://lelang.appwnr.workers.dev`.
-
-> Nama worker di `wrangler.jsonc` adalah **`lelang`** — harus sama dengan Worker yang sudah Anda
-> buat (`lelang.appwnr.workers.dev`). Bila berbeda, ubah field `name` dan `services[].service`.
-
-### Jalur B — Otomatis via GitHub (Cloudflare Workers Builds)
-
-Cocok bila ingin setiap `git push` otomatis deploy.
-
-1. Buka **dash.cloudflare.com** → **Workers & Pages** → worker **`lelang`** → tab **Settings** →
-   **Builds** (atau **Create** → **Workers** → **Connect to Git**).
-2. Hubungkan repo GitHub **`wnr-code/Lelang`**, branch produksi (mis. `main`).
-3. Build settings:
-   - **Build command:** `npx opennextjs-cloudflare build`
-   - **Deploy command:** `npx wrangler deploy`
-   - **Root directory:** `/` (root repo)
-   - **Node version:** `22` (repo menyertakan `.nvmrc` = 22; bila build image tidak membacanya,
-     set variabel build `NODE_VERSION=22`). Aplikasi diuji di Node 22.
-4. Tambahkan **environment variables** (lihat §5) di settings Builds/Variables.
-5. Simpan → trigger build pertama. Setiap push ke branch akan build + deploy otomatis.
-
-> Karena sandbox sudah push ke branch `arena/f17867f4-lelang`, Anda bisa merge ke `main` dulu
-> (atau arahkan Workers Builds ke branch tersebut) agar build mengambil kode terbaru.
+Nama worker di `wrangler.jsonc` adalah **`lelang`** (`lelang.appwnr.workers.dev`).
 
 ---
 
@@ -120,9 +108,7 @@ Anda sudah menetapkan domain kustom ke Worker. Bila belum aktif / perlu dicek:
 
 ## 5. Environment variables (produksi)
 
-Set via `wrangler secret put <NAMA>` (Jalur A) atau dashboard Workers → **Settings →
-Variables and Secrets** (Jalur B — bagian *runtime*, **bukan** "Build variables").
-**Jangan** menulis nilai rahasia di `wrangler.jsonc` atau commit ke git.
+Kelola secret runtime Worker `lelang` lewat **Settings → Variables and Secrets** (bagian *runtime*, bukan "Build variables"). Untuk jalur manual cadangan, gunakan `npx wrangler secret put <NAMA>`. Kredensial deployment ditangani oleh integrasi Cloudflare Workers Builds yang sudah terhubung; jangan menulis token ke `wrangler.jsonc` atau commit secret ke git.
 
 | Variabel | Wajib | Keterangan |
 | --- | --- | --- |
@@ -211,11 +197,10 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 
 ## 9. Ringkasan
 
-- **Selesai:** aplikasi + kompatibilitas Worker (build & dry-run lulus) + ekspor PDF/Excel +
-  skema/seed Supabase + bucket Storage + 1.454 pemeriksaan lokal.
-- **Tinggal Anda lakukan:** deploy via Jalur A (`wrangler login` + `npm run deploy`) atau Jalur B
-  (Workers Builds), isi 4 env vars, pastikan domain `lelang.cgs.my.id` aktif. Perhatikan §6 (paket
-  Workers Paid untuk ukuran bundle ini).
+- **Rilis produksi:** Cloudflare Workers Builds terhubung ke `main`; merge PR memicu deployment.
+  Verifikasi check `Workers Builds: lelang` pada commit merge, bukan hanya check PR. Lihat §3.
+- **Status aplikasi:** build Worker dan tes lokal telah lulus; Supabase/R2 harus tetap memiliki
+  secret/binding runtime yang terpasang. Perhatikan §5–§6 untuk variabel dan batas paket Worker.
 ## 10. Fase 3 — Kategori, jam acara, countdown & notifikasi Android
 
 **Kategori kebutuhan (tab).** `items.category` ∈ `sembako | barang | tenaga | lainnya`.

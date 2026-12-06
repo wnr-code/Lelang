@@ -53,7 +53,7 @@ const FAQ = [
   { q: "Boleh membantu sebagian atau bersama orang lain?", a: "Boleh. Satu kebutuhan bisa dipatungi banyak orang dan diserahkan bertahap sesuai kesanggupan. Nama donatur tampil sesuai izin: pakai nama, Hamba Allah, atau tanpa nama. Tidak ada peringkat donatur." },
   { q: "Siapa yang menetapkan PJ?", a: "Panitia. PJ berarti Penanggung Jawab. Anggota hanya menyampaikan kesediaan; penetapan PJ dilakukan panitia." },
   { q: "Kapan bantuan saya dihitung terpenuhi?", a: "Setelah panitia menandai diterima secara nyata. Sebelum itu statusnya masih komitmen atau janji, jadi progres hijau belum bertambah. Pantau melalui kode lacak atau kartu kebutuhan." },
-  { q: "Kapan batas akhir membantu?", a: "Targetnya seluruh kebutuhan terpenuhi dua hari sebelum acara, dan batas akhirnya hari acara. Barang dibutuhkan saat acara berlangsung, jadi semakin awal semakin baik." },
+  { q: "Kapan batas akhir membantu?", a: "Target pemenuhan H-2 (dua hari sebelum acara) berlaku sampai pukul 23.59 WIB. Bantuan masih bisa dipenuhi sampai acara dimulai, dan penyerahan paling lambat saat itu. Semakin awal semakin baik." },
   { q: "Bagaimana mendapat kabar kegiatan terbaru?", a: "Aktifkan notifikasi di menu Pengaturan. Undangan dan informasi baru juga tampil di halaman Informasi." },
 ];
 
@@ -247,7 +247,7 @@ export default function TentangPage() {
             </div>
             <p className="flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[11.5px] font-bold leading-relaxed text-emerald-800">
               <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
-              Target kebutuhan terpenuhi H-2 atau dua hari sebelum acara, paling lambat pada hari acara.
+              Target pemenuhan H-2 (dua hari sebelum acara) berlaku sampai 23.59 WIB. Batas akhir penyerahan adalah saat acara dimulai.
             </p>
           </div>
         </section>
@@ -311,7 +311,7 @@ export default function TentangPage() {
                 "Lelang kebutuhan untuk bantuan barang dan tenaga. Jika ingin berbagi dalam bentuk uang, gunakan Infaq Dana melalui transfer. Jumlah infaq tidak ditampilkan.",
                 "Anggota tidak menetapkan PJ sendiri; itu tugas panitia.",
                 "Janji bantuan belum dihitung terpenuhi sampai panitia menandai penerimaan secara nyata.",
-                "Target terpenuhi dua hari sebelum acara; batas akhirnya hari acara.",
+                "Target pemenuhan H-2 berlaku sampai pukul 23.59 WIB; batas akhir penyerahan adalah saat acara dimulai.",
                 "Tidak perlu memasang aplikasi — cukup buka link di browser HP.",
               ].map((text) => (
                 <p key={text} className="flex items-start gap-2">
