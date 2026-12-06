@@ -40,8 +40,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <PublicHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-10">
         <div className="mt-4 flex items-center justify-between gap-3">
-          <Link href="/" className="inline-flex items-center gap-1 text-xs font-bold text-stone-400 hover:text-emerald-700">
-            <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke beranda
+          <Link href="/lelang" className="inline-flex items-center gap-1 text-xs font-bold text-stone-400 hover:text-emerald-700">
+            <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar lelang
           </Link>
           <ShareBanner
             url={`/kegiatan/${event.slug}`}
