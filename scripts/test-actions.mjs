@@ -2812,14 +2812,22 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   check("banner tidak lagi memakai tinggi paksa", !home.includes("min-h-[344px]") && !home.includes("pb-20"));
   check("baris tombol punya jarak antar tombol", home.includes('mt-4 flex flex-wrap items-center gap-2.5'));
   const newIllustrations = [
+    "hero-illustration-ikhwan.webp",
+    "hero-illustration-akhwat.webp",
+    "hero-illustration-lelang-majelis.webp",
+    "hero-illustration-panitia-majelis.webp",
+  ];
+  const oldIllustrations = [
     "hero-illustration-giving.webp",
     "hero-illustration-gotong-royong.webp",
     "hero-illustration-learning.webp",
     "hero-illustration-bazaar.webp",
   ];
   check("masjid lama tetap menjadi ilustrasi pertama", heroArtwork.includes('src: "/images/hero-mosque.webp"'));
-  check("empat ilustrasi baru ikut bergantian di Beranda", newIllustrations.every((name) => heroArtwork.includes(`/images/${name}`) && fs.existsSync(`public/images/${name}`)));
-  check("empat WebP baru tetap ringan untuk HP", newIllustrations.reduce((total, name) => total + fs.statSync(`public/images/${name}`).size, 0) < 300_000);
+  check("empat ilustrasi baru sesuai acara Majelis dan Cigatas", newIllustrations.every((name) => heroArtwork.includes(`/images/${name}`) && fs.existsSync(`public/images/${name}`)));
+  check("carousel menyebut kajian Ikhwan, Akhwat, lelang dan panitia Majelis", heroArtwork.includes("Kajian Ikhwan Majelis Qurrotul'ain") && heroArtwork.includes("Pengajian Akhwat Korwil Cigatas") && heroArtwork.includes("Lelang kebaikan saat kajian") && heroArtwork.includes("Persiapan panitia acara Majelis") && !heroArtwork.includes("Bazar kebaikan warga"));
+  check("ilustrasi generik yang ditolak tidak ikut terpaket", oldIllustrations.every((name) => !fs.existsSync(`public/images/${name}`)));
+  check("empat WebP bertema tetap ringan untuk HP", newIllustrations.reduce((total, name) => total + fs.statSync(`public/images/${name}`).size, 0) < 300_000);
   check("beranda memakai rotasi lima gambar, bukan kartu thumbnail", home.includes("<HomeHeroIllustrations />") && !home.includes("hero-gotong-royong.webp"));
   check("rotasi ilustrasi berjalan otomatis", heroArtwork.includes("ROTATION_INTERVAL_MS = 7000") && heroArtwork.includes("setTimeout(() => showSlide(nextIndex)"));
   check("rotasi punya tombol pilih dan jeda yang bisa diakses", heroArtwork.includes('role="group"') && heroArtwork.includes("Tampilkan ilustrasi") && heroArtwork.includes("Jeda pergantian ilustrasi"));
