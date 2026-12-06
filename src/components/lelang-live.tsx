@@ -21,17 +21,20 @@ export interface LelangStats {
 
 /**
  * Banner "Lelang Kebutuhan … Sedang Berlangsung" ala flash sale:
- * palu beranimasi, titik LIVE berdenyut, stopwatch berjalan menuju acara,
+ * palu beranimasi, titik LIVE berdenyut, hitung mundur menuju target pemenuhan H-2,
  * dan progres perkembangan kebutuhan. Berdetak tiap detik di perangkat.
  */
 export function LelangLive({
   eventTitle,
   startsAt,
+  deadlineAt,
   stats,
   deadlineLabel = "",
 }: {
   eventTitle: string;
   startsAt: string | null;
+  /** Timestamp target pemenuhan H-2 (awal hari, WIB). */
+  deadlineAt: string | null;
   stats: LelangStats;
   /** Tanggal target H-2, mis. "21 Desember 2026". */
   deadlineLabel?: string;
@@ -39,14 +42,16 @@ export function LelangLive({
   const [now, setNow] = useState<number>(() => Date.now());
 
   useEffect(() => {
-    if (!startsAt) return;
+    if (!startsAt && !deadlineAt) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [startsAt]);
+  }, [startsAt, deadlineAt]);
 
-  const target = startsAt ? new Date(startsAt) : null;
-  const valid = target && !Number.isNaN(target.getTime());
+  const target = deadlineAt ? new Date(deadlineAt) : null;
+  const valid = target && Number.isFinite(target.getTime());
   const c = valid ? countdownParts(target, new Date(now)) : null;
+  const eventStart = startsAt ? new Date(startsAt) : null;
+  const eventStarted = Boolean(eventStart && Number.isFinite(eventStart.getTime()) && eventStart.getTime() <= now);
   const commitPct = stats.total > 0 ? Math.round((stats.committedFull / stats.total) * 100) : 0;
   const recvPct = stats.total > 0 ? Math.round((stats.fulfilled / stats.total) * 100) : 0;
 
@@ -72,27 +77,39 @@ export function LelangLive({
             </h2>
             <p className="mt-1 flex items-center gap-1.5 text-[12px] font-semibold text-emerald-50/90">
               <Flame className="h-3.5 w-3.5 text-gold" />
-              {c && !c.past ? "Segera bantu sebelum waktu habis!" : "Alhamdulillah, acara sedang/sudah berlangsung."}
+              {eventStarted
+                ? "Alhamdulillah, acara sedang/sudah berlangsung."
+                : c && !c.past
+                  ? "Segera bantu sebelum target pemenuhan H-2!"
+                  : c?.past
+                    ? "Bantu kebutuhan yang masih terbuka sebelum hari acara."
+                    : "Segera bantu sebelum waktu habis!"}
             </p>
           </div>
         </div>
 
-        {/* Stopwatch berjalan ala flash sale */}
-        {c && !c.past && (
+        {/* Hitung mundur menuju target pemenuhan H-2, bukan waktu mulai acara. */}
+        {(c || deadlineLabel) && (
           <div className="relative mt-4">
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-widest text-gold">Berakhir dalam</p>
-            <div className="flex items-end gap-1.5">
-              <TimeBox value={String(c.days)} label="hari" />
-              <Colon />
-              <TimeBox value={pad2(c.hours)} label="jam" />
-              <Colon />
-              <TimeBox value={pad2(c.minutes)} label="menit" />
-              <Colon />
-              <TimeBox value={pad2(c.seconds)} label="detik" highlight />
-            </div>
+            {c && !c.past ? (
+              <>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-widest text-gold">Berakhir dalam</p>
+                <div className="flex items-end gap-1.5">
+                  <TimeBox value={String(c.days)} label="hari" />
+                  <Colon />
+                  <TimeBox value={pad2(c.hours)} label="jam" />
+                  <Colon />
+                  <TimeBox value={pad2(c.minutes)} label="menit" />
+                  <Colon />
+                  <TimeBox value={pad2(c.seconds)} label="detik" highlight />
+                </div>
+              </>
+            ) : c?.past ? (
+              <p className="mb-1.5 text-[12px] font-extrabold text-amber-100">Target H-2 sudah terlewati</p>
+            ) : null}
             {deadlineLabel && (
               <p className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-50/90">
-                <CalendarClock className="h-3.5 w-3.5 text-gold" />
+                <CalendarClock className="h-3.5 w-3.5 shrink-0 text-gold" />
                 Target terpenuhi {deadlineLabel} (H-2) · batas akhir hari acara
               </p>
             )}

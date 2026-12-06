@@ -11,7 +11,7 @@ import { Share2, Check, Loader2 } from "lucide-react";
 export function ShareBanner({
   url = "/",
   title = "Lelang Kebaikan Bersama Cigatas",
-  text = "Satu Kepedulian, Banyak Kebaikan. Yuk ikut lelang kebaikan! #TongtinggalAngger",
+  text = "Satu Kepedulian, Banyak Kebaikan. Yuk ikut lelang kebaikan! #UlahTinggalAngger",
   image = "/images/banner-lelang-kebaikan.png",
   label = "Bagikan",
   className = "",
