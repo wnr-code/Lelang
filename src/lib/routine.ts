@@ -8,7 +8,7 @@ export const ROUTINE = {
   place: "Masjid Cut Nyak Dhien, Cisaray Ciamis",
   speaker: "K.H Apip Muplih Muhajir",
   speakerRole: "Sesepuh / Pimpinan Ponpes Al-Wahidiyyah",
-  hashtag: "#tongtinggalanger",
+  hashtag: "#ulahtinggalangger",
   poster: "/images/pengajian-rutin.webp",
 };
 

@@ -46,7 +46,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <ShareBanner
             url={`/kegiatan/${event.slug}`}
             title={`Lelang Kebaikan — ${event.title}`}
-            text={`Yuk bantu penuhi kebutuhan ${event.title} bersama Cigatas! #TongtinggalAngger`}
+            text={`Yuk bantu penuhi kebutuhan ${event.title} bersama Cigatas! #UlahTinggalAngger`}
             label="Bagikan"
           />
         </div>
@@ -90,9 +90,30 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
         </section>
 
+        {/* Tampilkan ajakan dan status lelang tepat setelah ringkasan acara agar langsung terlihat. */}
+        {isActive && (
+          <section className="mt-5" aria-label="Status lelang">
+            <LelangLive
+              eventTitle={event.title}
+              startsAt={starts ? starts.toISOString() : null}
+              deadlineAt={deadline ? deadline.toISOString() : null}
+              stats={stats}
+              deadlineLabel={deadline ? formatDeadlineWIB(deadline) : ""}
+            />
+          </section>
+        )}
+
+        {/* Papan lelang: carousel butuh PJ + grid kartu per kategori */}
+        <section className="mt-6" aria-label="Papan lelang kebutuhan">
+          <LelangTitle />
+          <div className="mt-4">
+            <AuctionBoard items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} eventId={event.id} />
+          </div>
+        </section>
+
         {/* Konsep gotong royong & patungan + target pemenuhan H-2 */}
         {isActive && (
-          <section className="card mt-4 px-5 py-4">
+          <section className="card mt-6 px-5 py-4">
             <p className="flex items-center gap-2 text-[13px] font-extrabold text-emerald-800">
               <HandHeart className="h-4 w-4 text-emerald-600" /> Gotong Royong &amp; Patungan
               <InfoHint title="Gotong Royong dan Patungan">
@@ -128,26 +149,6 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <EventRsvp eventId={event.id} eventTitle={event.title} eventSlug={event.slug} startsAt={starts.toISOString()} />
           </div>
         )}
-
-        {/* Banner lelang berjalan ala flash sale: palu beranimasi + stopwatch + progres */}
-        {isActive && (
-          <section className="mt-6">
-            <LelangLive
-              eventTitle={event.title}
-              startsAt={starts ? starts.toISOString() : null}
-              stats={stats}
-              deadlineLabel={deadline ? formatDeadlineWIB(deadline) : ""}
-            />
-          </section>
-        )}
-
-        {/* Papan lelang:carousel butuh PJ + grid kartu per kategori */}
-        <section className="mt-7">
-          <LelangTitle />
-          <div className="mt-4">
-            <AuctionBoard items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} eventId={event.id} />
-          </div>
-        </section>
 
         {isActive && (
           <section className="mt-6">

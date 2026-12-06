@@ -4,7 +4,7 @@ import { FooterContact } from "@/components/footer-contact";
 /** Sponsor resmi: aplikasi QuranKu di Google Play. */
 export const SPONSOR_NAME = "QuranKu — Al-Quran Digital";
 export const SPONSOR_URL = "https://play.google.com/store/apps/details?id=id.cgs.quranku";
-export const FOOTER_TAGLINE = "Tong Tinggal Angger";
+export const FOOTER_TAGLINE = "Ulah Tinggal Angger";
 export const FOOTER_TITLE = "Lelang Kebaikan Bersama";
 export const FOOTER_YEAR = 2026;
 /** Tagar pada baris terakhir footer, berdampingan dengan tautan sponsor. */
