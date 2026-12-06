@@ -40,8 +40,8 @@ export function PublicImpactStrip({ impact, recapHref }: { impact: PublicImpact;
         ))}
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
-        Dihitung dari bantuan yang sudah dicatat panitia pada {impact.items} kebutuhan. Satu orang yang membantu
-        beberapa kebutuhan tetap dihitung satu orang.
+        Khusus bantuan barang/tenaga yang sudah dicatat panitia pada {impact.items} kebutuhan. Satu orang yang
+        membantu beberapa kebutuhan tetap dihitung satu orang. Infaq dana dicatat terpisah.
       </p>
     </section>
   );

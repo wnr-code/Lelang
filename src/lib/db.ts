@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 function submissionsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -324,6 +324,27 @@ function migrate(db: DatabaseSync) {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- Infaq Dana manual: buku penerimaan terpisah dari lelang barang/tenaga.
+  -- amount & donor_name hanya untuk panitia. Tidak ada relasi ke submissions /
+  -- fulfillments sehingga tidak mungkin ikut mengubah progres pemenuhan.
+  CREATE TABLE IF NOT EXISTS cash_donations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER REFERENCES events(id) ON DELETE SET NULL,
+    donor_name TEXT NOT NULL,
+    public_name TEXT NOT NULL DEFAULT '',
+    show_public INTEGER NOT NULL DEFAULT 1,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    donated_on TEXT NOT NULL,
+    bank TEXT NOT NULL DEFAULT 'BCA',
+    reference TEXT NOT NULL DEFAULT '',
+    purpose TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'verified' CHECK (status IN ('verified','void')),
+    void_reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS rate_limits (
     key TEXT PRIMARY KEY,
     window_start TEXT NOT NULL,
@@ -338,6 +359,14 @@ function migrate(db: DatabaseSync) {
   CREATE INDEX IF NOT EXISTS idx_photos_event ON photos(event_id);
   CREATE INDEX IF NOT EXISTS idx_proposals_event ON item_proposals(event_id);
   CREATE INDEX IF NOT EXISTS idx_status_logs_entity ON status_logs(entity_type, entity_id);
+  CREATE INDEX IF NOT EXISTS idx_cash_donations_event ON cash_donations(event_id);
+  CREATE INDEX IF NOT EXISTS idx_cash_donations_public ON cash_donations(status, show_public, donated_on);
+  CREATE TRIGGER IF NOT EXISTS trg_cash_donations_updated
+  AFTER UPDATE ON cash_donations
+  FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+  BEGIN
+    UPDATE cash_donations SET updated_at = datetime('now') WHERE id = NEW.id;
+  END;
   `);
 
   upgrade(db);

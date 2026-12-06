@@ -178,8 +178,8 @@ export function PwaOnboarding() {
               Satu Kepedulian, Banyak Kebaikan
             </p>
             <p className="mt-2.5 text-center text-[13.5px] leading-relaxed text-stone-600">
-              Wadah gotong royong digital untuk memenuhi kebutuhan kegiatan bersama. Pilih kebutuhan yang masih terbuka,
-              tawarkan bantuan Anda, dan lihat kebaikan berkumpul secara terbuka.
+              Wadah gotong royong digital untuk memenuhi kebutuhan kegiatan bersama. Pilih barang atau tenaga
+              yang masih dibutuhkan, atau gunakan Infaq Dana manual yang tercatat terpisah.
             </p>
             <ul className="mt-4 space-y-2">
               <Point icon={<HandHeart className="h-4 w-4" />} text="Terbuka untuk umum — siapa pun dapat ikut berbagi." />
@@ -213,7 +213,7 @@ export function PwaOnboarding() {
                 no={2}
                 icon={<HandHeart className="h-4 w-4" />}
                 title="Tekan “Ikut Lelang”"
-                desc="Isi nama panggilan dan jumlah kesediaan Anda — barang, sembako, atau tenaga. Simpan kode lacak yang muncul."
+                desc="Isi nama panggilan dan jumlah barang atau waktu tenaga. Tidak ada nominal uang pada jalur lelang. Simpan kode lacak yang muncul."
               />
               <Step
                 no={3}
@@ -222,6 +222,10 @@ export function PwaOnboarding() {
                 desc="Bantuan Anda tercatat, progres kebutuhan bergerak, dan hasilnya dapat dilihat semua orang di halaman rekap."
               />
             </ol>
+            <p className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-900 ring-1 ring-amber-100">
+              Ingin membantu dengan uang? Gunakan <b>Infaq Dana</b> di halaman kegiatan: transfer manual,
+              lalu konfirmasi. Pencatatannya terpisah dari lelang dan tanpa nominal di publik.
+            </p>
             <div className="mt-4">
               <AuctionIllustration compact />
             </div>

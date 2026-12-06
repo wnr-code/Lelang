@@ -149,6 +149,44 @@ export interface AnnouncementRow {
   updated_at: string;
 }
 
+/**
+ * Infaq Dana manual — BUKAN bagian dari lelang barang/tenaga.
+ *
+ * Nominal dan nama pengirim bersifat internal panitia. Baris ini tidak pernah
+ * dipakai menghitung progres kebutuhan, donatur, atau dampak publik. Catatan
+ * publik hanya membaca nama tampilan yang diizinkan, tanpa nominal.
+ */
+export type CashDonationStatus = "verified" | "void";
+
+export interface CashDonationRow {
+  id: number;
+  event_id: number | null;
+  donor_name: string;
+  public_name: string;
+  show_public: number;
+  amount: number;
+  donated_on: string;
+  bank: string;
+  reference: string;
+  purpose: string;
+  note: string;
+  status: CashDonationStatus;
+  void_reason: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Baris aman untuk halaman publik: tanpa nominal, nama asli, referensi & catatan. */
+export interface PublicCashDonation {
+  id: number;
+  event_id: number | null;
+  event_title: string;
+  event_slug: string;
+  public_name: string;
+  donated_on: string;
+  purpose: string;
+}
+
 /** Satu donatur pada sebuah item (untuk tampilan patungan publik). */
 export interface ItemDonor {
   name: string;

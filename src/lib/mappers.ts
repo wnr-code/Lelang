@@ -11,6 +11,8 @@ import type {
   PhotoRow,
   ItemProposalRow,
   AnnouncementRow,
+  CashDonationRow,
+  CashDonationStatus,
 } from "./types";
 
 /** timestamptz ISO ("2026-11-27T10:00:00+00:00") -> "2026-11-27 10:00:00" (UTC). */
@@ -163,5 +165,25 @@ export function mapProposal(r: Raw): ItemProposalRow {
     decided_at: normTs(r.decided_at),
     decision_note: String(r.decision_note ?? ""),
     approved_item_id: r.approved_item_id == null ? null : Number(r.approved_item_id),
+  };
+}
+
+export function mapCashDonation(r: Raw): CashDonationRow {
+  return {
+    id: Number(r.id),
+    event_id: r.event_id == null ? null : Number(r.event_id),
+    donor_name: String(r.donor_name ?? ""),
+    public_name: String(r.public_name ?? ""),
+    show_public: b(r.show_public),
+    amount: Number(r.amount ?? 0),
+    donated_on: normDate(r.donated_on) ?? "",
+    bank: String(r.bank ?? ""),
+    reference: String(r.reference ?? ""),
+    purpose: String(r.purpose ?? ""),
+    note: String(r.note ?? ""),
+    status: (r.status === "void" ? "void" : "verified") as CashDonationStatus,
+    void_reason: String(r.void_reason ?? ""),
+    created_at: normTs(r.created_at) ?? "",
+    updated_at: normTs(r.updated_at) ?? "",
   };
 }

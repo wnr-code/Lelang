@@ -2760,7 +2760,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("panel panitia tidak mengirim peran dari browser", !panel.includes("role: \"panitia\"") && panel.includes('enablePush("Panitia")'));
   check("halaman notifikasi panitia memuat panel", halNotif.includes("<PanitiaPushPanel counts={subs} log={notifyLog} />"));
   check("skema SQLite punya peran & riwayat", dbSrc.includes("role TEXT NOT NULL DEFAULT 'anggota'") && dbSrc.includes("CREATE TABLE IF NOT EXISTS notify_log"));
-  check("versi skema naik", dbSrc.includes("const SCHEMA_VERSION = 9"));
+  check("versi skema naik", dbSrc.includes("const SCHEMA_VERSION = 10"));
   const prefs = rd("src/lib/member-prefs.ts");
   const memberSet = rd("src/components/member-settings.tsx");
   check("kunci data diri satu sumber", prefs.includes('export const NICKNAME_KEY = "cigatas.nickname"') && memberSet.includes('export { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs"'));
@@ -2821,6 +2821,127 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   check("pita hormati kurangi animasi", carousel.includes("prefers-reduced-motion: reduce") && carousel.includes("!reduced && !paused"));
   check("duplikat tidak mengganggu keyboard", carousel.includes("tabIndex={duplicate ? -1 : 0}") && carousel.includes("aria-hidden={duplicate || undefined}"));
   check("tepi pudar mengikuti latar halaman", carousel.includes("from-[#f7fcf8]"));
+}
+
+console.log("== Infaq Dana manual: terpisah dari lelang ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const ID = await import("../src/lib/infaq-dana.ts");
+
+  // Helper murni: nominal rupiah bulat, format internal, tanggal & rekening.
+  check("parser menerima nominal biasa", ID.parseRupiah("150000") === 150000);
+  check("parser menerima pemisah ribuan", ID.parseRupiah("1.500.000") === 1500000);
+  check("parser menerima awalan Rp", ID.parseRupiah("Rp 2.750.000") === 2750000);
+  check("nominal nol/negatif/desimal ditolak", ID.parseRupiah("0") === null && ID.parseRupiah("-5") === null && ID.parseRupiah("1,5") === null);
+  check("nominal bukan angka ditolak", ID.parseRupiah("seratus") === null && ID.parseRupiah("") === null);
+  check("format rupiah internal", ID.formatRupiah(1500000) === "Rp1.500.000");
+  check("tanggal transfer tervalidasi", ID.isDateOnly("2026-12-06") && !ID.isDateOnly("2026-02-31") && !ID.isDateOnly("06-12-2026"));
+  check("tautan WA mengarah ke nomor konfirmasi", ID.infaqWhatsappLink("Liqo Akbar").startsWith("https://wa.me/6285320199545?text="));
+
+  // Catat transfer hanya setelah panitia memeriksa rekening.
+  const impactBefore = await Q.getPublicImpact();
+  const itemsBefore = await Q.getItemsWithStatus(1);
+  const countBefore = (await Q.getPublicCashDonations(1)).length;
+  r = await A.createCashDonationAction(null, fd({
+    event_id: 1,
+    donor_name: "Bapak Uji Internal",
+    amount: "1.500.000",
+    donated_on: "2026-12-06",
+    bank: "BCA",
+    reference: "UJI-001",
+    purpose: "Dana konsumsi",
+    show_public: "1",
+    public_name: "Keluarga Uji",
+    note: "Catatan privat panitia",
+  }));
+  check("catat infaq dana berhasil", r.ok === true);
+  const cashId = r.id;
+  const internal = (await Q.getCashDonations(1)).find((d) => d.id === cashId);
+  check("nominal tersimpan untuk internal", internal && internal.amount === 1500000);
+  check("nama pengirim hanya di data internal", internal && internal.donor_name === "Bapak Uji Internal");
+  check("catatan privat tersimpan", internal && internal.note === "Catatan privat panitia");
+  check("status awal terverifikasi", internal && internal.status === "verified");
+
+  // Tampilan publik tidak membawa nominal maupun nama asli rekening.
+  let publik = await Q.getPublicCashDonations(1);
+  const publicRow = publik.find((d) => d.id === cashId);
+  check("catatan publik memakai nama tampilan", publicRow && publicRow.public_name === "Keluarga Uji");
+  check("catatan publik tidak punya field nominal", publicRow && !Object.hasOwn(publicRow, "amount"));
+  check("catatan publik tidak punya nama asli", publicRow && !Object.hasOwn(publicRow, "donor_name"));
+  check("catatan publik tidak punya catatan internal", publicRow && !Object.hasOwn(publicRow, "note"));
+  check("catatan publik tidak punya referensi", publicRow && !Object.hasOwn(publicRow, "reference"));
+
+  // Paling penting: uang tidak bercampur dengan statistik lelang.
+  const impactAfter = await Q.getPublicImpact();
+  const itemsAfter = await Q.getItemsWithStatus(1);
+  check("dampak publik tidak berubah", JSON.stringify(impactAfter) === JSON.stringify(impactBefore));
+  check("progres item tidak berubah", JSON.stringify(itemsAfter) === JSON.stringify(itemsBefore));
+  let summary = await Q.getCashDonationSummary(1);
+  check("ringkasan internal menjumlah nominal", summary.total >= 1500000 && summary.count >= 1);
+
+  // Edit manual tetap diperbolehkan; void menyembunyikan dari publik & total.
+  r = await A.updateCashDonationAction(null, fd({
+    id: cashId,
+    event_id: 1,
+    donor_name: "Bapak Uji Internal",
+    amount: "1750000",
+    donated_on: "2026-12-06",
+    bank: "BCA",
+    reference: "UJI-001-R",
+    purpose: "Dana konsumsi",
+    show_public: "1",
+    public_name: "Keluarga Uji",
+    note: "Dikoreksi setelah cocok mutasi",
+  }));
+  check("edit infaq dana berhasil", r.ok === true);
+  check("nominal terkoreksi", (await Q.getCashDonations(1)).find((d) => d.id === cashId).amount === 1750000);
+
+  r = await A.voidCashDonationAction(cashId, "Uji pembatalan");
+  check("void berhasil", r.ok === true);
+  check("void hilang dari publik", !(await Q.getPublicCashDonations(1)).some((d) => d.id === cashId));
+  check("void tidak masuk ringkasan", (await Q.getCashDonationSummary(1)).total === summary.total - 1500000);
+  r = await A.restoreCashDonationAction(cashId);
+  check("pulihkan berhasil", r.ok === true);
+  publik = await Q.getPublicCashDonations(1);
+  check("pulihan kembali ke publik", publik.some((d) => d.id === cashId));
+
+  // Anonim & privasi.
+  r = await A.createCashDonationAction(null, fd({
+    event_id: 1,
+    donor_name: "Nama Asli Rahasia",
+    amount: "100000",
+    donated_on: "2026-12-06",
+    show_public: "1",
+    public_name: "",
+  }));
+  const anon = (await Q.getPublicCashDonations(1)).find((d) => d.id === r.id);
+  check("nama publik kosong menjadi Hamba Allah", anon && anon.public_name === "Hamba Allah");
+  check("nama asli anonim tidak bocor", anon && !JSON.stringify(anon).includes("Nama Asli Rahasia"));
+
+  r = await A.createCashDonationAction(null, fd({
+    event_id: 1,
+    donor_name: "Tidak Mau Tampil",
+    amount: "50000",
+    donated_on: "2026-12-06",
+  }));
+  check("pilihan tanpa publik tersimpan", r.ok === true);
+  check("tidak tampil bila show_public mati", !(await Q.getPublicCashDonations(1)).some((d) => d.id === r.id));
+  check("nominal tidak valid ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "0", donated_on: "2026-12-06" }))).ok === false);
+  check("tanggal tidak valid ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "1000", donated_on: "2026-02-31" }))).ok === false);
+
+  // Struktur: tabel & halaman terpisah, nominal tidak ditampilkan publik.
+  const schema = rd("supabase/migrations/20261206_infaq_dana_manual.sql");
+  const pub = rd("src/app/infaq-dana/page.tsx");
+  const q = rd("src/lib/queries.ts");
+  check("skema infaq dana terpisah", rd("src/lib/db.ts").includes("CREATE TABLE IF NOT EXISTS cash_donations"));
+  check("migrasi melindungi nominal dari anon", schema.includes("revoke all on public.cash_donations from public, anon, authenticated") && schema.includes("amount bigint not null"));
+  check("kueri publik tidak memilih nominal", !q.includes("d.amount") || q.includes("d.status = 'verified'"));
+  check("halaman publik menampilkan rekening", pub.includes("INFAQ_BANK_ACCOUNT") && pub.includes("INFAQ_BANK_HOLDER"));
+  check("halaman publik tidak memformat rupiah", !pub.includes("formatRupiah") && !pub.includes("d.amount"));
+  check("panitia punya halaman khusus", rd("src/app/panitia/infaq-dana/page.tsx").includes("CashDonationManager"));
+  check("navigasi panitia memuat Infaq Dana", rd("src/components/admin-nav.tsx").includes('href: "/panitia/infaq-dana"'));
+  check("penjelasan Tentang membedakan dua jalur", rd("src/app/tentang/page.tsx").includes("Infaq Dana manual"));
 }
 
 console.log("== Logout ==");

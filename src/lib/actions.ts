@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import crypto from "node:crypto";
 import { createSession, destroySession, isPanitia, newTrackCode, newProposalCode, slugify, verifyPassword } from "./auth";
-import { getEventById, getItemById, getItemsWithStatus, getPanitiaWa, surplusExists, announcementExists, getProposalById } from "./queries";
+import { getEventById, getItemById, getItemsWithStatus, getPanitiaWa, surplusExists, announcementExists, getProposalById, getCashDonationById } from "./queries";
 import { checkSpam, bumpRate } from "./spam";
 import { parseTargetQty as parseQty, guessUnit } from "./qty";
 import { fmtQty } from "./item-status";
@@ -37,6 +37,10 @@ import {
   sbCreateAnnouncement,
   sbUpdateAnnouncement,
   sbDeleteAnnouncement,
+  sbCreateCashDonation,
+  sbUpdateCashDonation,
+  sbSetCashDonationStatus,
+  type CashDonationInput,
 } from "./supabase-actions";
 import { isWorkerd } from "./storage";
 import { SUBMISSION_DECISIONS, SURPLUS_DECISION_LABEL } from "./types";
@@ -47,6 +51,7 @@ import { getAllEvents } from "./queries";
 import { parseFulfillmentEdit, parseSubmissionEdit, describeEdit, fulfillmentChanges, submissionChanges } from "./donor-edit";
 import { updateFulfillmentConsistent, updateSubmissionConsistent, getFulfillmentById, getSubmissionById, getItemEvent } from "./donor-mutations";
 import { decisionToAction } from "./submission-flow";
+import { isDateOnly, parseRupiah } from "./infaq-dana";
 
 export type ActionResult = {
   ok: true;
@@ -1193,6 +1198,186 @@ async function storePhotoBytes(prefix: string, bytes: Uint8Array, mime: string, 
 }
 
 /** Pesan error ramah untuk kegagalan proses foto (dengan penyebab teknis singkat). */
+
+// ---------- Panitia: Infaq Dana manual (terpisah dari lelang) ----------
+
+type CashDonationFormResult =
+  | { ok: true; value: CashDonationInput }
+  | { ok: false; error: string };
+
+/**
+ * Validasi bersama tambah/edit. Nilai ini tidak pernah masuk submissions atau
+ * fulfillments, sehingga tidak mengubah progres lelang barang/tenaga.
+ */
+async function readCashDonationForm(formData: FormData): Promise<CashDonationFormResult> {
+  const donorName = String(formData.get("donor_name") || "").trim().slice(0, 120);
+  if (!donorName) return { ok: false, error: "Nama pengirim wajib diisi untuk catatan internal." };
+
+  const amount = parseRupiah(formData.get("amount"));
+  if (amount == null) {
+    return { ok: false, error: "Nominal tidak valid. Tulis rupiah bulat, mis. 150000 atau 1.500.000." };
+  }
+
+  const donatedOn = String(formData.get("donated_on") || "").trim();
+  if (!isDateOnly(donatedOn)) return { ok: false, error: "Tanggal transfer tidak valid." };
+
+  const eventRaw = String(formData.get("event_id") || "").trim();
+  let eventId: number | null = null;
+  if (eventRaw) {
+    eventId = Number(eventRaw);
+    if (!validId(eventId)) return { ok: false, error: "Kegiatan tidak valid." };
+    const event = await getEventById(eventId);
+    if (!event) return { ok: false, error: "Kegiatan tidak ditemukan. Muat ulang halaman." };
+  }
+
+  const showPublic = String(formData.get("show_public") || "") === "1";
+  const publicRaw = String(formData.get("public_name") || "").trim().slice(0, 120);
+  // Nama asli rekening tidak otomatis dipublikasikan. Bila panitia memilih
+  // tampil namun mengosongkan nama, gunakan sebutan netral.
+  const publicName = showPublic ? publicRaw || "Hamba Allah" : publicRaw;
+
+  return {
+    ok: true,
+    value: {
+      eventId,
+      donorName,
+      publicName,
+      showPublic,
+      amount,
+      donatedOn,
+      bank: String(formData.get("bank") || "BCA").trim().slice(0, 40) || "BCA",
+      reference: String(formData.get("reference") || "").trim().slice(0, 120),
+      purpose: String(formData.get("purpose") || "").trim().slice(0, 180),
+      note: String(formData.get("note") || "").trim().slice(0, 1500),
+    },
+  };
+}
+
+function revalidateCashDonation(eventSlug = "") {
+  revalidatePath("/infaq-dana");
+  revalidatePath("/panitia/infaq-dana");
+  if (eventSlug) revalidatePath(`/kegiatan/${eventSlug}`);
+  revalidateAll();
+}
+
+export async function createCashDonationAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const parsed = await readCashDonationForm(formData);
+  if (!parsed.ok) return fail(parsed.error);
+  const p = parsed.value;
+
+  if (isSupabaseConfigured()) {
+    const r = await sbCreateCashDonation(p);
+    if (r.ok) revalidateCashDonation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  const res = getDb()
+    .prepare(
+      `INSERT INTO cash_donations
+       (event_id, donor_name, public_name, show_public, amount, donated_on, bank, reference, purpose, note, status)
+       VALUES (?,?,?,?,?,?,?,?,?,?, 'verified')`
+    )
+    .run(
+      p.eventId,
+      p.donorName,
+      p.publicName,
+      p.showPublic ? 1 : 0,
+      p.amount,
+      p.donatedOn,
+      p.bank,
+      p.reference,
+      p.purpose,
+      p.note
+    );
+  const id = Number(res.lastInsertRowid);
+  revalidateCashDonation();
+  return ok("Infaq dana tercatat dan sudah terverifikasi.", { id });
+}
+
+export async function updateCashDonationAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  const id = Number(formData.get("id"));
+  if (!validId(id)) return fail("Catatan infaq dana tidak valid.");
+  const existing = await getCashDonationById(id);
+  if (!existing) return fail("Catatan infaq dana sudah tidak ada. Muat ulang halaman.");
+  const parsed = await readCashDonationForm(formData);
+  if (!parsed.ok) return fail(parsed.error);
+  const p = parsed.value;
+
+  if (isSupabaseConfigured()) {
+    const r = await sbUpdateCashDonation({ ...p, id });
+    if (r.ok) revalidateCashDonation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  getDb()
+    .prepare(
+      `UPDATE cash_donations SET
+         event_id=?, donor_name=?, public_name=?, show_public=?, amount=?, donated_on=?,
+         bank=?, reference=?, purpose=?, note=?, updated_at=datetime('now')
+       WHERE id=?`
+    )
+    .run(
+      p.eventId,
+      p.donorName,
+      p.publicName,
+      p.showPublic ? 1 : 0,
+      p.amount,
+      p.donatedOn,
+      p.bank,
+      p.reference,
+      p.purpose,
+      p.note,
+      id
+    );
+  revalidateCashDonation();
+  return ok("Catatan infaq dana diperbarui.", { id });
+}
+
+export async function voidCashDonationAction(id: number, reason: string): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Catatan infaq dana tidak valid.");
+  const existing = await getCashDonationById(id);
+  if (!existing) return fail("Catatan infaq dana sudah tidak ada. Muat ulang halaman.");
+  const cleanReason = String(reason || "").trim().slice(0, 300) || "Dibatalkan oleh panitia.";
+
+  if (isSupabaseConfigured()) {
+    const r = await sbSetCashDonationStatus(id, "void", cleanReason);
+    if (r.ok) revalidateCashDonation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  getDb()
+    .prepare("UPDATE cash_donations SET status='void', void_reason=?, updated_at=datetime('now') WHERE id=?")
+    .run(cleanReason, id);
+  revalidateCashDonation();
+  return ok("Catatan dibatalkan dan tidak dihitung lagi.", { id });
+}
+
+export async function restoreCashDonationAction(id: number): Promise<ActionResult> {
+  if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
+  if (!validId(id)) return fail("Catatan infaq dana tidak valid.");
+  const existing = await getCashDonationById(id);
+  if (!existing) return fail("Catatan infaq dana sudah tidak ada. Muat ulang halaman.");
+
+  if (isSupabaseConfigured()) {
+    const r = await sbSetCashDonationStatus(id, "verified", "");
+    if (r.ok) revalidateCashDonation();
+    return r;
+  }
+
+  const { getDb } = await loadSqliteDb();
+  getDb()
+    .prepare("UPDATE cash_donations SET status='verified', void_reason='', updated_at=datetime('now') WHERE id=?")
+    .run(id);
+  revalidateCashDonation();
+  return ok("Catatan diaktifkan kembali.", { id });
+}
+
 function photoActionError(e: unknown): ActionResult {
   console.error("photoAction", e);
   const msg = e instanceof Error ? e.message : String(e);

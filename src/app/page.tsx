@@ -14,6 +14,7 @@ import { AnimatedGavel } from "@/components/animated-gavel";
 import { ShareBanner } from "@/components/share-banner";
 import { PublicImpactStrip } from "@/components/public-impact";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
+import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function HomePage() {
   const nearestStarts = nearest ? eventStartsAt(nearest) : null;
 
   const menu = [
-    { href: "/#kegiatan", title: "Lelang Kebaikan", desc: "Berinfaq & Berdonasi", img: "/images/gavel.webp", tile: "bg-amber-100", ic: "text-amber-600" },
+    { href: "/#kegiatan", title: "Lelang Kebaikan", desc: "Barang & Tenaga", img: "/images/gavel.webp", tile: "bg-amber-100", ic: "text-amber-600" },
     { href: "/informasi", title: "Agenda Kegiatan", desc: "Lihat Jadwal & Info", icon: CalendarDays, tile: "bg-emerald-100", ic: "text-emerald-700" },
     { href: first ? `/kegiatan/${first.slug}` : "/#kegiatan", title: "Kebutuhan Kegiatan", desc: "Lihat & Dukung", icon: Package, tile: "bg-orange-100", ic: "text-orange-500" },
     { href: "/tentang", title: "Profil", desc: "Struktur & Kontak", icon: Users, tile: "bg-emerald-100", ic: "text-emerald-700" },
@@ -189,6 +190,13 @@ export default async function HomePage() {
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-300" />
               </Link>
             ))}
+          </div>
+          <div className="mt-2.5">
+            <InfaqDanaLinkCard
+              href={nearest ? `/infaq-dana?kegiatan=${nearest.slug}` : "/infaq-dana"}
+              title="Infaq Dana"
+              description="Transfer manual & konfirmasi — catatan terpisah, tanpa nominal di publik."
+            />
           </div>
           <Link
             href="/lacak"

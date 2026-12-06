@@ -13,6 +13,7 @@ import { getEventBySlug, getItemsWithStatus, getPanitiaWa } from "@/lib/queries"
 import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime, fulfillmentDeadline, formatDeadlineWIB, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
+import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
               Setiap kebutuhan bisa dipenuhi bersama oleh banyak anggota — tidak harus satu orang, dan boleh
               sebagian sesuai kemampuan. Penyerahan barang bisa bertahap sesuai kesanggupan; koordinasikan dengan panitia.
+              Lelang ini hanya untuk barang/tenaga, tanpa nominal uang.
             </p>
             {deadline && (
               <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold leading-relaxed text-emerald-800">
@@ -98,6 +100,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             )}
           </section>
         )}
+
+        <section className="mt-4">
+          <InfaqDanaLinkCard
+            href={`/infaq-dana?kegiatan=${event.slug}`}
+            title="Bantu dengan Infaq Dana"
+            description="Punya uang, bukan barang? Transfer manual ke rekening panitia dan konfirmasi. Dicatat terpisah, tanpa nominal di publik."
+          />
+        </section>
 
         {isActive && starts && (
           <div className="mt-4">
