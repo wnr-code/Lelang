@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, BellOff, BellRing, CalendarDays, ChevronRight, Info, Loader2, Megaphone, Send } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarDays, ChevronRight, HandCoins, Info, Loader2, Megaphone, Send } from "lucide-react";
 import { SettingsDisclosure } from "@/components/settings-disclosure";
 import { REMINDER_HOURS } from "@/lib/event-time";
 import { NICKNAME_KEY } from "@/lib/member-prefs";
@@ -53,7 +53,7 @@ export function NotificationSettings() {
       if (r.ok) {
         setStatus("on");
         setEndpoint(r.endpoint || "");
-        setMsg(`Alhamdulillah, notifikasi aktif. Kabar lelang langsung masuk ke layar HP, dan pengingat acara muncul ${REMINDER_HOURS} jam sebelum mulai.`);
+        setMsg(`Alhamdulillah, notifikasi aktif. Termasuk kabar lelang, ucapan Infaq Dana yang ditampilkan publik, dan pengingat acara ${REMINDER_HOURS} jam sebelum mulai.`);
       } else {
         setStatus(r.denied ? "denied" : "off");
         setMsg(r.error || "Gagal mengaktifkan notifikasi.");
@@ -87,6 +87,9 @@ export function NotificationSettings() {
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
             <Megaphone className="h-3 w-3" /> Info panitia
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
+            <HandCoins className="h-3 w-3" /> Infaq Dana publik
           </span>
           <span className="rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
             Pengajian rutin
