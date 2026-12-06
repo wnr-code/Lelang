@@ -589,10 +589,15 @@ button,
   }
 }
 
-/* Cetak rekap bendahara: halaman web tetap utuh, hasil cetak hanya isi rekap. */
+/* Cetak rekap bendahara: mode khusus yang padat agar lebih banyak rincian muat. */
+.cash-recap-print {
+  display: none;
+}
+
 @media print {
   @page {
-    margin: 12mm;
+    size: A4 landscape;
+    margin: 8mm;
   }
   body {
     background: #fff !important;
@@ -608,6 +613,87 @@ button,
     max-width: none !important;
     padding-bottom: 0 !important;
   }
+  .cash-recap-screen {
+    display: none !important;
+  }
+  .cash-recap-print {
+    display: block !important;
+    color: #1c1917 !important;
+    font-family: Arial, sans-serif !important;
+    font-size: 7.5pt !important;
+    line-height: 1.25 !important;
+  }
+  .cash-print-header {
+    margin-bottom: 3mm;
+    border-bottom: 1px solid #a7f3d0;
+    padding-bottom: 2mm;
+  }
+  .cash-print-kicker {
+    margin: 0 0 1mm !important;
+    color: #047857 !important;
+    font-size: 7pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.12em;
+  }
+  .cash-print-header h1 {
+    margin: 0 !important;
+    color: #064e3b !important;
+    font-size: 16pt !important;
+    line-height: 1.1 !important;
+  }
+  .cash-print-header p {
+    margin: 1mm 0 0 !important;
+    font-size: 7.5pt !important;
+  }
+  .cash-print-section {
+    margin-top: 3mm;
+    break-inside: auto;
+  }
+  .cash-print-section h2 {
+    margin: 0 0 1mm !important;
+    color: #064e3b !important;
+    font-size: 9pt !important;
+    line-height: 1.15 !important;
+    break-after: avoid-page;
+  }
+  .cash-recap-print table {
+    width: 100%;
+    border-collapse: collapse !important;
+    table-layout: auto;
+    font-size: 7pt !important;
+  }
+  .cash-recap-print thead {
+    display: table-header-group;
+  }
+  .cash-recap-print th,
+  .cash-recap-print td {
+    border: 0.25mm solid #b8b5b1 !important;
+    padding: 1mm 1.2mm !important;
+    vertical-align: top !important;
+    color: #1c1917 !important;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere;
+  }
+  .cash-recap-print th {
+    background: #e8f5ee !important;
+    color: #064e3b !important;
+    font-size: 6.7pt !important;
+    font-weight: 700 !important;
+    text-align: left;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cash-recap-print tr {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  .cash-print-footnote {
+    margin-top: 3mm;
+    border-top: 1px solid #d6d3d1;
+    padding-top: 1.5mm;
+    color: #57534e !important;
+    font-size: 7pt !important;
+  }
   .overflow-x-auto {
     overflow: visible !important;
   }
@@ -615,8 +701,7 @@ button,
     box-shadow: none !important;
     break-inside: avoid;
   }
-  article,
-  tr {
+  article {
     break-inside: avoid;
   }
   a {

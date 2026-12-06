@@ -3166,6 +3166,7 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   const R = await import("../src/lib/cash-recap.ts");
   const ID = await import("../src/lib/infaq-dana.ts");
   const E = await import("../src/lib/export.ts");
+  const CE = await import("../src/lib/cash-recap-export.ts");
 
   // Tiga pilihan nama: publik tidak pernah menerima nama asli untuk anonim/tanpa nama.
   let r = await A.submitHelpAction(null, fd({
@@ -3569,6 +3570,41 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
     await Q.getCashReallocations()
   );
   check("saldo per cakupan memasukkan realokasi", scopeBalances.find((b) => b.eventId === 1)?.summary.availableTotal === eventAfterIn.availableTotal);
+
+  const exportDonations = await Q.getCashDonations();
+  const exportAllocations = await Q.getCashAllocations();
+  const exportReallocations = await Q.getCashReallocations();
+  const exportEvents = await Q.getAllEvents();
+  const exportRecap = await CE.generateCashRecapExcel({
+    scope: "all",
+    scopeTitle: "Semua kegiatan & infaq umum",
+    summary: R.summarizeCashRecap(exportDonations, exportAllocations, exportReallocations, "all"),
+    balances: R.summarizeCashByScope(exportDonations, exportAllocations, exportEvents, exportReallocations),
+    donations: exportDonations,
+    reallocations: exportReallocations,
+    allocations: exportAllocations,
+    receipts: [...await Q.getCashAllocationReceipts(), linkedReceipt],
+    generatedAt: new Date("2026-12-06T12:00:00Z"),
+  });
+  check("Excel rekap Infaq Dana valid", exportRecap.subarray(0, 2).toString() === "PK");
+  const ExcelJS = (await import("exceljs")).default;
+  const recapWorkbook = new ExcelJS.Workbook();
+  await recapWorkbook.xlsx.load(exportRecap);
+  check("Excel rekap memuat ringkasan dan semua rincian", ["Ringkasan", "Donasi", "Realokasi", "Penggunaan", "Barang Terkait", "Info"].every((name) => !!recapWorkbook.getWorksheet(name)));
+  const excelDonations = recapWorkbook.getWorksheet("Donasi").getSheetValues().flat().join("|");
+  const excelAllocations = recapWorkbook.getWorksheet("Penggunaan").getSheetValues().flat().join("|");
+  const excelReceipts = recapWorkbook.getWorksheet("Barang Terkait").getSheetValues().flat().join("|");
+  check("Excel memuat rincian donasi internal untuk panitia", excelDonations.includes("Donatur Rekap Satu") && excelDonations.includes("REKAP-1"));
+  check("Excel memuat catatan penggunaan dan nota", excelAllocations.includes("Belanja konsumsi acara satu") && excelAllocations.includes("Nota di bendahara"));
+  check("Excel memuat tautan penerimaan barang", excelReceipts.includes("Beras") && excelReceipts.includes("Pembeli Rahasia"));
+  check("nama file Excel aman dan bertanggal", CE.cashRecapExcelFileName("Liqo Akbar / Infaq umum", "2026-12-06") === "rekap-infaq-dana-liqo-akbar-infaq-umum-2026-12-06.xlsx");
+  const recapRoute = rd("src/app/api/panitia/infaq-dana/rekap/export/route.ts");
+  const recapButton = rd("src/components/cash-recap-excel-button.tsx");
+  const recapPage = rd("src/app/panitia/infaq-dana/rekap/page.tsx");
+  check("endpoint Excel rekap wajib sesi panitia", recapRoute.includes("isPanitia()") && recapRoute.includes("401") && recapRoute.includes("Cache-Control") && recapRoute.includes("no-store"));
+  check("tombol Excel mengunduh cakupan rekap aktif", recapButton.includes("/api/panitia/infaq-dana/rekap/export?event=") && recapPage.includes("CashRecapExcelButton"));
+  check("cetak rekap memakai laporan padat dengan seluruh rincian", recapPage.includes("cash-recap-print") && ["Uang masuk", "Realokasi", "Penggunaan dana", "Barang terkait"].every((label) => recapPage.includes(label)));
+  check("gaya cetak landscape dan hemat ruang", rd("src/app/globals.css").includes("size: A4 landscape") && rd("src/app/globals.css").includes("cash-recap-print th"));
   check("halaman semua acara tidak menampilkan saldo operasional gabungan", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("Saldo per Kegiatan") && rd("src/components/panitia-cash-recap.tsx").includes("Saldo operasional tidak digabung"));
   check("penerimaan realokasi disebut bukan donasi", rd("src/components/panitia-cash-reallocation.tsx").includes("Penerimaan realokasi") && rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("penerimaan realokasi"));
   check("rekening bendahara memuat nama dan amanah", ID.INFAQ_BANK_ACCOUNT === "0540911088" && ID.INFAQ_BANK_HOLDER === "Jono Sujono, Bendahara Cigatas");

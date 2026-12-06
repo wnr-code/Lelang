@@ -48,8 +48,14 @@ kegiatan yang sama. Nominal tetap hanya ada di `cash_allocations`.
    memuat ringkasan dan tabel per cakupan, tanpa saldo operasional gabungan.
    Saldo operasional baru tampil setelah memilih satu acara atau infaq umum.
    Surplus satu acara tidak boleh menutupi kelebihan alokasi acara lain.
-9. **Cetak bila perlu.** Tombol **Cetak / Simpan PDF** memakai dialog browser;
-   tidak menambah layanan atau biaya.
+9. **Cetak bila perlu.** Tombol **Cetak / Simpan PDF** memakai dialog browser.
+   Hasil cetak memakai kertas A4 landscape dan tabel ringkas berisi uang masuk,
+   realokasi, penggunaan, serta barang yang ditautkan agar banyak rincian terbaca.
+10. **Unduh Excel.** Tombol **Unduh Excel** mengikuti cakupan yang sedang dipilih.
+    Berkas memiliki lembar Ringkasan, Donasi, Realokasi, Penggunaan, Barang
+    Terkait, dan Info. Pada cakupan semua, saldo tetap disajikan terpisah per
+    acara dan infaq umum; rincian internal hanya boleh dibagikan kepada pihak
+    berwenang.
 
 ## Rumus saldo
 
