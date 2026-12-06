@@ -42,6 +42,17 @@ maupun ekspor laporan barang/tenaga.
    ada untuk jejak pembukuan dan dapat dipulihkan. Alasan pembatalan sebelumnya
    tidak dihapus ketika catatan diaktifkan kembali.
 
+## Permintaan laporan transparansi
+
+Pengunjung halaman publik dapat meminta ringkasan penerimaan Infaq Dana serta
+informasi penggunaan dan alokasinya kepada pengurus melalui WhatsApp:
+
+- **Bendahara — Jono Sujono:** +62 853-2019-9545
+- **Admin:** 0821-2752-6055
+
+Halaman publik tidak menampilkan nominal atau catatan internal; permintaan
+laporan/penjelasan diarahkan langsung kepada Bendahara atau Admin.
+
 ## Jika uang dipakai membeli barang
 
 Catat penggunaannya di **Rekap Bendahara** (`cash_allocations`), lalu catat barang

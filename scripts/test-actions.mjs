@@ -2990,6 +2990,11 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("format rupiah internal", ID.formatRupiah(1500000) === "Rp1.500.000");
   check("tanggal transfer tervalidasi", ID.isDateOnly("2026-12-06") && !ID.isDateOnly("2026-02-31") && !ID.isDateOnly("06-12-2026"));
   check("tautan WA mengarah ke nomor konfirmasi", ID.infaqWhatsappLink("Liqo Akbar").startsWith("https://wa.me/6285320199545?text="));
+  check("nomor Admin Infaq Dana sesuai permintaan", ID.INFAQ_ADMIN_WA === "6282127526055" && ID.INFAQ_ADMIN_WA_DISPLAY === "0821-2752-6055");
+  const transparencyTreasurerLink = ID.infaqTransparencyWhatsappLink("bendahara");
+  const transparencyAdminLink = ID.infaqTransparencyWhatsappLink("admin");
+  check("tautan laporan transparansi menuju Bendahara", transparencyTreasurerLink.startsWith("https://wa.me/6285320199545?text=") && decodeURIComponent(transparencyTreasurerLink).includes("penggunaan/alokasi dana"));
+  check("tautan laporan transparansi menuju Admin", transparencyAdminLink.startsWith("https://wa.me/6282127526055?text=") && decodeURIComponent(transparencyAdminLink).includes("laporan transparansi Infaq Dana"));
 
   // Catat transfer hanya setelah panitia memeriksa rekening.
   const impactBefore = await Q.getPublicImpact();
@@ -3126,6 +3131,8 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("migrasi melindungi nominal dari anon", schema.includes("revoke all on public.cash_donations from public, anon, authenticated") && schema.includes("amount bigint not null"));
   check("kueri publik tidak memilih nominal", !q.includes("d.amount") || q.includes("d.status = 'verified'"));
   check("halaman publik menampilkan rekening", pub.includes("INFAQ_BANK_ACCOUNT") && pub.includes("INFAQ_BANK_HOLDER"));
+  check("halaman Infaq Dana menawarkan laporan penerimaan dan penggunaan/alokasi", pub.includes("Laporan &amp; Transparansi Infaq Dana") && pub.includes("ringkasan penerimaan, penggunaan, atau alokasi dana"));
+  check("halaman publik mencantumkan kontak Bendahara dan Admin", pub.includes("WhatsApp Bendahara") && pub.includes("WhatsApp Admin") && pub.includes("INFAQ_CONFIRM_WA_DISPLAY") && pub.includes("INFAQ_ADMIN_WA_DISPLAY"));
   check("halaman publik tidak memformat rupiah", !pub.includes("formatRupiah") && !pub.includes("d.amount"));
   check("panitia punya halaman khusus", rd("src/app/panitia/infaq-dana/page.tsx").includes("CashDonationManager"));
   check("navigasi panitia memuat Infaq Dana", rd("src/components/admin-nav.tsx").includes('href: "/panitia/infaq-dana"'));
