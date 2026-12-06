@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, BellOff, BellRing, CalendarDays, ChevronRight, Info, Loader2, Megaphone, Send } from "lucide-react";
+import { SettingsDisclosure } from "@/components/settings-disclosure";
 import { REMINDER_HOURS } from "@/lib/event-time";
 import { NICKNAME_KEY } from "@/lib/member-prefs";
 import { readPushStatus, enablePush, disablePush, sendTestPush, type PushStatus } from "@/lib/push-client";
@@ -70,20 +71,12 @@ export function NotificationSettings() {
   }
 
   return (
-    <section className="card overflow-hidden rounded-[24px]">
-      <div className="flex items-start gap-3 border-b border-stone-100 px-4 py-4 sm:px-5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-          <Bell className="h-5 w-5" strokeWidth={1.9} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-extrabold text-ink">Notifikasi</h2>
-          <p className="mt-1 text-xs leading-relaxed text-stone-500">
-            Atur kabar penting yang masuk langsung ke perangkat ini.
-          </p>
-        </div>
-      </div>
-
-      <div className="px-4 py-4 sm:px-5 sm:py-5">
+    <SettingsDisclosure
+      icon={Bell}
+      title="Notifikasi"
+      description="Atur kabar penting yang masuk langsung ke perangkat ini."
+    >
+      <div>
         <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">Meliputi</p>
         <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Jenis notifikasi">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800">
@@ -174,6 +167,6 @@ export function NotificationSettings() {
           </p>
         )}
       </div>
-    </section>
+    </SettingsDisclosure>
   );
 }
