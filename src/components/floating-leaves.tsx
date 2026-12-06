@@ -38,12 +38,12 @@ export function FloatingLeaves({
   tone = "green",
   className = "",
 }: FloatingLeavesProps) {
-  const color = tone === "mint" ? "text-emerald-100/50" : "text-emerald-500/40";
+  const color = tone === "mint" ? "text-emerald-50/85" : "text-emerald-600/75";
 
   if (variant === "scatter") {
     return (
       <span
-        className={`floating-leaves pointer-events-none absolute ${color} ${className}`}
+        className={`floating-leaves pointer-events-none absolute drop-shadow-[0_2px_2px_rgba(7,91,53,0.16)] ${color} ${className}`}
         aria-hidden="true"
       >
         <LeafShape className="leaf-sway absolute left-0 top-1 h-[58%] w-[58%] -rotate-12" />
@@ -55,7 +55,7 @@ export function FloatingLeaves({
 
   return (
     <span
-      className={`floating-leaves pointer-events-none absolute ${color} ${className}`}
+      className={`floating-leaves pointer-events-none absolute drop-shadow-[0_2px_2px_rgba(7,91,53,0.16)] ${color} ${className}`}
       aria-hidden="true"
     >
       <svg
