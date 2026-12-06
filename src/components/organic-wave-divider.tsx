@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-/** Warna permukaan section tujuan agar gelombang tidak terlihat seperti potongan. */
+/** Warna permukaan section tujuan agar gelombang menyatu, bukan tampak seperti garis pemisah. */
 export const ORGANIC_WAVE_COLORS = {
   page: "#f7fcf8",
   white: "#ffffff",
@@ -12,43 +12,38 @@ export type OrganicWaveVariant = "calm" | "flow" | "dune";
 type WaveSize = "sm" | "md" | "lg";
 
 type WaveShape = {
-  /** Gelombang utama; fill mengikuti background section berikutnya. */
+  /** Bidang utama mengikuti warna background section setelah banner. */
   main: string;
-  /** Lapisan tipis di belakangnya agar transisi tidak terasa seperti satu garis. */
+  /** Lapisan mint tipis di atas kurva utama agar transisi tampak bertingkat lembut. */
   veil: string;
 };
 
-/**
- * Tiga bentuk kurva organik. Semua memakai cubic Bézier sehingga tidak ada
- * sudut tajam; proporsi tinggi/lebar dijaga oleh viewBox yang sama.
- */
+/** Kurva Bézier organik yang tetap proporsional pada layar ponsel maupun desktop. */
 const WAVE_SHAPES: Record<OrganicWaveVariant, WaveShape> = {
   calm: {
-    main: "M0 62 C180 24 320 86 520 64 C720 42 860 18 1060 40 C1220 58 1320 76 1440 48 L1440 96 L0 96 Z",
-    veil: "M0 46 C200 78 330 24 540 38 C760 54 870 88 1080 66 C1240 48 1330 28 1440 36 L1440 96 L0 96 Z",
+    main: "M0 52 C170 52 230 30 360 28 C490 26 545 48 675 56 C805 64 885 56 1015 44 C1145 32 1230 24 1350 30 C1390 32 1420 38 1440 42 L1440 96 L0 96 Z",
+    veil: "M0 40 C170 40 230 18 360 16 C490 14 545 36 675 44 C805 52 885 44 1015 32 C1145 20 1230 12 1350 18 C1390 20 1420 26 1440 30 L1440 96 L0 96 Z",
   },
   flow: {
-    main: "M0 40 C170 82 330 84 500 54 C680 22 790 16 960 42 C1130 70 1270 76 1440 34 L1440 96 L0 96 Z",
-    veil: "M0 28 C160 34 280 88 480 72 C700 54 820 18 1010 30 C1190 42 1300 88 1440 62 L1440 96 L0 96 Z",
+    main: "M0 58 C120 58 180 20 300 18 C420 16 480 58 600 70 C720 82 780 56 900 34 C1020 12 1110 20 1210 48 C1300 73 1370 68 1440 36 L1440 96 L0 96 Z",
+    veil: "M0 46 C120 46 180 8 300 6 C420 4 480 46 600 58 C720 70 780 44 900 22 C1020 2 1110 8 1210 36 C1300 61 1370 56 1440 24 L1440 96 L0 96 Z",
   },
   dune: {
-    main: "M0 70 C210 18 380 20 570 56 C770 94 900 82 1080 44 C1230 14 1330 26 1440 54 L1440 96 L0 96 Z",
-    veil: "M0 52 C180 8 350 30 520 28 C740 26 880 94 1090 76 C1240 62 1320 18 1440 28 L1440 96 L0 96 Z",
+    main: "M0 64 C150 64 215 28 340 20 C465 12 510 50 630 64 C750 78 820 66 945 44 C1070 22 1145 24 1260 50 C1350 72 1405 60 1440 38 L1440 96 L0 96 Z",
+    veil: "M0 52 C150 52 215 16 340 8 C465 0 510 38 630 52 C750 66 820 54 945 32 C1070 10 1145 12 1260 38 C1350 60 1405 48 1440 26 L1440 96 L0 96 Z",
   },
 };
 
+// Divider tetap rendah agar transisi organik tidak berubah menjadi ruang kosong.
 const HEIGHT: Record<WaveSize, string> = {
-  sm: "h-9 sm:h-11",
-  md: "h-12 sm:h-14",
-  lg: "h-14 sm:h-20",
+  sm: "h-7 sm:h-8",
+  md: "h-8 sm:h-9",
+  lg: "h-9 sm:h-11",
 };
 
 /**
- * Organic SVG Wave Divider — satu komponen untuk seluruh transisi hero/banner.
- *
- * Komponen ini murni SVG + CSS, tanpa gambar atau library tambahan. Letakkan
- * sebagai elemen terakhir di dalam hero/banner; area di atas kurva mempertahankan
- * warna hero, sedangkan area di bawah kurva memakai warna section tujuan.
+ * Reusable SVG wave untuk batas bawah hero/banner. Fill utama memakai warna
+ * section tujuan, sementara kurva Bézier memberi transisi lembut tanpa aset raster.
  */
 export function OrganicWaveDivider({
   variant = "flow",
@@ -62,7 +57,7 @@ export function OrganicWaveDivider({
   size?: WaveSize;
   /** Warna background section setelah hero/banner. */
   color?: string;
-  /** Warna lapisan lembut opsional di atas gelombang utama. */
+  /** Warna lapisan dekoratif tipis di atas gelombang utama. */
   accent?: string;
   className?: string;
   style?: CSSProperties;

@@ -2794,6 +2794,8 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   const home = rd("src/app/page.tsx");
   const carousel = rd("src/components/event-carousel.tsx");
   const css = rd("src/app/globals.css");
+  const wave = rd("src/components/organic-wave-divider.tsx");
+  const leaves = rd("src/components/floating-leaves.tsx");
 
   // --- Banner header elegan & tombol ---
   check("baris CIGATAS · Korwil dihapus dari banner", !home.includes("CIGATAS · Korwil Cigatas"));
@@ -2805,9 +2807,16 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
 
   // --- Jarak tombol dengan kartu acara ---
   check("kartu acara tidak lagi menempel absolut", !home.includes("absolute inset-x-4 bottom-3"));
-  check("kartu acara mengalir dengan jarak lega", home.includes('className="mt-7 flex items-center gap-3 rounded-2xl bg-white/95'));
+  check("kartu acara mengalir dengan jarak ringkas", home.includes('className="mt-4 flex items-center gap-3 rounded-2xl bg-white/95'));
   check("banner tidak lagi memakai tinggi paksa", !home.includes("min-h-[344px]") && !home.includes("pb-20"));
   check("baris tombol punya jarak antar tombol", home.includes('mt-4 flex flex-wrap items-center gap-2.5'));
+  check("ilustrasi masjid dan gotong royong tampil terpisah", home.includes("hero-mosque.webp") && home.includes("hero-gotong-royong.webp") && fs.existsSync("public/images/hero-gotong-royong.webp"));
+  check("gelombang SVG punya tiga variasi organik", wave.includes('"calm" | "flow" | "dune"') && wave.includes("C120 58 180 20 300 18"));
+  check("divider tidak menambah ruang kosong tinggi", wave.includes('md: "h-8 sm:h-9"') && home.includes('size="md"'));
+  check("ruang bawah banner dipangkas", home.includes('relative px-4 pb-1 pt-8') && home.includes('<section id="kegiatan" className="scroll-mt-24 px-4 pt-1">'));
+  check("gelombang berwarna sesuai section dan punya aksen mint", home.includes("color={ORGANIC_WAVE_COLORS.page}") && home.includes('accent="#c6ebd3"'));
+  check("daun banner punya animasi lembut", home.includes("<FloatingLeaves") && leaves.includes("leaf-sway") && css.includes("@keyframes cigatasLeafSway"));
+  check("animasi daun hormati prefers-reduced-motion", css.includes("@media (prefers-reduced-motion: reduce)") && css.includes(".leaf-sway-slow"));
 
   // --- Pita acara berjalan walau satu acara ---
   check("keyframes pita acara benar-benar ada", css.includes("@keyframes cigatasMarquee") && css.includes("translateX(-50%)"));

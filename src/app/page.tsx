@@ -72,12 +72,28 @@ export default async function HomePage() {
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-r from-emerald-50 via-emerald-50/85 to-transparent sm:via-emerald-50/55" />
-          <FloatingLeaves
-            variant="sprig"
-            tone="green"
-            className="right-0 top-3 h-24 w-24 sm:right-5 sm:top-6 sm:h-40 sm:w-40"
-          />
-          <div className="relative px-4 pb-6 pt-8">
+          <div className="absolute right-3 top-4 flex h-20 w-20 items-center justify-center rounded-full bg-white/75 ring-1 ring-emerald-200/80 backdrop-blur-[2px] sm:right-6 sm:top-6 sm:h-28 sm:w-28">
+            <FloatingLeaves
+              variant="sprig"
+              tone="green"
+              className="inset-0 h-full w-full"
+            />
+          </div>
+          {/* Ilustrasi kedua: gotong royong, terpisah dari ilustrasi masjid utama. */}
+          <div
+            aria-hidden="true"
+            className="absolute right-3 top-36 z-10 h-14 w-[clamp(64px,20vw,76px)] overflow-hidden rounded-[18px] border-2 border-white/90 bg-white/90 p-1 shadow-[0_8px_22px_rgba(7,91,53,0.24)] ring-1 ring-emerald-900/10 sm:right-6 sm:top-32 sm:h-20 sm:w-28 sm:rounded-[22px] sm:p-1.5"
+          >
+            <Image
+              src="/images/hero-gotong-royong.webp"
+              alt=""
+              width={1000}
+              height={545}
+              sizes="(min-width: 640px) 119px, 76px"
+              className="h-full w-full rounded-[12px] object-cover object-center sm:rounded-[16px]"
+            />
+          </div>
+          <div className="relative px-4 pb-1 pt-8">
             <div className="max-w-[72%] sm:max-w-[56%]">
               <div className="flex items-start gap-2">
                 {/* Palu mengetuk beranimasi — sama dengan loader & banner Lelang Live. */}
@@ -101,12 +117,11 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Acara terdekat: mengalir di bawah tombol dengan jarak lega (mt-7),
-                bukan menempel absolut — di layar pendek dulu keduanya berdempetan. */}
+            {/* Acara terdekat tetap mengalir di bawah tombol dengan jarak ringkas. */}
             {nearest && (
               <Link
                 href={`/kegiatan/${nearest.slug}`}
-                className="mt-7 flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-3 shadow-[0_8px_24px_rgba(7,91,53,0.18)] ring-1 ring-emerald-900/10 backdrop-blur transition active:scale-[0.99]"
+                className="mt-4 flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-3 shadow-[0_8px_24px_rgba(7,91,53,0.18)] ring-1 ring-emerald-900/10 backdrop-blur transition active:scale-[0.99]"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold/20 text-emerald-800">
                   <CalendarPlus className="h-5 w-5" />
@@ -122,9 +137,9 @@ export default async function HomePage() {
           </div>
           <OrganicWaveDivider
             variant="flow"
-            size="lg"
+            size="md"
             color={ORGANIC_WAVE_COLORS.page}
-            accent="rgba(255,255,255,0.42)"
+            accent="#c6ebd3"
           />
         </section>
 
