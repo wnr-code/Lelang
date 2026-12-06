@@ -3005,9 +3005,11 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   await P.saveSubscription(infaqPushSub, "PWA Infaq Uji");
   const originalFetch = globalThis.fetch;
   let infaqPushRequests = 0;
+  let infaqPushFailureMode = false;
   globalThis.fetch = async (input, init) => {
     if (String(input) === infaqPushSub.endpoint && init?.method === "POST") {
       infaqPushRequests++;
+      if (infaqPushFailureMode) throw new Error("layanan push tidak tersedia");
       return new Response(null, { status: 201 });
     }
     return originalFetch(input, init);
@@ -3099,6 +3101,17 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("pilihan tanpa publik tersimpan", r.ok === true);
   check("tidak tampil bila show_public mati", !(await Q.getPublicCashDonations(1)).some((d) => d.id === r.id));
   check("push hanya terkirim untuk ucapan infaq yang tampil publik", infaqPushRequests === 2);
+  infaqPushFailureMode = true;
+  r = await A.createCashDonationAction(null, fd({
+    event_id: 1,
+    donor_name: "Uji Push Gagal",
+    amount: "75000",
+    donated_on: "2026-12-06",
+    show_public: "1",
+    public_name: "Keluarga Uji",
+  }));
+  check("kegagalan layanan push tidak membatalkan pencatatan", r.ok === true && (await Q.getCashDonationById(r.id))?.status === "verified");
+  check("kegagalan push hanya terjadi pada percobaan catat publik", infaqPushRequests === 3);
   globalThis.fetch = originalFetch;
   await P.removeSubscription(infaqPushSub.endpoint);
   check("perangkat uji push infaq dibersihkan", !(await P.listSubscriptions()).some((s) => s.endpoint === infaqPushSub.endpoint));
