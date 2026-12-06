@@ -33,7 +33,7 @@ export default async function PanitiaInfaqDanaPage({
         </span>
         <div>
           <h1 className="text-xl font-extrabold text-ink">Infaq Dana</h1>
-          <p className="text-xs text-stone-500">Pencatatan manual transfer — terpisah dari lelang barang/tenaga.</p>
+          <p className="text-xs text-stone-500">Pencatatan tunai langsung atau transfer — terpisah dari lelang barang/tenaga.</p>
         </div>
       </div>
 

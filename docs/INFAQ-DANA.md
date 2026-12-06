@@ -14,7 +14,7 @@ payment gateway, kode bayar, target rupiah, atau nominal pada kartu lelang.
 | Jalur | Isi | Pencatatan | Progres |
 | --- | --- | --- |
 | Lelang kebutuhan | Barang / tenaga | `submissions` → `fulfillments` | Progres item, jumlah donatur, laporan pemenuhan |
-| Infaq Dana | Uang via transfer manual | `cash_donations` | Tidak mengubah progres atau statistik lelang |
+| Infaq Dana | Uang tunai langsung atau transfer bank manual | `cash_donations` | Tidak mengubah progres atau statistik lelang |
 
 Karena itu `cash_donations` tidak memiliki foreign key ke `submissions` maupun
 `fulfillments` dan tidak dibaca oleh `computeItemsWithStatus`, `tallyPublicImpact`,
@@ -23,14 +23,16 @@ maupun ekspor laporan barang/tenaga.
 ## Alur manual
 
 1. Pengguna membuka **Infaq Dana** dari beranda, halaman kegiatan, atau Tentang.
-2. Pengguna menyalin rekening **BCA 0540911088 a.n. Jono Sujono, Bendahara Cigatas**.
-3. Pengguna transfer sendiri melalui kanal bank, lalu konfirmasi ke WhatsApp
-   **+62 853-2019-9545**. Website tidak memproses uang.
-4. Panitia memeriksa mutasi rekening. Pesan WhatsApp saja belum dianggap dana
-   diterima.
-5. Setelah cocok, panitia mencatat: tanggal, nama pengirim (internal), nominal,
-   kegiatan opsional, bank/referensi, peruntukan, nama publik, dan catatan
-   internal. Status awalnya `verified`.
+2. Untuk transfer, pengguna menyalin rekening **BCA 0540911088 a.n. Jono Sujono, Bendahara Cigatas**.
+3. Untuk transfer, pengguna transfer sendiri melalui kanal bank lalu konfirmasi
+   ke WhatsApp **+62 853-2019-9545**. Penerimaan tunai dicatat saat uang
+   diserahkan langsung kepada panitia. Website tidak memproses uang.
+4. Panitia memeriksa mutasi untuk transfer, atau memastikan uang tunai sudah
+   diterima dan dihitung. Pesan WhatsApp saja belum dianggap dana diterima.
+5. Panitia mencatat cara penerimaan, tanggal, nama pemberi (internal), nominal,
+   kegiatan opsional, peruntukan, nama publik, dan catatan internal. Bank dan
+   referensi diisi khusus untuk transfer. Status awalnya `verified`. Catatan
+   lama otomatis memakai cara `transfer` karena sebelumnya belum ada pilihan tunai.
 6. Catatan publik hanya memuat `public_name`, tanggal, kegiatan, dan peruntukan
    yang memang diisi untuk publik. Nama kosong menjadi **Hamba Allah**; bila
    `show_public` mati, catatan tidak tampil.
@@ -63,7 +65,7 @@ gunakan **Lepas dana** beserta alasan sebelum status alokasi diubah/dibatalkan.
 
 Empat catatan tetap berjalan sendiri:
 
-1. `cash_donations` = uang masuk yang sudah cocok dengan rekening.
+1. `cash_donations` = uang tunai yang sudah diterima/dihitung atau transfer yang sudah cocok dengan rekening.
 2. `cash_reallocations` = perpindahan daya guna saldo infaq umum dan acara;
    bukan donasi baru dan bukan pengeluaran. Pada acara tujuan disebut
    **Penerimaan realokasi** dan wajib mencatat pencatat serta penyetuju.

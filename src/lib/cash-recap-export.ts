@@ -6,8 +6,17 @@ import type {
   CashAllocationWithEvent,
   CashReallocationWithEvents,
 } from "@/lib/types";
-import type { CashRecapSummary, CashScope, CashScopeBalance } from "@/lib/cash-recap";
-import { CASH_ALLOCATION_STATUS_LABEL, CASH_REALLOCATION_STATUS_LABEL } from "@/lib/types";
+import {
+  summarizeCashDonationsByMethod,
+  type CashRecapSummary,
+  type CashScope,
+  type CashScopeBalance,
+} from "@/lib/cash-recap";
+import {
+  CASH_ALLOCATION_STATUS_LABEL,
+  CASH_DONATION_METHOD_LABEL,
+  CASH_REALLOCATION_STATUS_LABEL,
+} from "@/lib/types";
 import { formatWIBDate, formatWIBDateTime } from "@/lib/event-time";
 
 export interface CashRecapExcelData {
@@ -72,6 +81,24 @@ function summaryRow(title: string, summary: CashRecapSummary): CellValue[] {
     summary.cashBalance,
     summary.overAllocated ? "Perlu diperiksa" : "Seimbang",
   ];
+}
+
+function donationMethodRows(data: CashRecapExcelData): CellValue[][] {
+  const formatForScope = (title: string, rows: CashRecapExcelData["donations"]): CellValue[][] =>
+    summarizeCashDonationsByMethod(rows).map((summary) => [
+      title,
+      CASH_DONATION_METHOD_LABEL[summary.paymentMethod],
+      summary.verifiedCount,
+      summary.verifiedTotal,
+      summary.voidCount,
+      summary.voidTotal,
+    ]);
+
+  return data.scope === "all"
+    ? data.balances.flatMap((balance) =>
+        formatForScope(balance.title, data.donations.filter((donation) => donation.event_id === balance.eventId))
+      )
+    : formatForScope(data.scopeTitle, data.donations);
 }
 
 function styleHeader(row: import("exceljs").Row, columnCount: number) {
@@ -161,8 +188,8 @@ export async function generateCashRecapExcel(data: CashRecapExcelData): Promise<
     `Cakupan: ${data.scopeTitle} · Dicetak ${formatWIBDateTime(data.generatedAt)} · Semua waktu WIB`,
     [
       { header: "Cakupan", width: 30 },
-      { header: "Donasi terverifikasi (jumlah)", width: 19 },
-      { header: "Transfer batal (jumlah)", width: 16 },
+      { header: "Penerimaan terverifikasi (jumlah)", width: 23 },
+      { header: "Penerimaan batal (jumlah)", width: 19 },
       { header: "Dana masuk (Rp)", width: 18 },
       { header: "Realokasi masuk (Rp)", width: 18 },
       { header: "Realokasi keluar (Rp)", width: 18 },
@@ -180,12 +207,32 @@ export async function generateCashRecapExcel(data: CashRecapExcelData): Promise<
   const summaryNote = summarySheet.addRow([
     data.scope === "all"
       ? "Catatan: saldo per acara dan infaq umum ditampilkan terpisah. Jangan menjumlahkan atau memakai surplus satu cakupan untuk menutup kekurangan cakupan lain. Realokasi bukan donasi baru."
-      : "Catatan: dana masuk adalah donasi terverifikasi; realokasi bukan donasi baru. Saldo kas setelah penggunaan masih termasuk dana yang dialokasikan.",
+      : "Catatan: dana masuk adalah penerimaan tunai/transfer terverifikasi; realokasi bukan penerimaan baru. Saldo kas setelah penggunaan masih termasuk dana yang dialokasikan.",
   ]);
   summarySheet.mergeCells(summaryNote.number, 1, summaryNote.number, 12);
   summaryNote.getCell(1).font = { italic: true, size: 9, color: { argb: GRAY } };
   summaryNote.getCell(1).alignment = { wrapText: true, vertical: "top" };
   summaryNote.height = 32;
+
+  summarySheet.addRow([]);
+  const methodTitle = summarySheet.addRow(["Penerimaan menurut cara"]);
+  summarySheet.mergeCells(methodTitle.number, 1, methodTitle.number, 6);
+  methodTitle.getCell(1).font = { bold: true, size: 11, color: { argb: GREEN } };
+  const methodHeader = summarySheet.addRow(["Cakupan", "Cara diterima", "Sah (#)", "Sah (Rp)", "Batal (#)", "Batal (Rp)"]);
+  styleHeader(methodHeader, 6);
+  for (const values of donationMethodRows(data)) {
+    const row = summarySheet.addRow(values);
+    row.alignment = { vertical: "top", wrapText: true };
+    for (let column = 1; column <= 6; column++) {
+      const cell = row.getCell(column);
+      cell.border = { bottom: { style: "hair", color: { argb: BORDER } } };
+      if ((row.number - methodHeader.number) % 2 === 1) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PALE_GRAY } };
+      }
+    }
+    row.getCell(4).numFmt = MONEY_FORMAT;
+    row.getCell(6).numFmt = MONEY_FORMAT;
+  }
 
   addDetailSheet(
     wb,
@@ -196,10 +243,11 @@ export async function generateCashRecapExcel(data: CashRecapExcelData): Promise<
       { header: "ID", width: 9 },
       { header: "Tanggal", width: 15 },
       { header: "Cakupan", width: 28 },
-      { header: "Nama pengirim (internal)", width: 26 },
+      { header: "Nama pemberi (internal)", width: 26 },
       { header: "Nama tampilan publik", width: 24 },
       { header: "Tampil publik", width: 14 },
       { header: "Nominal (Rp)", width: 18 },
+      { header: "Cara diterima", width: 18 },
       { header: "Bank", width: 14 },
       { header: "Referensi", width: 22 },
       { header: "Peruntukan", width: 28 },
@@ -214,6 +262,7 @@ export async function generateCashRecapExcel(data: CashRecapExcelData): Promise<
       row.public_name || "Hamba Allah",
       row.show_public ? "Ya" : "Tidak",
       row.amount,
+      CASH_DONATION_METHOD_LABEL[row.payment_method],
       row.bank,
       row.reference || "—",
       row.purpose || "—",
@@ -325,11 +374,11 @@ export async function generateCashRecapExcel(data: CashRecapExcelData): Promise<
   const notes: [string, string][] = [
     ["Cakupan berkas", data.scopeTitle],
     ["Waktu dibuat", formatWIBDateTime(data.generatedAt)],
-    ["Uang masuk", "Donasi terverifikasi pada buku cash_donations."],
+    ["Uang masuk", "Donasi tunai langsung atau transfer yang sudah terverifikasi pada buku cash_donations."],
     ["Realokasi", "Perpindahan saldo antar-infaq umum dan satu acara; bukan donasi baru."],
     ["Penggunaan", "Dana yang dialokasikan atau sudah benar-benar dipakai; bukan penerimaan."],
     ["Saldo semua cakupan", "Disajikan per acara dan infaq umum; tidak ada saldo operasional gabungan."],
-    ["Privasi", "Berkas ini memuat rincian internal (nama pengirim, nominal, referensi, dan catatan). Simpan dan bagikan hanya kepada pihak berwenang."],
+    ["Privasi", "Berkas ini memuat rincian internal (nama pemberi, nominal, referensi, dan catatan). Simpan dan bagikan hanya kepada pihak berwenang."],
   ];
   for (const [label, value] of notes) {
     const row = info.addRow([label, value]);

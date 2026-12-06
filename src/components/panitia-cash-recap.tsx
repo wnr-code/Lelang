@@ -88,7 +88,7 @@ export function CashAllocationManager({
             />
           </div>
           <p className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-stone-500 ring-1 ring-stone-200">
-            Donasi terverifikasi {formatRupiah(summary.incomeTotal)}
+            Penerimaan tunai/transfer terverifikasi {formatRupiah(summary.incomeTotal)}
             {(summary.reallocatedInTotal > 0 || summary.reallocatedOutTotal > 0) && (
               <> · penerimaan realokasi {formatRupiah(summary.reallocatedInTotal)} · realokasi keluar {formatRupiah(summary.reallocatedOutTotal)}</>
             )}

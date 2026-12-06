@@ -1333,7 +1333,7 @@ type CashDonationFormResult =
  */
 async function readCashDonationForm(formData: FormData): Promise<CashDonationFormResult> {
   const donorName = String(formData.get("donor_name") || "").trim().slice(0, 120);
-  if (!donorName) return { ok: false, error: "Nama pengirim wajib diisi untuk catatan internal." };
+  if (!donorName) return { ok: false, error: "Nama pemberi wajib diisi untuk catatan internal." };
 
   const amount = parseRupiah(formData.get("amount"));
   if (amount == null) {
@@ -1341,7 +1341,13 @@ async function readCashDonationForm(formData: FormData): Promise<CashDonationFor
   }
 
   const donatedOn = String(formData.get("donated_on") || "").trim();
-  if (!isDateOnly(donatedOn)) return { ok: false, error: "Tanggal transfer tidak valid." };
+  if (!isDateOnly(donatedOn)) return { ok: false, error: "Tanggal penerimaan tidak valid." };
+
+  const rawPaymentMethod = formData.get("payment_method");
+  const paymentMethod = rawPaymentMethod == null ? "transfer" : String(rawPaymentMethod).trim();
+  if (paymentMethod !== "cash" && paymentMethod !== "transfer") {
+    return { ok: false, error: "Cara penerimaan tidak valid." };
+  }
 
   const eventRaw = String(formData.get("event_id") || "").trim();
   let eventId: number | null = null;
@@ -1378,8 +1384,9 @@ async function readCashDonationForm(formData: FormData): Promise<CashDonationFor
       showPublic,
       amount,
       donatedOn,
-      bank: String(formData.get("bank") || "BCA").trim().slice(0, 40) || "BCA",
-      reference: String(formData.get("reference") || "").trim().slice(0, 120),
+      paymentMethod,
+      bank: paymentMethod === "transfer" ? String(formData.get("bank") || "BCA").trim().slice(0, 40) || "BCA" : "",
+      reference: paymentMethod === "transfer" ? String(formData.get("reference") || "").trim().slice(0, 120) : "",
       purpose: String(formData.get("purpose") || "").trim().slice(0, 180),
       note: String(formData.get("note") || "").trim().slice(0, 1500),
     },
@@ -1435,8 +1442,8 @@ export async function createCashDonationAction(_prev: unknown, formData: FormDat
   const res = getDb()
     .prepare(
       `INSERT INTO cash_donations
-       (event_id, donor_name, public_name, show_public, amount, donated_on, bank, reference, purpose, note, status)
-       VALUES (?,?,?,?,?,?,?,?,?,?, 'verified')`
+       (event_id, donor_name, public_name, show_public, amount, donated_on, payment_method, bank, reference, purpose, note, status)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'verified')`
     )
     .run(
       p.eventId,
@@ -1445,6 +1452,7 @@ export async function createCashDonationAction(_prev: unknown, formData: FormDat
       p.showPublic ? 1 : 0,
       p.amount,
       p.donatedOn,
+      p.paymentMethod,
       p.bank,
       p.reference,
       p.purpose,
@@ -1468,7 +1476,7 @@ export async function updateCashDonationAction(_prev: unknown, formData: FormDat
   const p = parsed.value;
   if (p.eventId !== existing.event_id) {
     return fail(
-      "Cakupan donasi tidak dipindah manual. Batalkan catatan dengan alasan lalu buat catatan baru yang cocok dengan mutasi; infaq umum ke acara harus melalui realokasi resmi."
+      "Cakupan penerimaan tidak dipindah manual. Batalkan catatan dengan alasan lalu buat catatan baru sesuai penerimaan; infaq umum ke acara harus melalui realokasi resmi."
     );
   }
 
@@ -1482,7 +1490,7 @@ export async function updateCashDonationAction(_prev: unknown, formData: FormDat
   getDb()
     .prepare(
       `UPDATE cash_donations SET
-         event_id=?, donor_name=?, public_name=?, show_public=?, amount=?, donated_on=?,
+         event_id=?, donor_name=?, public_name=?, show_public=?, amount=?, donated_on=?, payment_method=?,
          bank=?, reference=?, purpose=?, note=?, updated_at=datetime('now')
        WHERE id=?`
     )
@@ -1493,6 +1501,7 @@ export async function updateCashDonationAction(_prev: unknown, formData: FormDat
       p.showPublic ? 1 : 0,
       p.amount,
       p.donatedOn,
+      p.paymentMethod,
       p.bank,
       p.reference,
       p.purpose,

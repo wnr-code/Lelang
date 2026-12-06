@@ -35,7 +35,7 @@ mungkin berbeda dengan perilaku server.
 | ----- | ------- | ------ |
 | Pengingat acara | Semua perangkat yang berlangganan | 4 jam sebelum acara |
 | Informasi panitia | Semua perangkat yang berlangganan | Informasi baru diterbitkan |
-| Ucapan Infaq Dana publik | Semua perangkat yang berlangganan | Panitia mencatat transfer terverifikasi dengan izin tampil publik |
+| Ucapan Infaq Dana publik | Semua perangkat yang berlangganan | Panitia mencatat penerimaan tunai/transfer terverifikasi dengan izin tampil publik |
 
 Push Infaq Dana hanya dikirim bila catatan dapat tampil di halaman publik
 (`show_public = true`; kegiatan draft dikecualikan). Isi notifikasi generik dan

@@ -107,7 +107,7 @@ const MORE_NAV = [
   { href: "/panitia/kegiatan", label: "Kelola Kegiatan", desc: "Buat & atur kegiatan", icon: CalendarDays },
   { href: "/panitia/kebutuhan", label: "Kelola Kebutuhan", desc: "Daftar barang & tenaga", icon: Package },
   { href: "/panitia/usulan", label: "Kelola Usulan", desc: "Setujui usulan item baru", icon: Lightbulb, badgeProposal: true },
-  { href: "/panitia/infaq-dana", label: "Infaq Dana", desc: "Catat transfer manual terpisah", icon: HandCoins },
+  { href: "/panitia/infaq-dana", label: "Infaq Dana", desc: "Catat tunai dan transfer", icon: HandCoins },
   { href: "/panitia/infaq-dana/rekap", label: "Rekap Bendahara", desc: "Saldo, penggunaan & penerimaan", icon: ReceiptText },
   { href: "/panitia/informasi", label: "Kelola Informasi", desc: "Pengumuman untuk anggota", icon: Megaphone },
   { href: "/panitia/pengaturan", label: "Pengaturan", desc: "Sistem, kontak & ekspor", icon: Settings },

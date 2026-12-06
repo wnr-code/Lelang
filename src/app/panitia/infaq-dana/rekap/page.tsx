@@ -27,6 +27,7 @@ import {
   filterReallocationsByScope,
   parseCashScope,
   summarizeCashByScope,
+  summarizeCashDonationsByMethod,
   summarizeCashRecap,
 } from "@/lib/cash-recap";
 import {
@@ -42,7 +43,11 @@ import { CashReallocationManager } from "@/components/panitia-cash-reallocation"
 import { PrintButton } from "@/components/print-button";
 import { CashRecapExcelButton } from "@/components/cash-recap-excel-button";
 import { EmptyState } from "@/components/ui";
-import { CASH_ALLOCATION_STATUS_LABEL, CASH_REALLOCATION_STATUS_LABEL } from "@/lib/types";
+import {
+  CASH_ALLOCATION_STATUS_LABEL,
+  CASH_DONATION_METHOD_LABEL,
+  CASH_REALLOCATION_STATUS_LABEL,
+} from "@/lib/types";
 import type { CashDonationWithEvent } from "@/lib/queries";
 import type { CashAllocationReceipt, CashAllocationWithEvent, CashReallocationWithEvents } from "@/lib/types";
 import type { CashRecapSummary, CashScope, CashScopeBalance } from "@/lib/cash-recap";
@@ -53,13 +58,13 @@ export const metadata = { title: "Rekap Bendahara — Infaq Dana" };
 const FLOW = [
   {
     icon: Banknote,
-    title: "1. Transfer & konfirmasi",
-    body: "Warga transfer ke rekening Cigatas lalu mengonfirmasi lewat WhatsApp. Konfirmasi belum dianggap uang masuk.",
+    title: "1. Penerimaan tunai / transfer",
+    body: "Dana dapat diserahkan langsung secara tunai atau ditransfer ke rekening Cigatas. Konfirmasi saja belum dianggap uang masuk.",
   },
   {
     icon: Landmark,
-    title: "2. Cocokkan mutasi",
-    body: "Bendahara memeriksa rekening. Catat Infaq Dana hanya setelah nominal, tanggal, dan pengirimnya cocok.",
+    title: "2. Verifikasi penerimaan",
+    body: "Cocokkan transfer dengan mutasi rekening; pastikan tunai sudah diterima dan dihitung. Catat hanya dana yang benar-benar masuk.",
   },
   {
     icon: WalletCards,
@@ -123,7 +128,7 @@ export default async function RekapBendaharaPage({
             <CashRecapExcelButton scope={scope === "all" ? "all" : scope === "general" ? "general" : String(scope)} />
             <PrintButton />
             <Link href="/panitia/infaq-dana" className="btn-ghost px-3 py-2.5 text-xs print:hidden">
-              <ArrowLeft className="h-4 w-4" /> Buku Transfer
+              <ArrowLeft className="h-4 w-4" /> Buku Infaq Dana
             </Link>
           </div>
         </div>
@@ -198,7 +203,7 @@ export default async function RekapBendaharaPage({
               <OverviewStat
                 label="Dana masuk terverifikasi"
                 value={formatRupiah(summary.incomeTotal)}
-                note={`${summary.incomeCount} donasi · bukan saldo`}
+                note={`${summary.incomeCount} penerimaan · bukan saldo`}
               />
               <OverviewStat
                 label="Cakupan tercatat"
@@ -292,9 +297,9 @@ export default async function RekapBendaharaPage({
             <section>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-extrabold text-ink">Uang Masuk (Donasi)</h2>
+                  <h2 className="text-sm font-extrabold text-ink">Uang Masuk (Penerimaan)</h2>
                   <p className="mt-0.5 text-[11px] text-stone-400">
-                    Hanya transfer terverifikasi; penerimaan realokasi dicatat terpisah.
+                    Tunai langsung dan transfer yang terverifikasi; realokasi dicatat terpisah.
                   </p>
                 </div>
                 <span className="text-[11px] text-stone-400">{formatRupiah(summary.incomeTotal)} terverifikasi</span>
@@ -302,8 +307,8 @@ export default async function RekapBendaharaPage({
               {donations.length === 0 ? (
                 <EmptyState
                   icon={<HandCoins className="h-9 w-9" />}
-                  title="Belum ada transfer pada cakupan ini"
-                  subtitle="Catat setelah transfer terlihat di rekening Cigatas."
+                  title="Belum ada penerimaan pada cakupan ini"
+                  subtitle="Catat setelah uang tunai diterima langsung atau transfer terlihat di rekening Cigatas."
                 />
               ) : (
                 <div className="card divide-y divide-stone-100">
@@ -322,8 +327,9 @@ export default async function RekapBendaharaPage({
                           </p>
                         </div>
                         <p className="mt-0.5 text-[11.5px] text-stone-500">
-                          {formatWIBDate(row.donated_on)} · {row.event_title} · {row.bank}
-                          {row.reference ? ` · Ref ${row.reference}` : ""}
+                          {formatWIBDate(row.donated_on)} · {row.event_title} · {CASH_DONATION_METHOD_LABEL[row.payment_method]}
+                          {row.payment_method === "transfer" && row.bank ? ` · ${row.bank}` : ""}
+                          {row.payment_method === "transfer" && row.reference ? ` · Ref ${row.reference}` : ""}
                         </p>
                         {row.purpose && <p className="mt-0.5 text-[11.5px] text-stone-500">Peruntukan: {row.purpose}</p>}
                         {row.status === "void" ? (
@@ -419,8 +425,8 @@ function CashRecapPrintReport({
         row.summary.overAllocated ? "Perlu diperiksa" : "Seimbang",
       ])
     : [
-        ["Donasi terverifikasi", String(summary.incomeCount), formatRupiah(summary.incomeTotal)],
-        ["Transfer dibatalkan", String(summary.incomeVoidCount), "Tidak dihitung dalam saldo"],
+        ["Penerimaan terverifikasi", String(summary.incomeCount), formatRupiah(summary.incomeTotal)],
+        ["Penerimaan dibatalkan", String(summary.incomeVoidCount), "Tidak dihitung dalam saldo"],
         ["Penerimaan realokasi", "—", formatRupiah(summary.reallocatedInTotal)],
         ["Realokasi keluar", "—", formatRupiah(summary.reallocatedOutTotal)],
         ["Dana tersedia", "—", formatRupiah(summary.availableTotal)],
@@ -433,7 +439,9 @@ function CashRecapPrintReport({
     formatWIBDate(row.donated_on),
     row.donor_name,
     row.event_title,
-    row.bank,
+    row.payment_method === "cash"
+      ? CASH_DONATION_METHOD_LABEL.cash
+      : `${CASH_DONATION_METHOD_LABEL.transfer}${row.bank ? ` · ${row.bank}` : ""}`,
     row.reference || "—",
     row.purpose || "—",
     formatRupiah(row.amount),
@@ -441,6 +449,25 @@ function CashRecapPrintReport({
     row.status === "verified" ? (row.void_reason ? `Aktif kembali · ${row.void_reason}` : "Terverifikasi") : `Dibatalkan${row.void_reason ? ` · ${row.void_reason}` : ""}`,
     row.note || "—",
   ]);
+  const donationMethodRows = scope === "all"
+    ? balances.flatMap((balance) =>
+        summarizeCashDonationsByMethod(donations.filter((row) => row.event_id === balance.eventId)).map((method) => [
+          balance.title,
+          CASH_DONATION_METHOD_LABEL[method.paymentMethod],
+          String(method.verifiedCount),
+          formatRupiah(method.verifiedTotal),
+          String(method.voidCount),
+          formatRupiah(method.voidTotal),
+        ])
+      )
+    : summarizeCashDonationsByMethod(donations).map((method) => [
+        title,
+        CASH_DONATION_METHOD_LABEL[method.paymentMethod],
+        String(method.verifiedCount),
+        formatRupiah(method.verifiedTotal),
+        String(method.voidCount),
+        formatRupiah(method.voidTotal),
+      ]);
   const reallocationRows = reallocations.map((row) => [
     formatWIBDate(row.reallocated_on),
     row.from_event_title,
@@ -487,7 +514,7 @@ function CashRecapPrintReport({
       {scope === "all" ? (
         <CashRecapPrintTable
           title="Ringkasan per cakupan · saldo tidak digabung"
-          headers={["Cakupan", "Donasi valid (#)", "Batal (#)", "Dana masuk", "Realokasi masuk", "Realokasi keluar", "Dana tersedia", "Dialokasikan", "Digunakan", "Belum dialokasikan", "Saldo kas", "Keadaan"]}
+          headers={["Cakupan", "Penerimaan sah (#)", "Batal (#)", "Dana masuk", "Realokasi masuk", "Realokasi keluar", "Dana tersedia", "Dialokasikan", "Digunakan", "Belum dialokasikan", "Saldo kas", "Keadaan"]}
           rows={summaryRows}
           emptyText="Belum ada catatan keuangan."
         />
@@ -500,8 +527,13 @@ function CashRecapPrintReport({
       )}
 
       <CashRecapPrintTable
+        title="Uang masuk menurut cara penerimaan"
+        headers={["Cakupan", "Cara diterima", "Sah (#)", "Sah (Rp)", "Batal (#)", "Batal (Rp)"]}
+        rows={donationMethodRows}
+      />
+      <CashRecapPrintTable
         title={`Uang masuk · ${donations.length} catatan`}
-        headers={["Tanggal", "Nama pengirim", "Cakupan", "Bank", "Referensi", "Peruntukan", "Nominal", "Nama tampilan / izin", "Status / riwayat", "Catatan internal"]}
+        headers={["Tanggal", "Nama pemberi", "Cakupan", "Cara diterima / bank", "Referensi", "Peruntukan", "Nominal", "Nama tampilan / izin", "Status / riwayat", "Catatan internal"]}
         rows={donationRows}
       />
       <CashRecapPrintTable
@@ -520,7 +552,7 @@ function CashRecapPrintReport({
         rows={receiptRows}
       />
       <p className="cash-print-footnote">
-        Dokumen panitia berisi rincian internal. Jaga kerahasiaan nama pengirim, nominal, referensi, dan catatan; bagikan hanya kepada pihak berwenang.
+        Dokumen panitia berisi rincian internal. Jaga kerahasiaan nama pemberi, nominal, referensi, dan catatan; bagikan hanya kepada pihak berwenang.
       </p>
     </section>
   );

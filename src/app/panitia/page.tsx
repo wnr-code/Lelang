@@ -173,8 +173,8 @@ export default async function PanitiaDashboard() {
           <p className="text-sm font-extrabold text-ink">Infaq Dana</p>
           <p className="mt-0.5 truncate text-[12px] text-stone-500">
             {cashSummary.count > 0
-              ? `${cashSummary.count} transfer · ${formatRupiah(cashSummary.total)} terverifikasi`
-              : "Catat transfer manual setelah masuk rekening"}
+              ? `${cashSummary.count} penerimaan · ${formatRupiah(cashSummary.total)} terverifikasi`
+              : "Catat penerimaan tunai atau transfer"}
           </p>
         </div>
         <span className="chip shrink-0 bg-amber-100 text-amber-800">Buka Buku</span>

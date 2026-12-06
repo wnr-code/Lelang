@@ -167,6 +167,12 @@ export interface AnnouncementRow {
  * publik hanya membaca nama tampilan yang diizinkan, tanpa nominal.
  */
 export type CashDonationStatus = "verified" | "void";
+export type CashDonationMethod = "cash" | "transfer";
+
+export const CASH_DONATION_METHOD_LABEL: Record<CashDonationMethod, string> = {
+  cash: "Tunai langsung",
+  transfer: "Transfer",
+};
 
 export interface CashDonationRow {
   id: number;
@@ -176,6 +182,7 @@ export interface CashDonationRow {
   show_public: number;
   amount: number;
   donated_on: string;
+  payment_method: CashDonationMethod;
   bank: string;
   reference: string;
   purpose: string;

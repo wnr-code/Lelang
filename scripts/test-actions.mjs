@@ -3024,6 +3024,7 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
     donor_name: "Bapak Uji Internal",
     amount: "1.500.000",
     donated_on: "2026-12-06",
+    payment_method: "transfer",
     bank: "BCA",
     reference: "UJI-001",
     purpose: "Dana konsumsi",
@@ -3038,6 +3039,22 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("nama pengirim hanya di data internal", internal && internal.donor_name === "Bapak Uji Internal");
   check("catatan privat tersimpan", internal && internal.note === "Catatan privat panitia");
   check("status awal terverifikasi", internal && internal.status === "verified");
+  check("cara penerimaan transfer tersimpan", internal && internal.payment_method === "transfer");
+
+  const directCashResult = await A.createCashDonationAction(null, fd({
+    event_id: 1,
+    donor_name: "Pemberi Tunai Uji",
+    amount: "275000",
+    donated_on: "2026-12-06",
+    payment_method: "cash",
+    bank: "BCA seharusnya diabaikan",
+    reference: "REF-TUNAI-SEHARUSNYA-DIABAIKAN",
+    show_public: "0",
+    note: "Diserahkan langsung",
+  }));
+  const directCash = await Q.getCashDonationById(directCashResult.id);
+  check("penerimaan tunai langsung tersimpan", directCashResult.ok && directCash?.payment_method === "cash");
+  check("penerimaan tunai tidak menyimpan bank/referensi transfer", directCash?.bank === "" && directCash.reference === "");
 
   // Tampilan publik tidak membawa nominal maupun nama asli rekening.
   let publik = await Q.getPublicCashDonations(1);
@@ -3047,6 +3064,7 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("catatan publik tidak punya nama asli", publicRow && !Object.hasOwn(publicRow, "donor_name"));
   check("catatan publik tidak punya catatan internal", publicRow && !Object.hasOwn(publicRow, "note"));
   check("catatan publik tidak punya referensi", publicRow && !Object.hasOwn(publicRow, "reference"));
+  check("cara penerimaan tetap internal", publicRow && !Object.hasOwn(publicRow, "payment_method"));
 
   // Paling penting: uang tidak bercampur dengan statistik lelang.
   const impactAfter = await Q.getPublicImpact();
@@ -3104,6 +3122,7 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
     donated_on: "2026-12-06",
   }));
   check("pilihan tanpa publik tersimpan", r.ok === true);
+  check("form lama tanpa cara penerimaan tetap tercatat sebagai transfer", (await Q.getCashDonationById(r.id))?.payment_method === "transfer");
   check("tidak tampil bila show_public mati", !(await Q.getPublicCashDonations(1)).some((d) => d.id === r.id));
   check("push hanya terkirim untuk ucapan infaq yang tampil publik", infaqPushRequests === 2);
   infaqPushFailureMode = true;
@@ -3122,12 +3141,16 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("perangkat uji push infaq dibersihkan", !(await P.listSubscriptions()).some((s) => s.endpoint === infaqPushSub.endpoint));
   check("nominal tidak valid ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "0", donated_on: "2026-12-06" }))).ok === false);
   check("tanggal tidak valid ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "1000", donated_on: "2026-02-31" }))).ok === false);
+  check("cara penerimaan tidak dikenal ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "1000", donated_on: "2026-12-06", payment_method: "kartu" }))).ok === false);
 
   // Struktur: tabel & halaman terpisah, nominal tidak ditampilkan publik.
   const schema = rd("supabase/migrations/20261206_infaq_dana_manual.sql");
   const pub = rd("src/app/infaq-dana/page.tsx");
   const q = rd("src/lib/queries.ts");
   check("skema infaq dana terpisah", rd("src/lib/db.ts").includes("CREATE TABLE IF NOT EXISTS cash_donations"));
+  const methodMigration = rd("supabase/migrations/20261206_zzzz_infaq_dana_payment_method.sql");
+  check("skema membedakan penerimaan tunai dan transfer", methodMigration.includes("payment_method") && methodMigration.includes("'cash'") && methodMigration.includes("'transfer'") && rd("src/lib/db.ts").includes("payment_method TEXT NOT NULL DEFAULT 'transfer'"));
+  check("form panitia dapat memilih tunai langsung atau transfer", rd("src/components/panitia-cash-donations.tsx").includes('name="payment_method"') && rd("src/components/panitia-cash-donations.tsx").includes("Tunai langsung") && rd("src/components/panitia-cash-donations.tsx").includes("Transfer bank"));
   check("migrasi melindungi nominal dari anon", schema.includes("revoke all on public.cash_donations from public, anon, authenticated") && schema.includes("amount bigint not null"));
   check("kueri publik tidak memilih nominal", !q.includes("d.amount") || q.includes("d.status = 'verified'"));
   check("halaman publik menampilkan rekening", pub.includes("INFAQ_BANK_ACCOUNT") && pub.includes("INFAQ_BANK_HOLDER"));
@@ -3572,6 +3595,10 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   check("saldo per cakupan memasukkan realokasi", scopeBalances.find((b) => b.eventId === 1)?.summary.availableTotal === eventAfterIn.availableTotal);
 
   const exportDonations = await Q.getCashDonations();
+  const methodTotals = R.summarizeCashDonationsByMethod(exportDonations);
+  const directCashTotals = methodTotals.find((row) => row.paymentMethod === "cash");
+  const transferTotals = methodTotals.find((row) => row.paymentMethod === "transfer");
+  check("rekap menghitung tunai dan transfer secara terpisah", directCashTotals?.verifiedTotal >= 275000 && transferTotals?.verifiedCount > 0);
   const exportAllocations = await Q.getCashAllocations();
   const exportReallocations = await Q.getCashReallocations();
   const exportEvents = await Q.getAllEvents();
@@ -3592,9 +3619,11 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   await recapWorkbook.xlsx.load(exportRecap);
   check("Excel rekap memuat ringkasan dan semua rincian", ["Ringkasan", "Donasi", "Realokasi", "Penggunaan", "Barang Terkait", "Info"].every((name) => !!recapWorkbook.getWorksheet(name)));
   const excelDonations = recapWorkbook.getWorksheet("Donasi").getSheetValues().flat().join("|");
+  const excelMethodSummary = recapWorkbook.getWorksheet("Ringkasan").getSheetValues().flat().join("|");
   const excelAllocations = recapWorkbook.getWorksheet("Penggunaan").getSheetValues().flat().join("|");
   const excelReceipts = recapWorkbook.getWorksheet("Barang Terkait").getSheetValues().flat().join("|");
   check("Excel memuat rincian donasi internal untuk panitia", excelDonations.includes("Donatur Rekap Satu") && excelDonations.includes("REKAP-1"));
+  check("Excel membedakan uang tunai langsung dan transfer pada rincian serta ringkasan", excelDonations.includes("Tunai langsung") && excelDonations.includes("Transfer") && excelMethodSummary.includes("Tunai langsung") && excelMethodSummary.includes("Transfer"));
   check("Excel memuat catatan penggunaan dan nota", excelAllocations.includes("Belanja konsumsi acara satu") && excelAllocations.includes("Nota di bendahara"));
   check("Excel memuat tautan penerimaan barang", excelReceipts.includes("Beras") && excelReceipts.includes("Pembeli Rahasia"));
   check("nama file Excel aman dan bertanggal", CE.cashRecapExcelFileName("Liqo Akbar / Infaq umum", "2026-12-06") === "rekap-infaq-dana-liqo-akbar-infaq-umum-2026-12-06.xlsx");
@@ -3603,7 +3632,7 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   const recapPage = rd("src/app/panitia/infaq-dana/rekap/page.tsx");
   check("endpoint Excel rekap wajib sesi panitia", recapRoute.includes("isPanitia()") && recapRoute.includes("401") && recapRoute.includes("Cache-Control") && recapRoute.includes("no-store"));
   check("tombol Excel mengunduh cakupan rekap aktif", recapButton.includes("/api/panitia/infaq-dana/rekap/export?event=") && recapPage.includes("CashRecapExcelButton"));
-  check("cetak rekap memakai laporan padat dengan seluruh rincian", recapPage.includes("cash-recap-print") && ["Uang masuk", "Realokasi", "Penggunaan dana", "Barang terkait"].every((label) => recapPage.includes(label)));
+  check("cetak rekap memuat seluruh rincian serta pemisahan tunai/transfer", recapPage.includes("cash-recap-print") && ["Uang masuk", "Uang masuk menurut cara penerimaan", "Cara diterima / bank", "Realokasi", "Penggunaan dana", "Barang terkait"].every((label) => recapPage.includes(label)));
   check("gaya cetak landscape dan hemat ruang", rd("src/app/globals.css").includes("size: A4 landscape") && rd("src/app/globals.css").includes("cash-recap-print th"));
   check("halaman semua acara tidak menampilkan saldo operasional gabungan", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("Saldo per Kegiatan") && rd("src/components/panitia-cash-recap.tsx").includes("Saldo operasional tidak digabung"));
   check("penerimaan realokasi disebut bukan donasi", rd("src/components/panitia-cash-reallocation.tsx").includes("Penerimaan realokasi") && rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("penerimaan realokasi"));

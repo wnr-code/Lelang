@@ -27,11 +27,15 @@ import {
   updateCashDonationAction,
   voidCashDonationAction,
 } from "@/lib/actions";
-import type { CashDonationRow, EventRow } from "@/lib/types";
+import {
+  CASH_DONATION_METHOD_LABEL,
+  type CashDonationMethod,
+  type EventRow,
+} from "@/lib/types";
 import type { CashDonationWithEvent } from "@/lib/queries";
 import { PublicNameChoice } from "@/components/public-name-choice";
 import { publicVisibilityOf, type PublicVisibility } from "@/lib/public-name";
-import { cashScopeTitle, type CashScope } from "@/lib/cash-recap";
+import { cashScopeTitle, summarizeCashDonationsByMethod, type CashScope } from "@/lib/cash-recap";
 
 type ActionResult = { ok: boolean; error?: string; message?: string };
 type SheetState = { mode: "create" } | { mode: "edit"; row: CashDonationWithEvent } | null;
@@ -78,6 +82,9 @@ export function CashDonationManager({
   const { pending, error, message, run, setError } = useAction();
   const [sheet, setSheet] = useState<SheetState>(null);
   const scopeTitle = cashScopeTitle(scope, events);
+  const methodSummaries = summarizeCashDonationsByMethod(donations);
+  const directCash = methodSummaries.find((row) => row.paymentMethod === "cash")!;
+  const bankTransfer = methodSummaries.find((row) => row.paymentMethod === "transfer")!;
 
   return (
     <div className="space-y-4">
@@ -85,26 +92,31 @@ export function CashDonationManager({
         <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-emerald-900">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
           <span>
-            <b>Buku ini terpisah dari lelang barang/tenaga.</b> Catat hanya setelah transfer terlihat di
-            rekening. Nominal dan nama pengirim tidak ditampilkan publik dan tidak mengubah progres
-            kebutuhan maupun jumlah donatur lelang.
+            <b>Buku ini terpisah dari lelang barang/tenaga.</b> Catat setelah uang tunai diterima langsung
+            atau transfer terlihat di rekening. Nominal dan nama pemberi tidak ditampilkan publik dan
+            tidak mengubah progres kebutuhan maupun jumlah donatur lelang.
             {scope === "all" && " Ringkasan semua kegiatan bukan saldo yang dapat dipakai; buka satu cakupan untuk membaca saldo."}
           </span>
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="card px-4 py-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Dana terverifikasi</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Penerimaan sah</p>
           <p className="mt-1 text-xl font-extrabold text-emerald-800 tabular-nums">{formatRupiah(summary.total)}</p>
-          <p className="mt-0.5 text-[11px] text-stone-400">hanya terlihat panitia</p>
+          <p className="mt-0.5 text-[11px] text-stone-400">{summary.count} catatan · hanya untuk panitia</p>
         </div>
         <div className="card px-4 py-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Transfer sah</p>
-          <p className="mt-1 text-xl font-extrabold text-ink tabular-nums">{summary.count}</p>
-          <p className="mt-0.5 text-[11px] text-stone-400">catatan verified</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Tunai langsung</p>
+          <p className="mt-1 text-xl font-extrabold text-ink tabular-nums">{formatRupiah(directCash.verifiedTotal)}</p>
+          <p className="mt-0.5 text-[11px] text-stone-400">{directCash.verifiedCount} catatan terverifikasi</p>
         </div>
-        <div className="card col-span-2 px-4 py-3.5 sm:col-span-1">
+        <div className="card px-4 py-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Transfer</p>
+          <p className="mt-1 text-xl font-extrabold text-ink tabular-nums">{formatRupiah(bankTransfer.verifiedTotal)}</p>
+          <p className="mt-0.5 text-[11px] text-stone-400">{bankTransfer.verifiedCount} catatan terverifikasi</p>
+        </div>
+        <div className="card px-4 py-3.5">
           <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Dibatalkan</p>
           <p className="mt-1 text-xl font-extrabold text-stone-500 tabular-nums">{summary.voidCount}</p>
           <p className="mt-0.5 text-[11px] text-stone-400">tidak ikut dihitung</p>
@@ -125,7 +137,7 @@ export function CashDonationManager({
           }}
           className="btn-primary px-4 py-2.5 text-xs"
         >
-          <Plus className="h-4 w-4" /> Catat Transfer Masuk
+          <Plus className="h-4 w-4" /> Catat Penerimaan
         </button>
       </div>
 
@@ -169,7 +181,7 @@ export function CashDonationManager({
         <EmptyState
           icon={<HandCoins className="h-10 w-10" />}
           title="Belum ada catatan infaq dana"
-          subtitle="Setelah transfer masuk terlihat di rekening, klik Catat Transfer Masuk."
+          subtitle="Catat setelah uang tunai diterima langsung atau transfer masuk terlihat di rekening."
         />
       ) : (
         <div className="space-y-2.5">
@@ -197,8 +209,9 @@ export function CashDonationManager({
                       {formatRupiah(row.amount)}
                     </p>
                     <p className="mt-0.5 text-[11.5px] text-stone-500">
-                      {formatWIBDate(row.donated_on)} · {row.bank}
-                      {row.reference ? ` · Ref ${row.reference}` : ""}
+                      {formatWIBDate(row.donated_on)} · {CASH_DONATION_METHOD_LABEL[row.payment_method]}
+                      {row.payment_method === "transfer" && row.bank ? ` · ${row.bank}` : ""}
+                      {row.payment_method === "transfer" && row.reference ? ` · Ref ${row.reference}` : ""}
                     </p>
                     <p className="mt-0.5 text-[11.5px] font-semibold text-stone-500">{row.event_title}</p>
                     {row.purpose && <p className="mt-1 text-[12px] leading-relaxed text-stone-600">Peruntukan: {row.purpose}</p>}
@@ -252,7 +265,7 @@ export function CashDonationManager({
       )}
 
       <CashDonationSheet
-        key={sheet?.mode === "edit" ? `edit-${sheet.row.id}` : "create"}
+        key={!sheet ? "closed" : sheet.mode === "edit" ? `edit-${sheet.row.id}` : "create"}
         sheet={sheet}
         events={events}
         selectedEventId={selectedEventId}
@@ -281,12 +294,13 @@ function CashDonationSheet({
   const [visibility, setVisibility] = useState<PublicVisibility>(
     editing ? publicVisibilityOf(editing.show_public, editing.public_name) : "named"
   );
+  const [paymentMethod, setPaymentMethod] = useState<CashDonationMethod>(editing?.payment_method ?? "transfer");
 
   return (
     <BottomSheet
       open={!!sheet}
       onClose={onClose}
-      title={editing ? "Edit Catatan Infaq Dana" : "Catat Transfer Masuk"}
+      title={editing ? "Edit Catatan Infaq Dana" : "Catat Penerimaan Infaq Dana"}
     >
       {sheet && (
         <form
@@ -305,19 +319,19 @@ function CashDonationSheet({
           className="space-y-3"
         >
           <div className="rounded-xl bg-amber-50 px-3.5 py-3 text-[12px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
-            Cocokkan dengan mutasi rekening lebih dulu. Catatan ini <b>bukan</b> pengajuan lelang dan
-            tidak menambah progres barang/tenaga.
+            Tunai dicatat setelah diterima dan dihitung; transfer dicatat setelah cocok dengan mutasi
+            rekening. Catatan ini <b>bukan</b> pengajuan lelang dan tidak menambah progres barang/tenaga.
           </div>
 
           <div>
-            <label className="label" htmlFor="cash-donor">Nama pengirim (internal)</label>
+            <label className="label" htmlFor="cash-donor">Nama pemberi (internal)</label>
             <input
               id="cash-donor"
               name="donor_name"
               required
               maxLength={120}
               defaultValue={editing?.donor_name ?? ""}
-              placeholder="Nama sesuai rekening / konfirmasi"
+              placeholder="Nama pemberi / sesuai konfirmasi"
               className="input"
             />
             <p className="mt-1 text-[11px] text-stone-400">Hanya terlihat panitia. Tidak otomatis jadi nama publik.</p>
@@ -337,7 +351,7 @@ function CashDonationSheet({
               />
             </div>
             <div>
-              <label className="label" htmlFor="cash-date">Tanggal transfer</label>
+              <label className="label" htmlFor="cash-date">Tanggal diterima</label>
               <input
                 id="cash-date"
                 name="donated_on"
@@ -380,23 +394,43 @@ function CashDonationSheet({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="label" htmlFor="cash-bank">Bank</label>
-              <input id="cash-bank" name="bank" maxLength={40} defaultValue={editing?.bank ?? "BCA"} className="input" />
-            </div>
-            <div>
-              <label className="label" htmlFor="cash-ref">No. referensi (opsional)</label>
-              <input
-                id="cash-ref"
-                name="reference"
-                maxLength={120}
-                defaultValue={editing?.reference ?? ""}
-                placeholder="mis. 4 digit terakhir"
-                className="input"
-              />
-            </div>
+          <div>
+            <label className="label" htmlFor="cash-payment-method">Cara penerimaan</label>
+            <select
+              id="cash-payment-method"
+              name="payment_method"
+              value={paymentMethod}
+              onChange={(event) => setPaymentMethod(event.target.value as CashDonationMethod)}
+              className="input"
+            >
+              <option value="transfer">Transfer bank</option>
+              <option value="cash">Tunai langsung</option>
+            </select>
           </div>
+
+          {paymentMethod === "transfer" ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="label" htmlFor="cash-bank">Bank</label>
+                <input id="cash-bank" name="bank" maxLength={40} defaultValue={editing?.bank || "BCA"} className="input" />
+              </div>
+              <div>
+                <label className="label" htmlFor="cash-ref">No. referensi (opsional)</label>
+                <input
+                  id="cash-ref"
+                  name="reference"
+                  maxLength={120}
+                  defaultValue={editing?.reference ?? ""}
+                  placeholder="mis. 4 digit terakhir"
+                  className="input"
+                />
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] leading-relaxed text-stone-400">
+              Bank dan referensi tidak diperlukan untuk penerimaan tunai. Tambahkan keterangan di Catatan internal bila perlu.
+            </p>
+          )}
 
           <div>
             <label className="label" htmlFor="cash-purpose">Peruntukan (opsional)</label>
@@ -440,7 +474,7 @@ function CashDonationSheet({
               rows={3}
               maxLength={1500}
               defaultValue={editing?.note ?? ""}
-              placeholder="mis. Diterima melalui rekening bendahara; dialokasikan untuk konsumsi."
+              placeholder="mis. Diterima langsung oleh panitia; dialokasikan untuk konsumsi."
               className="input resize-y"
             />
             <p className="mt-1 text-[11px] text-stone-400">Tidak tampil publik.</p>

@@ -271,6 +271,7 @@ create table if not exists public.cash_donations (
   show_public boolean not null default true,
   amount bigint not null check (amount > 0),
   donated_on date not null,
+  payment_method text not null default 'transfer' check (payment_method in ('cash', 'transfer')),
   bank text not null default 'BCA',
   reference text not null default '',
   purpose text not null default '',

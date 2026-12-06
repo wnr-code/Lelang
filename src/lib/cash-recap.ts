@@ -1,7 +1,7 @@
 // Ringkasan keuangan Infaq Dana untuk bendahara — murni, tanpa akses database.
 //
 // Empat jalur tidak pernah dijumlahkan sebagai penerimaan:
-//   * cash_donations     = uang masuk yang sudah cocok dengan rekening;
+//   * cash_donations     = uang tunai yang diterima atau transfer yang sudah cocok dengan rekening;
 //   * cash_reallocations = perpindahan daya guna saldo umum <-> acara;
 //   * cash_allocations   = uang disisihkan / digunakan (bukan penerimaan);
 //   * fulfillments       = barang/tenaga yang benar-benar diterima.
@@ -12,22 +12,49 @@
 // ikut saldo. Barang hasil pembelian tidak pernah ditambahkan sebagai uang.
 import type {
   CashAllocationRow,
+  CashDonationMethod,
   CashDonationRow,
   CashReallocationRow,
   EventRow,
 } from "./types";
 
+export interface CashDonationMethodSummary {
+  paymentMethod: CashDonationMethod;
+  verifiedCount: number;
+  verifiedTotal: number;
+  voidCount: number;
+  voidTotal: number;
+}
+
+/** Ringkasan penerimaan terpisah antara tunai langsung dan transfer. */
+export function summarizeCashDonationsByMethod(
+  donations: Array<Pick<CashDonationRow, "amount" | "status" | "payment_method">>
+): CashDonationMethodSummary[] {
+  return (["cash", "transfer"] as const).map((paymentMethod) => {
+    const rows = donations.filter((donation) => donation.payment_method === paymentMethod);
+    const verified = rows.filter((donation) => donation.status === "verified");
+    const voided = rows.filter((donation) => donation.status === "void");
+    return {
+      paymentMethod,
+      verifiedCount: verified.length,
+      verifiedTotal: verified.reduce((total, donation) => total + donation.amount, 0),
+      voidCount: voided.length,
+      voidTotal: voided.reduce((total, donation) => total + donation.amount, 0),
+    };
+  });
+}
+
 export interface CashRecapSummary {
-  /** Donasi terverifikasi (uang masuk asli, bukan realokasi). */
+  /** Penerimaan terverifikasi (tunai atau transfer; bukan realokasi). */
   incomeCount: number;
   incomeTotal: number;
-  /** Transfer yang dibatalkan; tidak ikut saldo. */
+  /** Penerimaan yang dibatalkan; tidak ikut saldo. */
   incomeVoidCount: number;
   /** Daya guna saldo yang diterima dari cakupan lain. */
   reallocatedInTotal: number;
   /** Daya guna saldo yang dipindahkan ke cakupan lain. */
   reallocatedOutTotal: number;
-  /** Donasi terverifikasi + penerimaan realokasi - realokasi keluar. */
+  /** Penerimaan terverifikasi + realokasi masuk - realokasi keluar. */
   availableTotal: number;
   /** Dana disisihkan, belum menjadi uang keluar. */
   allocatedTotal: number;
