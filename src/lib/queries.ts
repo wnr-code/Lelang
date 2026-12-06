@@ -31,6 +31,9 @@ import {
   sbGetPanitiaWa,
   sbGetAnnouncements,
   sbGetLatestAnnouncement,
+  sbGetCashDonations,
+  sbGetCashDonationById,
+  sbGetPublicCashDonations,
   type SubmissionJoined,
   type SubmissionTracked,
   type ProposalJoined,
@@ -48,11 +51,18 @@ import type {
   PhotoRow,
   AnnouncementRow,
   ItemProposalRow,
+  CashDonationRow,
+  PublicCashDonation,
 } from "./types";
 
 export { deriveItemStatus, fmtQty };
 export type { PublicImpact };
 export type { SubmissionJoined, SubmissionTracked, ProposalJoined };
+
+export type CashDonationWithEvent = CashDonationRow & {
+  event_title: string;
+  event_slug: string;
+};
 
 export async function getActiveEvents(): Promise<EventRow[]> {
   if (isSupabaseConfigured()) return sbGetActiveEvents();
@@ -354,4 +364,97 @@ export async function getLatestAnnouncement(): Promise<AnnouncementRow | null> {
   const { getDb } = await loadSqliteDb();
   const row = getDb().prepare("SELECT * FROM announcements ORDER BY created_at DESC, id DESC LIMIT 1").get() as unknown as AnnouncementRow | undefined;
   return row ?? null;
+}
+
+// ---------- Infaq Dana manual ----------
+
+/** Daftar internal panitia. Nominal hanya tersedia pada jalur ini. */
+export async function getCashDonations(eventId?: number): Promise<CashDonationWithEvent[]> {
+  if (isSupabaseConfigured()) {
+    const [rows, events] = await Promise.all([sbGetCashDonations(eventId), sbGetAllEvents()]);
+    const map = new Map(events.map((e) => [e.id, e]));
+    return rows.map((r) => ({
+      ...r,
+      event_title: r.event_id != null ? map.get(r.event_id)?.title ?? "Kegiatan terhapus" : "Infaq umum",
+      event_slug: r.event_id != null ? map.get(r.event_id)?.slug ?? "" : "",
+    }));
+  }
+  const { getDb } = await loadSqliteDb();
+  const where = eventId ? "WHERE d.event_id = ?" : "";
+  const params = eventId ? [eventId] : [];
+  return getDb()
+    .prepare(
+      `SELECT d.*,
+              CASE WHEN d.event_id IS NULL THEN 'Infaq umum'
+                   ELSE COALESCE(e.title, 'Kegiatan terhapus') END AS event_title,
+              COALESCE(e.slug, '') AS event_slug
+       FROM cash_donations d LEFT JOIN events e ON e.id = d.event_id
+       ${where}
+       ORDER BY d.donated_on DESC, d.id DESC`
+    )
+    .all(...params) as unknown as CashDonationWithEvent[];
+}
+
+export async function getCashDonationById(id: number): Promise<CashDonationRow | undefined> {
+  if (isSupabaseConfigured()) return sbGetCashDonationById(id);
+  const { getDb } = await loadSqliteDb();
+  return getDb().prepare("SELECT * FROM cash_donations WHERE id = ?").get(id) as unknown as CashDonationRow | undefined;
+}
+
+/**
+ * Catatan publik yang aman. Fungsi ini sengaja tidak memilih `amount` maupun
+ * `donor_name`; hanya verified + show_public. Tidak masuk statistik lelang.
+ */
+export async function getPublicCashDonations(eventId?: number): Promise<PublicCashDonation[]> {
+  if (isSupabaseConfigured()) {
+    const [rows, events] = await Promise.all([sbGetPublicCashDonations(eventId), sbGetAllEvents()]);
+    // Jangan membocorkan nama kegiatan draft lewat catatan infaq.
+    const map = new Map(events.filter((e) => e.status !== "draft").map((e) => [e.id, e]));
+    return rows
+      .filter((r) => r.event_id == null || map.has(r.event_id))
+      .map((r) => ({
+      ...r,
+      event_title: r.event_id != null ? map.get(r.event_id)?.title ?? "Kegiatan terdahulu" : "Infaq umum Cigatas",
+      event_slug: r.event_id != null ? map.get(r.event_id)?.slug ?? "" : "",
+    }));
+  }
+  const { getDb } = await loadSqliteDb();
+  const where = ["d.status = 'verified'", "d.show_public = 1"];
+  const params: number[] = [];
+  if (eventId) {
+    where.push("d.event_id = ?");
+    params.push(eventId);
+  }
+  return getDb()
+    .prepare(
+      `SELECT d.id, d.event_id, d.public_name, d.donated_on, d.purpose,
+              CASE WHEN d.event_id IS NULL THEN 'Infaq umum Cigatas'
+                   ELSE COALESCE(e.title, 'Kegiatan terdahulu') END AS event_title,
+              COALESCE(e.slug, '') AS event_slug
+       FROM cash_donations d
+       LEFT JOIN events e ON e.id = d.event_id AND e.status <> 'draft'
+       WHERE ${where.join(" AND ")}
+         AND (d.event_id IS NULL OR e.id IS NOT NULL)
+       ORDER BY d.donated_on DESC, d.id DESC`
+    )
+    .all(...params)
+    .map((r) => {
+      const row = r as unknown as PublicCashDonation;
+      return { ...row, public_name: row.public_name.trim() || "Hamba Allah" };
+    });
+}
+
+/** Ringkasan internal. Void tidak dihitung; nominal tidak pernah dikirim publik. */
+export async function getCashDonationSummary(eventId?: number): Promise<{
+  count: number;
+  total: number;
+  voidCount: number;
+}> {
+  const rows = await getCashDonations(eventId);
+  const verified = rows.filter((r) => r.status === "verified");
+  return {
+    count: verified.length,
+    total: verified.reduce((sum, r) => sum + r.amount, 0),
+    voidCount: rows.length - verified.length,
+  };
 }

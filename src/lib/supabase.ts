@@ -77,6 +77,7 @@ export const TABLES = {
   status_logs: "status_logs",
   notify_log: "notify_log",
   rate_limits: "rate_limits",
+  cash_donations: "cash_donations",
 } as const;
 
 /** Bucket Storage publik untuk foto kegiatan. */

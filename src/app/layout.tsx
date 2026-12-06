@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     template: "%s · Lelang Kebaikan Cigatas",
   },
   description:
-    "Papan gotong royong digital komunitas Cigatas. Lihat kebutuhan kegiatan, tawarkan bantuan, dan bersama kita penuhi kebutuhan sesama.",
+    "Papan gotong royong digital komunitas Cigatas. Lelang barang/tenaga tanpa nominal dan Infaq Dana manual yang dicatat terpisah.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Cigatas", statusBarStyle: "default" },

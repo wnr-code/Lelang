@@ -4,17 +4,18 @@ import type { ComponentType } from "react";
 import { redirect } from "next/navigation";
 import {
   Package, PackageCheck, TrendingUp, CalendarDays, MapPin, ChevronRight,
-  Lightbulb, Megaphone, CalendarPlus, ClipboardCheck,
+  Lightbulb, Megaphone, CalendarPlus, ClipboardCheck, HandCoins,
 } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
 import {
   getDashboardCounts, getActiveEvents, getAllEvents, getSubmissions, getProposals,
-  getItemsWithStatus, getFulfillmentsForEvent, getLatestAnnouncement,
+  getItemsWithStatus, getFulfillmentsForEvent, getLatestAnnouncement, getCashDonationSummary,
 } from "@/lib/queries";
 import { Avatar, SubmissionStatusChip, ProposalStatusChip, relativeTime, formatDate } from "@/components/ui";
 import { ProgressStepper } from "@/components/progress-stepper";
 import { DashboardEventActions } from "@/components/dashboard-event-actions";
 import { formatEventTime } from "@/lib/event-time";
+import { formatRupiah } from "@/lib/infaq-dana";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export default async function PanitiaDashboard() {
 
   const counts = await getDashboardCounts();
   const latestInfo = await getLatestAnnouncement();
+  const cashSummary = await getCashDonationSummary();
   const active = await getActiveEvents();
   const event = active[0] ?? (await getAllEvents())[0];
 
@@ -147,6 +149,23 @@ export default async function PanitiaDashboard() {
           </p>
         </div>
         <span className="chip shrink-0 bg-emerald-600 text-white">Buat / Kelola</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
+      </Link>
+
+      {/* Infaq Dana: buku terpisah, nominal tidak ikut statistik lelang. */}
+      <Link href="/panitia/infaq-dana" className="card flex items-center gap-3 px-5 py-4 transition hover:shadow-md active:scale-[0.99]">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100">
+          <HandCoins className="h-5 w-5 text-amber-700" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-extrabold text-ink">Infaq Dana</p>
+          <p className="mt-0.5 truncate text-[12px] text-stone-500">
+            {cashSummary.count > 0
+              ? `${cashSummary.count} transfer · ${formatRupiah(cashSummary.total)} terverifikasi`
+              : "Catat transfer manual setelah masuk rekening"}
+          </p>
+        </div>
+        <span className="chip shrink-0 bg-amber-100 text-amber-800">Buka Buku</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
       </Link>
 

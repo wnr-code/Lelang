@@ -64,6 +64,14 @@ export default async function RekapPage({ params }: { params: Promise<{ slug: st
           </Link>
         )}
 
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-emerald-900 ring-1 ring-emerald-100">
+          Rekap ini khusus barang/tenaga. Infaq Dana dicatat terpisah dan tidak menambah angka
+          pemenuhan.{" "}
+          <Link href={`/infaq-dana?kegiatan=${event.slug}`} className="font-extrabold text-emerald-700 underline">
+            Lihat Infaq Dana
+          </Link>
+        </p>
+
         <RecapDownload slug={event.slug} eventTitle={event.title} />
 
         <EventRecapBody items={items} surplus={surplus} photos={photos} />

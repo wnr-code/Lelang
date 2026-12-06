@@ -516,3 +516,82 @@ export async function sbDeleteAnnouncement(id: number): Promise<Res> {
   if (!data || data.length === 0) return fail("Informasi sudah tidak ada. Muat ulang halaman.");
   return ok("Informasi dihapus.");
 }
+
+// ---------- Infaq Dana manual ----------
+
+export type CashDonationInput = {
+  eventId: number | null;
+  donorName: string;
+  publicName: string;
+  showPublic: boolean;
+  amount: number;
+  donatedOn: string;
+  bank: string;
+  reference: string;
+  purpose: string;
+  note: string;
+};
+
+export async function sbCreateCashDonation(p: CashDonationInput): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_donations)
+    .insert({
+      event_id: p.eventId,
+      donor_name: p.donorName,
+      public_name: p.publicName,
+      show_public: p.showPublic,
+      amount: p.amount,
+      donated_on: p.donatedOn,
+      bank: p.bank,
+      reference: p.reference,
+      purpose: p.purpose,
+      note: p.note,
+      status: "verified",
+    })
+    .select("id")
+    .single();
+  throwIfError(error, "createCashDonation");
+  return ok("Infaq dana tercatat dan sudah terverifikasi.", { id: Number(data!.id) });
+}
+
+export async function sbUpdateCashDonation(p: CashDonationInput & { id: number }): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_donations)
+    .update({
+      event_id: p.eventId,
+      donor_name: p.donorName,
+      public_name: p.publicName,
+      show_public: p.showPublic,
+      amount: p.amount,
+      donated_on: p.donatedOn,
+      bank: p.bank,
+      reference: p.reference,
+      purpose: p.purpose,
+      note: p.note,
+      updated_at: nowISO(),
+    })
+    .eq("id", p.id)
+    .select("id");
+  throwIfError(error, "updateCashDonation");
+  if (!data || data.length === 0) return fail("Catatan infaq dana sudah tidak ada. Muat ulang halaman.");
+  return ok("Catatan infaq dana diperbarui.", { id: p.id });
+}
+
+export async function sbSetCashDonationStatus(
+  id: number,
+  status: "verified" | "void",
+  reason: string
+): Promise<Res> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_donations)
+    .update({
+      status,
+      void_reason: status === "void" ? reason : "",
+      updated_at: nowISO(),
+    })
+    .eq("id", id)
+    .select("id");
+  throwIfError(error, "setCashDonationStatus");
+  if (!data || data.length === 0) return fail("Catatan infaq dana sudah tidak ada. Muat ulang halaman.");
+  return ok(status === "void" ? "Catatan dibatalkan dan tidak dihitung lagi." : "Catatan diaktifkan kembali.", { id });
+}

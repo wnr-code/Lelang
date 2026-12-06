@@ -1,0 +1,431 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Ban,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  HandCoins,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { EmptyState } from "@/components/ui";
+import { reportActionError } from "@/lib/action-error";
+import { formatRupiah } from "@/lib/infaq-dana";
+import { formatWIBDate } from "@/lib/event-time";
+import {
+  createCashDonationAction,
+  restoreCashDonationAction,
+  updateCashDonationAction,
+  voidCashDonationAction,
+} from "@/lib/actions";
+import type { CashDonationRow, EventRow } from "@/lib/types";
+import type { CashDonationWithEvent } from "@/lib/queries";
+
+type ActionResult = { ok: boolean; error?: string; message?: string };
+type SheetState = { mode: "create" } | { mode: "edit"; row: CashDonationWithEvent } | null;
+
+function useAction() {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const router = useRouter();
+  function run(fn: () => Promise<ActionResult>) {
+    setError("");
+    setMessage("");
+    startTransition(async () => {
+      try {
+        const res = await fn();
+        if (!res.ok) setError(res.error || "Terjadi kesalahan.");
+        else {
+          setMessage(res.message || "Tersimpan.");
+          router.refresh();
+        }
+      } catch (e) {
+        setError(reportActionError(e));
+      }
+    });
+  }
+  return { pending, error, message, run, setError };
+}
+
+export function CashDonationManager({
+  donations,
+  events,
+  selectedEventId,
+  today,
+  summary,
+}: {
+  donations: CashDonationWithEvent[];
+  events: EventRow[];
+  selectedEventId: number | null;
+  today: string;
+  summary: { count: number; total: number; voidCount: number };
+}) {
+  const { pending, error, message, run, setError } = useAction();
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const selectedEvent = events.find((e) => e.id === selectedEventId);
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-[20px] bg-emerald-50 px-4 py-3.5 ring-1 ring-emerald-100">
+        <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-emerald-900">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+          <span>
+            <b>Buku ini terpisah dari lelang barang/tenaga.</b> Catat hanya setelah transfer terlihat di
+            rekening. Nominal dan nama pengirim tidak ditampilkan publik dan tidak mengubah progres
+            kebutuhan maupun jumlah donatur lelang.
+          </span>
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="card px-4 py-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Dana terverifikasi</p>
+          <p className="mt-1 text-xl font-extrabold text-emerald-800 tabular-nums">{formatRupiah(summary.total)}</p>
+          <p className="mt-0.5 text-[11px] text-stone-400">hanya terlihat panitia</p>
+        </div>
+        <div className="card px-4 py-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Transfer sah</p>
+          <p className="mt-1 text-xl font-extrabold text-ink tabular-nums">{summary.count}</p>
+          <p className="mt-0.5 text-[11px] text-stone-400">catatan verified</p>
+        </div>
+        <div className="card col-span-2 px-4 py-3.5 sm:col-span-1">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400">Dibatalkan</p>
+          <p className="mt-1 text-xl font-extrabold text-stone-500 tabular-nums">{summary.voidCount}</p>
+          <p className="mt-0.5 text-[11px] text-stone-400">tidak ikut dihitung</p>
+        </div>
+      </div>
+
+      <div className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div>
+          <p className="text-sm font-extrabold text-ink">{donations.length} catatan ditampilkan</p>
+          <p className="mt-0.5 text-[12px] text-stone-500">
+            {selectedEvent ? selectedEvent.title : "Semua kegiatan dan infaq umum"}
+          </p>
+        </div>
+        <button
+          onClick={() => {
+            setError("");
+            setSheet({ mode: "create" });
+          }}
+          className="btn-primary px-4 py-2.5 text-xs"
+        >
+          <Plus className="h-4 w-4" /> Catat Transfer Masuk
+        </button>
+      </div>
+
+      <form method="get" className="card flex flex-wrap items-end gap-2.5 px-4 py-3.5">
+        <label className="min-w-[190px] flex-1">
+          <span className="label">Saring kegiatan</span>
+          <select name="event" defaultValue={selectedEventId ?? ""} className="input py-2.5 text-sm">
+            <option value="">Semua kegiatan & infaq umum</option>
+            {events.map((e) => (
+              <option key={e.id} value={e.id}>{e.title}</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="btn-secondary px-4 py-2.5 text-xs">
+          <Search className="h-4 w-4" /> Tampilkan
+        </button>
+        <Link
+          href={`/infaq-dana${selectedEvent ? `?kegiatan=${selectedEvent.slug}` : ""}`}
+          target="_blank"
+          className="btn-ghost px-2 py-2.5 text-xs text-emerald-700"
+        >
+          <ExternalLink className="h-3.5 w-3.5" /> Pratinjau publik
+        </Link>
+      </form>
+
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
+      {message && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">{message}</p>}
+
+      {donations.length === 0 ? (
+        <EmptyState
+          icon={<HandCoins className="h-10 w-10" />}
+          title="Belum ada catatan infaq dana"
+          subtitle="Setelah transfer masuk terlihat di rekening, klik Catat Transfer Masuk."
+        />
+      ) : (
+        <div className="space-y-2.5">
+          {donations.map((row) => {
+            const voided = row.status === "void";
+            return (
+              <article key={row.id} className={`card px-4 py-4 ${voided ? "opacity-70" : ""}`}>
+                <div className="flex items-start gap-3">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    voided ? "bg-stone-100 text-stone-400" : "bg-emerald-100 text-emerald-700"
+                  }`}>
+                    <HandCoins className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="break-words text-sm font-extrabold text-ink">{row.donor_name}</p>
+                      <span className={`chip ${
+                        voided ? "bg-stone-100 text-stone-500" : "bg-emerald-100 text-emerald-800"
+                      }`}>
+                        {voided ? <Ban className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
+                        {voided ? "Dibatalkan" : "Terverifikasi"}
+                      </span>
+                    </div>
+                    <p className={`mt-0.5 text-lg font-extrabold tabular-nums ${voided ? "text-stone-400 line-through" : "text-emerald-800"}`}>
+                      {formatRupiah(row.amount)}
+                    </p>
+                    <p className="mt-0.5 text-[11.5px] text-stone-500">
+                      {formatWIBDate(row.donated_on)} · {row.bank}
+                      {row.reference ? ` · Ref ${row.reference}` : ""}
+                    </p>
+                    <p className="mt-0.5 text-[11.5px] font-semibold text-stone-500">{row.event_title}</p>
+                    {row.purpose && <p className="mt-1 text-[12px] leading-relaxed text-stone-600">Peruntukan: {row.purpose}</p>}
+                    {row.note && <p className="mt-1 whitespace-pre-line text-[12px] leading-relaxed text-stone-500">Catatan: {row.note}</p>}
+                    <p className="mt-1.5 text-[11px] text-stone-400">
+                      Publik: {row.show_public ? (row.public_name || "Hamba Allah") : "tidak ditampilkan"}
+                    </p>
+                    {voided && row.void_reason && (
+                      <p className="mt-1.5 rounded-lg bg-stone-50 px-2.5 py-1.5 text-[11.5px] text-stone-500">
+                        Alasan batal: {row.void_reason}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-stone-100 pt-3">
+                  <button
+                    onClick={() => {
+                      setError("");
+                      setSheet({ mode: "edit", row });
+                    }}
+                    className="btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  </button>
+                  {voided ? (
+                    <button
+                      disabled={pending}
+                      onClick={() => run(() => restoreCashDonationAction(row.id))}
+                      className="btn-ghost px-3.5 py-2 text-xs text-emerald-700"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Aktifkan lagi
+                    </button>
+                  ) : (
+                    <button
+                      disabled={pending}
+                      onClick={() => {
+                        const reason = window.prompt("Alasan pembatalan (catatan tetap tersimpan):", "Salah catat / ganda");
+                        if (reason !== null) run(() => voidCashDonationAction(row.id, reason));
+                      }}
+                      className="btn-ghost px-3.5 py-2 text-xs text-rose-600"
+                    >
+                      <Ban className="h-3.5 w-3.5" /> Batalkan
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <CashDonationSheet
+        key={sheet?.mode === "edit" ? `edit-${sheet.row.id}` : "create"}
+        sheet={sheet}
+        events={events}
+        selectedEventId={selectedEventId}
+        today={today}
+        onClose={() => setSheet(null)}
+      />
+    </div>
+  );
+}
+
+function CashDonationSheet({
+  sheet,
+  events,
+  selectedEventId,
+  today,
+  onClose,
+}: {
+  sheet: SheetState;
+  events: EventRow[];
+  selectedEventId: number | null;
+  today: string;
+  onClose: () => void;
+}) {
+  const { pending, error, run } = useAction();
+  const editing = sheet?.mode === "edit" ? sheet.row : null;
+
+  return (
+    <BottomSheet
+      open={!!sheet}
+      onClose={onClose}
+      title={editing ? "Edit Catatan Infaq Dana" : "Catat Transfer Masuk"}
+    >
+      {sheet && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
+            if (editing) formData.set("id", String(editing.id));
+            run(async () => {
+              const r = editing
+                ? await updateCashDonationAction(null, formData)
+                : await createCashDonationAction(null, formData);
+              if (r.ok) onClose();
+              return r;
+            });
+          }}
+          className="space-y-3"
+        >
+          <div className="rounded-xl bg-amber-50 px-3.5 py-3 text-[12px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+            Cocokkan dengan mutasi rekening lebih dulu. Catatan ini <b>bukan</b> pengajuan lelang dan
+            tidak menambah progres barang/tenaga.
+          </div>
+
+          <div>
+            <label className="label" htmlFor="cash-donor">Nama pengirim (internal)</label>
+            <input
+              id="cash-donor"
+              name="donor_name"
+              required
+              maxLength={120}
+              defaultValue={editing?.donor_name ?? ""}
+              placeholder="Nama sesuai rekening / konfirmasi"
+              className="input"
+            />
+            <p className="mt-1 text-[11px] text-stone-400">Hanya terlihat panitia. Tidak otomatis jadi nama publik.</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="label" htmlFor="cash-amount">Nominal (Rp)</label>
+              <input
+                id="cash-amount"
+                name="amount"
+                required
+                inputMode="numeric"
+                defaultValue={editing?.amount ?? ""}
+                placeholder="mis. 150000"
+                className="input"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="cash-date">Tanggal transfer</label>
+              <input
+                id="cash-date"
+                name="donated_on"
+                type="date"
+                required
+                defaultValue={editing?.donated_on ?? today}
+                className="input"
+              />
+            </div>
+          </div>
+          <p className="-mt-1 text-[11px] text-stone-400">Boleh menulis 1.500.000. Nominal hanya untuk pembukuan panitia.</p>
+
+          <div>
+            <label className="label" htmlFor="cash-event">Kegiatan (opsional)</label>
+            <select
+              id="cash-event"
+              name="event_id"
+              defaultValue={editing?.event_id ?? selectedEventId ?? ""}
+              className="input"
+            >
+              <option value="">Infaq umum (tidak terikat kegiatan)</option>
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>{e.title}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="label" htmlFor="cash-bank">Bank</label>
+              <input id="cash-bank" name="bank" maxLength={40} defaultValue={editing?.bank ?? "BCA"} className="input" />
+            </div>
+            <div>
+              <label className="label" htmlFor="cash-ref">No. referensi (opsional)</label>
+              <input
+                id="cash-ref"
+                name="reference"
+                maxLength={120}
+                defaultValue={editing?.reference ?? ""}
+                placeholder="mis. 4 digit terakhir"
+                className="input"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="label" htmlFor="cash-purpose">Peruntukan (opsional)</label>
+            <input
+              id="cash-purpose"
+              name="purpose"
+              maxLength={180}
+              defaultValue={editing?.purpose ?? ""}
+              placeholder="mis. Dana umum / kebutuhan konsumsi"
+              className="input"
+            />
+            <p className="mt-1 text-[11px] text-stone-400">Boleh tampil di catatan publik.</p>
+          </div>
+
+          <div className="rounded-xl bg-stone-50 px-3.5 py-3 ring-1 ring-stone-200">
+            <label className="flex items-start gap-2.5 text-[12.5px] font-bold text-ink">
+              <input
+                type="checkbox"
+                name="show_public"
+                value="1"
+                defaultChecked={editing ? editing.show_public === 1 : true}
+                className="mt-0.5 h-4 w-4 accent-emerald-700"
+              />
+              <span>Tampilkan nama pada catatan publik</span>
+            </label>
+            <div className="mt-2.5">
+              <label className="label" htmlFor="cash-public">Nama tampil publik</label>
+              <input
+                id="cash-public"
+                name="public_name"
+                maxLength={120}
+                defaultValue={editing?.public_name ?? ""}
+                placeholder="mis. Hamba Allah / Keluarga Randegan"
+                className="input"
+              />
+              <p className="mt-1 text-[11px] text-stone-400">
+                Kosongkan untuk menampilkan &quot;Hamba Allah&quot;. Nominal tidak pernah tampil.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label className="label" htmlFor="cash-note">Catatan internal (opsional)</label>
+            <textarea
+              id="cash-note"
+              name="note"
+              rows={3}
+              maxLength={1500}
+              defaultValue={editing?.note ?? ""}
+              placeholder="mis. Diterima melalui rekening bendahara; dialokasikan untuk konsumsi."
+              className="input resize-y"
+            />
+            <p className="mt-1 text-[11px] text-stone-400">Tidak tampil publik.</p>
+          </div>
+
+          {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
+          <button type="submit" disabled={pending} className="btn-primary w-full py-3 text-sm">
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {pending ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Simpan sebagai Terverifikasi"}
+          </button>
+          <p className="text-center text-[11px] leading-relaxed text-stone-400">
+            Bila salah catat, gunakan Batalkan — jangan dihapus agar jejak pembukuan tetap ada.
+          </p>
+        </form>
+      )}
+    </BottomSheet>
+  );
+}

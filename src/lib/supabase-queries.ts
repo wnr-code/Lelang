@@ -10,6 +10,7 @@ import {
   mapPhoto,
   mapProposal,
   mapAnnouncement,
+  mapCashDonation,
   normTs,
 } from "./mappers";
 import { computeItemsWithStatus } from "./item-status";
@@ -26,6 +27,8 @@ import type {
   PhotoRow,
   ItemProposalRow,
   AnnouncementRow,
+  CashDonationRow,
+  PublicCashDonation,
 } from "./types";
 
 type Raw = Record<string, unknown>;
@@ -467,4 +470,52 @@ export async function sbGetLatestAnnouncement(): Promise<AnnouncementRow | null>
   const { data, error } = await getSupabase().from(TABLES.announcements).select("*").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
   throwIfError(error, "getLatestAnnouncement");
   return data ? mapAnnouncement(data as Raw) : null;
+}
+
+// ---------- Infaq Dana manual (terpisah dari lelang) ----------
+
+export async function sbGetCashDonations(eventId?: number): Promise<CashDonationRow[]> {
+  let q = getSupabase().from(TABLES.cash_donations).select("*");
+  if (eventId) q = q.eq("event_id", eventId);
+  const { data, error } = await q
+    .order("donated_on", { ascending: false })
+    .order("id", { ascending: false });
+  throwIfError(error, "getCashDonations");
+  return (data ?? []).map(mapCashDonation);
+}
+
+export async function sbGetCashDonationById(id: number): Promise<CashDonationRow | undefined> {
+  const { data, error } = await getSupabase()
+    .from(TABLES.cash_donations)
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  throwIfError(error, "getCashDonationById");
+  return data ? mapCashDonation(data) : undefined;
+}
+
+/**
+ * Data publik sengaja TIDAK memilih amount, donor_name, reference, note,
+ * void_reason, maupun created_at. Nominal tidak meninggalkan server.
+ */
+export async function sbGetPublicCashDonations(
+  eventId?: number
+): Promise<Array<Omit<PublicCashDonation, "event_title" | "event_slug">>> {
+  let q = getSupabase()
+    .from(TABLES.cash_donations)
+    .select("id, event_id, public_name, donated_on, purpose")
+    .eq("status", "verified")
+    .eq("show_public", true);
+  if (eventId) q = q.eq("event_id", eventId);
+  const { data, error } = await q
+    .order("donated_on", { ascending: false })
+    .order("id", { ascending: false });
+  throwIfError(error, "getPublicCashDonations");
+  return ((data ?? []) as Raw[]).map((r) => ({
+    id: Number(r.id),
+    event_id: r.event_id == null ? null : Number(r.event_id),
+    public_name: String(r.public_name ?? "").trim() || "Hamba Allah",
+    donated_on: String(r.donated_on ?? ""),
+    purpose: String(r.purpose ?? ""),
+  }));
 }

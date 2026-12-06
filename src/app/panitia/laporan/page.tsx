@@ -30,6 +30,16 @@ export default async function LaporanPage({ searchParams }: { searchParams: Prom
         <p className="mt-0.5 text-sm text-stone-500">Rekap, rincian donatur, sisa barang, dokumentasi, dan jejak audit.</p>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 ring-1 ring-amber-100">
+        <p className="min-w-[220px] flex-1 text-[12px] leading-relaxed text-amber-900">
+          <b>Laporan ini khusus barang/tenaga.</b> Infaq Dana tidak dijumlahkan ke sini agar tidak
+          tercampur. Buku uang dan catatan publiknya ada di halaman terpisah.
+        </p>
+        <Link href="/panitia/infaq-dana" className="btn-secondary px-3.5 py-2 text-xs">
+          Buka Infaq Dana
+        </Link>
+      </div>
+
       <div className="mb-4 flex flex-wrap gap-1.5">
         {events.map((ev) => (
           <Link

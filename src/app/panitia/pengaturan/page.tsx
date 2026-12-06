@@ -65,6 +65,7 @@ export default async function PanitiaPengaturanPage() {
           <li>• <b>Setujui</b> di Pengajuan → <b>tandai diterima</b> di Barang &amp; Patungan. Progres publik hanya naik setelah diterima fisik.</li>
           <li>• Target pemenuhan <b>{FULFILLMENT_DEADLINE_LABEL}</b> (dua hari sebelum acara); batas akhir hari acara.</li>
           <li>• Nomor WhatsApp anggota <b>hanya terlihat panitia</b>, tidak pernah tampil di publik.</li>
+          <li>• <b>Infaq Dana</b> dicatat manual setelah rekening diperiksa. Nominal hanya untuk panitia dan tidak mengubah progres lelang.</li>
           <li>• Batas form publik: <b>{MAX_PER_WINDOW} pengajuan/jam</b> per nomor atau IP.</li>
           <li>• Foto maksimal <b>5 MB</b>, dikompres otomatis ke WebP.</li>
         </ul>
@@ -78,6 +79,9 @@ export default async function PanitiaPengaturanPage() {
         <h2 className="mb-2 flex items-center gap-2 text-sm font-extrabold text-ink">
           <Download className="h-4 w-4 text-emerald-700" /> Data & Ekspor
         </h2>
+        <Link href="/panitia/infaq-dana" className="btn-secondary mt-3 w-full py-2 text-xs">
+          Buka Pencatatan Infaq Dana
+        </Link>
         <Link href="/panitia/laporan" className="btn-primary mt-3 w-full py-2 text-xs">
           <Download className="h-3.5 w-3.5" /> Buka Laporan & Ekspor
         </Link>
