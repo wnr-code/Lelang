@@ -9,6 +9,15 @@ export const INFAQ_BANK_ACCOUNT = "0540911088";
 export const INFAQ_BANK_HOLDER = "Jono Sujono, Bendahara Cigatas";
 export const INFAQ_CONFIRM_WA = "6285320199545";
 export const INFAQ_CONFIRM_WA_DISPLAY = "+62 853-2019-9545";
+export const INFAQ_ADMIN_WA = "6282127526055";
+export const INFAQ_ADMIN_WA_DISPLAY = "0821-2752-6055";
+
+/** Tautan untuk meminta laporan transparansi kepada Bendahara atau Admin. */
+export function infaqTransparencyWhatsappLink(recipient: "bendahara" | "admin"): string {
+  const phone = recipient === "admin" ? INFAQ_ADMIN_WA : INFAQ_CONFIRM_WA;
+  const text = "Assalamu'alaikum, saya ingin meminta laporan transparansi Infaq Dana, termasuk ringkasan penerimaan serta penggunaan/alokasi dana. Mohon informasi cara melihat laporan tersebut. Terima kasih.";
+  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
 
 export const CASH_DONATION_STATUS_LABEL = {
   verified: "Terverifikasi",
