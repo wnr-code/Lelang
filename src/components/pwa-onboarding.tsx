@@ -249,8 +249,7 @@ export function PwaOnboarding() {
           <div className="animate-fade-in">
             <h2 className="text-center text-[20px] font-extrabold leading-tight text-ink">Kabar Kebaikan di Layar Anda</h2>
             <p className="mt-1.5 text-center text-[13px] leading-relaxed text-stone-600">
-              Setiap kali ada yang ikut lelang atau sebuah kebutuhan terpenuhi, kabarnya langsung muncul di layar HP —
-              lengkap dengan waktu dan tanggalnya.
+              Kabar aktivitas lelang, kebutuhan terpenuhi, informasi baru, dan ucapan Infaq Dana yang ditampilkan publik dapat muncul di layar HP Anda.
             </p>
             <div className="mt-3.5 space-y-2.5 rounded-[22px] bg-gradient-to-b from-emerald-800 to-emerald-950 p-3.5">
               <NotificationPreview />
@@ -258,6 +257,11 @@ export function PwaOnboarding() {
                 title="🎉 Air Mineral 10 Dus Terpenuhi!"
                 body="Alhamdulillah, kebutuhan sudah tersalurkan. 19:41:07 · Sabtu, 5 Desember 2026"
                 delay="0.25s"
+              />
+              <NotificationPreview
+                title="🌿 Kabar Infaq Dana"
+                body="Ucapan terima kasih baru tampil. Jumlah infaq tetap dirahasiakan."
+                delay="0.5s"
               />
               <div className="flex items-center gap-1.5 px-1 pt-0.5 text-[11px] font-bold text-emerald-100/80">
                 <span className="animate-dot h-1.5 w-1.5 rounded-full bg-gold" />
@@ -344,7 +348,7 @@ export function PwaOnboarding() {
             </div>
             <h2 className="mt-3 text-[21px] font-extrabold leading-tight text-ink">Anda Siap Berbagi Kebaikan</h2>
             <p className="mt-2 text-[13.5px] leading-relaxed text-stone-600">
-              Notifikasi telah aktif. Kabar lelang dan kebutuhan yang terpenuhi akan sampai ke layar Anda.
+              Notifikasi telah aktif. Kabar lelang, informasi baru, pengingat acara, dan ucapan Infaq Dana yang ditampilkan publik akan sampai ke layar Anda.
               Mari mulai dari satu kebaikan kecil hari ini.
             </p>
             <div className="mt-4">

@@ -34,7 +34,11 @@ maupun ekspor laporan barang/tenaga.
 6. Catatan publik hanya memuat `public_name`, tanggal, kegiatan, dan peruntukan
    yang memang diisi untuk publik. Nama kosong menjadi **Hamba Allah**; bila
    `show_public` mati, catatan tidak tampil.
-7. Salah catat memakai **Batalkan** (`status='void'`), bukan hapus. Catatan tetap
+7. Jika catatan boleh tampil publik, perangkat PWA yang berlangganan menerima
+   push generik menuju `/infaq-dana`. Push tidak memuat nama maupun jumlah;
+   catatan privat dan kegiatan draft tidak memicu push. Pengguna harus mengaktifkan
+   izin notifikasi di perangkatnya.
+8. Salah catat memakai **Batalkan** (`status='void'`), bukan hapus. Catatan tetap
    ada untuk jejak pembukuan dan dapat dipulihkan. Alasan pembatalan sebelumnya
    tidak dihapus ketika catatan diaktifkan kembali.
 

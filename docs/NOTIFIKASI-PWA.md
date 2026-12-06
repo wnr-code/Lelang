@@ -7,8 +7,9 @@ apa, dan bagaimana aplikasi terpasang (PWA) menyiapkan perangkat anggota.
 
 - **Web Push standar (VAPID)**, bukan Firebase Cloud Messaging. Tidak ada
   dependensi baru, tidak ada APK, tidak ada biaya layanan pihak ketiga.
-- **Satu dispatcher** (`src/lib/notify.ts`) yang menentukan sasaran. Komponen
-  dan server action tidak memilih penerima sendiri.
+- **Aktivitas lelang** memakai satu dispatcher (`src/lib/notify.ts`) yang
+  menentukan sasaran. Pengingat acara, informasi panitia, dan kabar Infaq Dana
+  publik dikirim lewat alur broadcast di `src/lib/push.ts`.
 - **Peran perangkat ditentukan server** dari sesi panitia saat berlangganan
   (`/api/push/subscribe`). Klaim `role` dari browser diabaikan.
 - **Privasi**: nomor WhatsApp dan nominal uang tidak pernah masuk ke judul/isi
@@ -24,9 +25,22 @@ apa, dan bagaimana aplikasi terpasang (PWA) menyiapkan perangkat anggota.
 | Item disetujui       |   ya    |   ya    | `decideProposalAction` (usulan) & `decideSubmissionAction` (kesediaan) |
 | Item terpenuhi       |   ya    |   ya    | `toggleReceivedAction`, `decideSubmissionAction("done")`, `setFulfillmentQtyAction` |
 
-Sumber tunggal matriks: `src/lib/notify-types.ts` (`ACTIVITY_AUDIENCE`).
+Sumber tunggal matriks aktivitas: `src/lib/notify-types.ts` (`ACTIVITY_AUDIENCE`).
 Tabel di halaman **Panitia → Notifikasi** membaca sumber yang sama, jadi tidak
 mungkin berbeda dengan perilaku server.
+
+### Broadcast lain
+
+| Kabar | Sasaran | Pemicu |
+| ----- | ------- | ------ |
+| Pengingat acara | Semua perangkat yang berlangganan | 4 jam sebelum acara |
+| Informasi panitia | Semua perangkat yang berlangganan | Informasi baru diterbitkan |
+| Ucapan Infaq Dana publik | Semua perangkat yang berlangganan | Panitia mencatat transfer terverifikasi dengan izin tampil publik |
+
+Push Infaq Dana hanya dikirim bila catatan dapat tampil di halaman publik
+(`show_public = true`; kegiatan draft dikecualikan). Isi notifikasi generik dan
+tidak memuat nama donor, jumlah, atau detail internal. Catatan privat tidak
+memicu notifikasi. Implementasi: `sendInfaqDonationPush` di `src/lib/push.ts`.
 
 Catatan "item terpenuhi": kabar hanya dikirim bila status kebutuhan benar-benar
 `fulfilled` menurut rumus yang dipakai halaman publik (`getItemsWithStatus`),
@@ -65,8 +79,9 @@ Semua teks ditujukan untuk **pengguna umum**: tidak ada istilah internal
    Ajakan: *Lihat Cara Ikut Lelang*. Catatan: gratis, tanpa akun.
 2. **Tutorial tiga langkah** — Pilih kebutuhan → Tekan "Ikut Lelang" →
    Serahkan & pantau. Masing-masing bernomor, berikon, satu kalimat penjelasan.
-3. **Kabar kebaikan + aktivasi** — dua contoh notifikasi nyata, kolom nama
-   panggilan, lalu tombol *Aktifkan Notifikasi*. Selama izin belum diberikan,
+3. **Kabar kebaikan + aktivasi** — tiga contoh notifikasi (aktivitas lelang,
+   kebutuhan terpenuhi, dan ucapan Infaq Dana publik), kolom nama panggilan,
+   lalu tombol *Aktifkan Notifikasi*. Selama izin belum diberikan,
    aplikasi menampilkan langkah ini.
 4. **Siap berbagi** — konfirmasi dan ajakan *Mulai Ikut Lelang*.
 
@@ -138,6 +153,8 @@ Berkas yang dihasilkan:
 - Kabar `type: "activity"` **tidak** menampilkan tombol Hadir/Tidak; tombolnya
   "Lihat Lelang" dan membuka URL aktivitas. Tombol RSVP tetap untuk pengingat
   acara.
+- Push Infaq Dana bertipe `info` tanpa `eventId`, jadi tombolnya "Buka" dan
+  mengarah ke `/infaq-dana` (bukan tombol RSVP).
 - `pushsubscriptionchange` kini mengubah kunci VAPID base64url menjadi
   `Uint8Array` sebelum `pushManager.subscribe` (sebelumnya string mentah
   ditolak browser, sehingga perpanjangan langganan gagal diam-diam).

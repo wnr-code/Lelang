@@ -307,6 +307,44 @@ export async function sendAnnouncementPush(ann: { id: number; title: string; bod
   return { sent, failed };
 }
 
+/** Isi push Infaq Dana publik: tanpa nama donor, nominal, atau data internal. */
+export function buildInfaqDonationPayload(): ReminderPayload {
+  return {
+    type: "info",
+    title: "🌿 Kabar Infaq Dana",
+    body: "Ada ucapan terima kasih baru di halaman Infaq Dana. Jumlah infaq tetap dirahasiakan.",
+    url: "/infaq-dana",
+    image: "/images/hero-mosque.webp",
+    tag: "infaq-dana",
+  };
+}
+
+/** Kirim kabar Infaq Dana yang boleh ditampilkan publik ke semua pelanggan push. */
+export async function sendInfaqDonationPush(): Promise<{ sent: number; failed: number }> {
+  const subs = await listSubscriptions();
+  if (subs.length === 0) return { sent: 0, failed: 0 };
+  const keys = await getVapidKeys();
+  const payload = buildInfaqDonationPayload();
+  let sent = 0;
+  let failed = 0;
+  const batchSize = 8;
+  for (let i = 0; i < subs.length; i += batchSize) {
+    const group = subs.slice(i, i + batchSize);
+    const results = await Promise.all(
+      group.map(async (s) => {
+        const res = await sendWebPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, keys, 3600);
+        if (res.gone) await removeSubscription(s.endpoint).catch(() => {});
+        return res;
+      })
+    );
+    for (const res of results) {
+      if (res.ok) sent++;
+      else if (!res.gone) failed++;
+    }
+  }
+  return { sent, failed };
+}
+
 /** Uji kirim push ke satu langganan (tombol "Coba notifikasi" di pengaturan). */
 export async function sendTestPush(endpoint: string): Promise<{ ok: boolean; status: number; error?: string }> {
   const subs = await listSubscriptions();

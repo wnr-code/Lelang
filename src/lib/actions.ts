@@ -1394,6 +1394,25 @@ function revalidateCashDonation(eventSlug = "") {
   revalidateAll();
 }
 
+/** Push hanya untuk ucapan Infaq Dana yang memang boleh tampil publik. */
+async function notifyPublicCashDonation(p: CashDonationInput): Promise<number> {
+  if (!p.showPublic) return 0;
+  try {
+    if (p.eventId) {
+      const event = await getEventById(p.eventId);
+      // Donasi kegiatan draft tidak muncul di halaman publik, jadi jangan umumkan.
+      if (!event || event.status === "draft") return 0;
+    }
+    const { sendInfaqDonationPush } = await import("./push");
+    const result = await sendInfaqDonationPush();
+    return result.sent;
+  } catch (e) {
+    // Push adalah pelengkap: catatan terverifikasi tetap berhasil meski layanan push bermasalah.
+    console.error("[actions] notifikasi Infaq Dana gagal", e);
+    return 0;
+  }
+}
+
 export async function createCashDonationAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   const parsed = await readCashDonationForm(formData);
@@ -1402,7 +1421,13 @@ export async function createCashDonationAction(_prev: unknown, formData: FormDat
 
   if (isSupabaseConfigured()) {
     const r = await sbCreateCashDonation(p);
-    if (r.ok) revalidateCashDonation();
+    if (r.ok) {
+      revalidateCashDonation();
+      const sent = await notifyPublicCashDonation(p);
+      if (sent > 0) {
+        return { ...r, message: `${r.message || "Infaq dana tercatat dan sudah terverifikasi."} Notifikasi terkirim ke ${sent} perangkat.` };
+      }
+    }
     return r;
   }
 
@@ -1427,7 +1452,9 @@ export async function createCashDonationAction(_prev: unknown, formData: FormDat
     );
   const id = Number(res.lastInsertRowid);
   revalidateCashDonation();
-  return ok("Infaq dana tercatat dan sudah terverifikasi.", { id });
+  const sent = await notifyPublicCashDonation(p);
+  const pushNote = sent > 0 ? ` Notifikasi terkirim ke ${sent} perangkat.` : "";
+  return ok(`Infaq dana tercatat dan sudah terverifikasi.${pushNote}`, { id });
 }
 
 export async function updateCashDonationAction(_prev: unknown, formData: FormData): Promise<ActionResult> {

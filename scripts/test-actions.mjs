@@ -731,6 +731,9 @@ console.log("== Gotong Royong: target pemenuhan H-2 (sebelum acara) ==");
 console.log("== Fase 3: push, RSVP, pengingat ==");
 const P = await import("../src/lib/push.ts");
 const W = await import("../src/lib/webpush.ts");
+const infaqPushPayload = P.buildInfaqDonationPayload();
+check("payload push Infaq Dana bersifat umum dan menjaga nominal", infaqPushPayload.type === "info" && infaqPushPayload.url === "/infaq-dana" && infaqPushPayload.title.includes("Infaq Dana") && infaqPushPayload.body.includes("Jumlah infaq tetap dirahasiakan"));
+check("payload push Infaq Dana tidak memuat identitas atau nominal donor", !("eventId" in infaqPushPayload) && !/donor_name|public_name|amount|Rp\d/i.test(JSON.stringify(infaqPushPayload)));
 const vapid1 = await P.getVapidKeys();
 const vapid2 = await P.getVapidKeys();
 check("kunci VAPID dibuat & stabil", vapid1.publicKey.length > 40 && vapid1.publicKey === vapid2.publicKey);
@@ -2883,7 +2886,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("gerbang muncul lagi bila izin dicabut", onb.includes('if (st === "off" || st === "denied")') && onb.includes("setStep(2)"));
   const notificationSettings = rd("src/components/notification-settings.tsx");
   check("panel notifikasi diringkas saat pertama dibuka", notificationSettings.includes('<SettingsDisclosure') && notificationSettings.includes('title="Notifikasi"'));
-  check("pengaturan menyebut kategori kabar secara ringkas", ["Kabar lelang", "Pengingat acara", "Info panitia", "Pengajian rutin"].every((label) => notificationSettings.includes(label)));
+  check("pengaturan menyebut kategori kabar secara ringkas", ["Kabar lelang", "Pengingat acara", "Info panitia", "Infaq Dana publik", "Pengajian rutin"].every((label) => notificationSettings.includes(label)));
   check("switch semua notifikasi tetap aksesibel", notificationSettings.includes('role="switch"') && notificationSettings.includes("aria-checked={on}"));
   check("data pribadi menekankan penyimpanan lokal", memberSet.includes("Disimpan di HP ini") && memberSet.includes("tidak tampil di halaman publik"));
   check("dokumentasi notifikasi tersedia", rd("docs/NOTIFIKASI-PWA.md").includes("Pengajuan item baru  |   ya    |  tidak"));
@@ -2992,6 +2995,25 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   const impactBefore = await Q.getPublicImpact();
   const itemsBefore = await Q.getItemsWithStatus(1);
   const countBefore = (await Q.getPublicCashDonations(1)).length;
+  const infaqClientKey = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const infaqClientPub = new Uint8Array(await crypto.subtle.exportKey("raw", infaqClientKey.publicKey));
+  const infaqAuth = crypto.getRandomValues(new Uint8Array(16));
+  const infaqPushSub = {
+    endpoint: "https://push.example.com/infaq-notification-test",
+    keys: { p256dh: W.bytesToB64url(infaqClientPub), auth: W.bytesToB64url(infaqAuth) },
+  };
+  await P.saveSubscription(infaqPushSub, "PWA Infaq Uji");
+  const originalFetch = globalThis.fetch;
+  let infaqPushRequests = 0;
+  let infaqPushFailureMode = false;
+  globalThis.fetch = async (input, init) => {
+    if (String(input) === infaqPushSub.endpoint && init?.method === "POST") {
+      infaqPushRequests++;
+      if (infaqPushFailureMode) throw new Error("layanan push tidak tersedia");
+      return new Response(null, { status: 201 });
+    }
+    return originalFetch(input, init);
+  };
   r = await A.createCashDonationAction(null, fd({
     event_id: 1,
     donor_name: "Bapak Uji Internal",
@@ -3078,6 +3100,21 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   }));
   check("pilihan tanpa publik tersimpan", r.ok === true);
   check("tidak tampil bila show_public mati", !(await Q.getPublicCashDonations(1)).some((d) => d.id === r.id));
+  check("push hanya terkirim untuk ucapan infaq yang tampil publik", infaqPushRequests === 2);
+  infaqPushFailureMode = true;
+  r = await A.createCashDonationAction(null, fd({
+    event_id: 1,
+    donor_name: "Uji Push Gagal",
+    amount: "75000",
+    donated_on: "2026-12-06",
+    show_public: "1",
+    public_name: "Keluarga Uji",
+  }));
+  check("kegagalan layanan push tidak membatalkan pencatatan", r.ok === true && (await Q.getCashDonationById(r.id))?.status === "verified");
+  check("kegagalan push hanya terjadi pada percobaan catat publik", infaqPushRequests === 3);
+  globalThis.fetch = originalFetch;
+  await P.removeSubscription(infaqPushSub.endpoint);
+  check("perangkat uji push infaq dibersihkan", !(await P.listSubscriptions()).some((s) => s.endpoint === infaqPushSub.endpoint));
   check("nominal tidak valid ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "0", donated_on: "2026-12-06" }))).ok === false);
   check("tanggal tidak valid ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "1000", donated_on: "2026-02-31" }))).ok === false);
 
@@ -3092,6 +3129,8 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("halaman publik tidak memformat rupiah", !pub.includes("formatRupiah") && !pub.includes("d.amount"));
   check("panitia punya halaman khusus", rd("src/app/panitia/infaq-dana/page.tsx").includes("CashDonationManager"));
   check("navigasi panitia memuat Infaq Dana", rd("src/components/admin-nav.tsx").includes('href: "/panitia/infaq-dana"'));
+  check("pengaturan notifikasi mencantumkan Infaq Dana publik", rd("src/components/notification-settings.tsx").includes("Infaq Dana publik"));
+  check("onboarding menampilkan contoh push Infaq Dana", rd("src/components/pwa-onboarding.tsx").includes("Kabar Infaq Dana") && rd("src/components/pwa-onboarding.tsx").includes("Jumlah infaq tetap dirahasiakan"));
   const tentangPublik = rd("src/app/tentang/page.tsx");
   check("penjelasan Tentang membedakan dua jalur", tentangPublik.includes("Infaq Dana") && tentangPublik.includes("Jumlah infaq tidak ditampilkan"));
   const bahasaPublik = [
