@@ -2766,7 +2766,10 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("kunci data diri satu sumber", prefs.includes('export const NICKNAME_KEY = "cigatas.nickname"') && memberSet.includes('export { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs"'));
   check("onboarding tidak menarik layar pengaturan", onb.includes('from "@/lib/member-prefs"') && !onb.includes('from "@/components/member-settings"'));
   check("gerbang muncul lagi bila izin dicabut", onb.includes('if (st === "off" || st === "denied")') && onb.includes("setStep(2)"));
-  check("pengaturan anggota menyebut kabar lelang", rd("src/components/notification-settings.tsx").includes("kabar lelang (ada yang ikut lelang"));
+  const notificationSettings = rd("src/components/notification-settings.tsx");
+  check("pengaturan menyebut kategori kabar secara ringkas", ["Kabar lelang", "Pengingat acara", "Info panitia", "Pengajian rutin"].every((label) => notificationSettings.includes(label)));
+  check("switch semua notifikasi tetap aksesibel", notificationSettings.includes('role="switch"') && notificationSettings.includes("aria-checked={on}"));
+  check("data pribadi menekankan penyimpanan lokal", memberSet.includes("Disimpan di HP ini") && memberSet.includes("tidak tampil di halaman publik"));
   check("dokumentasi notifikasi tersedia", rd("docs/NOTIFIKASI-PWA.md").includes("Pengajuan item baru  |   ya    |  tidak"));
 
   // --- Ikon PWA memakai branding palu lelang ---
@@ -3501,9 +3504,13 @@ console.log("== Navigasi daftar lelang ==");
   const nav = rd("src/components/mobile-nav.tsx");
   const list = rd("src/app/lelang/page.tsx");
   const detail = rd("src/app/kegiatan/[slug]/page.tsx");
-  check("tab bawah Lelang menuju halaman daftar dan memakai ikon palu", nav.includes('href: "/lelang", label: "Lelang", icon: Gavel'));
+  const brandIcon = rd("src/components/gavel-brand-icon.tsx");
+  check("tab bawah Lelang menuju daftar dan memakai ikon palu brand", nav.includes('href: "/lelang", label: "Lelang", brandIcon: true') && nav.includes("GavelBrandIcon"));
+  check("ikon palu memakai aset resmi Lelang Cigatas", brandIcon.includes('src="/images/gavel.webp"'));
   check("tab Lelang tetap aktif saat membuka detail acara", nav.includes('pathname.startsWith("/kegiatan")'));
   check("daftar hanya mengambil kegiatan aktif", list.includes("getActiveEvents") && !list.includes("getArchivedEvents"));
+  check("kartu kegiatan memakai ilustrasi lelang Majelis", list.includes('src="/images/hero-illustration-lelang-majelis.webp"'));
+  check("progres kebutuhan punya nilai aksesibel", list.includes('role="progressbar"') && list.includes("aria-valuenow={summary.fulfilled}"));
   check("setiap kartu daftar membuka detail acara yang sesuai", list.includes('href={`/kegiatan/${event.slug}`}'));
   check("detail acara kembali ke daftar lelang", detail.includes('href="/lelang"') && detail.includes("Kembali ke daftar lelang"));
 }
