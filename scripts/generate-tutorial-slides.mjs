@@ -165,12 +165,9 @@ function screen(screenName) {
       ${rounded(108, 289, 344, 222, 18, C.white, C.line)}
       ${smallPill(123, 304, 48, "Aktif")}
       ${text(123, 355, "Liqo Akbar", 19, C.ink, 800)}
-      ${text(123, 379, "Rabu, 23 Desember 2026", 11, C.stone, 600)}
-      ${text(123, 399, "Masjid Cutnyakdhien, Cisaray", 10, C.stone, 500)}
-      ${text(123, 437, "Progres pemenuhan", 10, C.stone, 600)}
-      ${text(396, 437, "3 / 21", 11, C.green, 800)}
-      ${rounded(123, 446, 300, 8, 4, C.pale)}
-      ${rounded(123, 446, 43, 8, 4, C.green)}
+      ${text(123, 379, "Periksa jadwal kegiatan", 11, C.stone, 600)}
+      ${text(123, 399, "Baca lokasi terbaru", 10, C.stone, 500)}
+      ${text(123, 437, "Lihat progres terbaru di aplikasi", 10, C.green, 700)}
       ${rounded(123, 465, 166, 32, 16, C.green)}
       ${text(140, 486, "Lihat kebutuhan  →", 11, C.white, 800)}
       ${homeNav("Lelang")}`;
@@ -179,13 +176,11 @@ function screen(screenName) {
     return `${phoneHeader("DETAIL KEGIATAN")}
       ${smallPill(112, 216, 93, "Kegiatan Aktif")}
       ${text(112, 274, "Liqo Akbar", 22, C.ink, 800)}
-      ${text(112, 298, "Rabu, 23 Desember · 19.30 WIB", 10, C.stone, 600)}
-      ${text(112, 317, "Masjid Cutnyakdhien, Cisaray", 10, C.stone, 500)}
+      ${text(112, 298, "Periksa tanggal dan waktu terbaru", 10, C.stone, 600)}
+      ${text(112, 317, "Baca lokasi pada halaman kegiatan", 10, C.stone, 500)}
       ${rounded(108, 338, 344, 85, 15, C.mint)}
-      ${text(124, 363, "Progres pemenuhan", 11, C.green, 700)}
-      ${text(124, 393, "3 dari 21 kebutuhan", 17, C.ink, 800)}
-      ${rounded(124, 402, 300, 7, 4, C.white)}
-      ${rounded(124, 402, 43, 7, 4, C.green)}
+      ${text(124, 363, "Info kegiatan", 11, C.green, 700)}
+      ${text(124, 393, "Cek progres terkini di aplikasi", 14, C.ink, 800)}
       ${text(112, 458, "Lelang kebutuhan", 14, C.ink, 800)}
       ${text(112, 479, "Pilih barang atau tenaga yang kamu", 10, C.stone, 500)}
       ${text(112, 495, "ingin bantu.", 10, C.stone, 500)}
@@ -203,8 +198,8 @@ function screen(screenName) {
       ${smallPill(123, 296, 62, "Dibuka", C.blue, "#27608a")}
       ${text(123, 352, "Tisu Makan &", 17, C.ink, 800)}
       ${text(123, 374, "Tisu Halus", 17, C.ink, 800)}
-      ${text(123, 399, "Target: 1000", 11, C.stone, 600)}
-      ${text(123, 426, "Belum ada yang berkomitmen", 10, C.stone, 500)}
+      ${text(123, 399, "Target tiap kebutuhan berbeda", 11, C.stone, 600)}
+      ${text(123, 426, "Periksa progres yang diverifikasi", 10, C.stone, 500)}
       ${rounded(123, 448, 298, 34, 17, C.green)}
       ${text(205, 470, "Ikut Lelang", 12, C.white, 800)}
       ${text(112, 523, "Pilih kebutuhan yang masih dibuka", 10, C.stone, 600)}
@@ -222,10 +217,10 @@ function screen(screenName) {
       ${text(124, 347, "○  Hamba Allah     ○  Tanpa nama", 9, C.stone, 500)}
       ${text(112, 378, "Jumlah barang", 10, C.stone, 700)}
       ${rounded(112, 386, 202, 33, 8, C.white, C.line)}
-      ${text(124, 408, "mis. 5", 11, "#89958e", 500)}
+      ${text(124, 408, "Isi jumlah", 11, "#89958e", 500)}
       ${text(323, 378, "Satuan", 10, C.stone, 700)}
       ${rounded(319, 386, 129, 33, 8, C.white, C.line)}
-      ${text(331, 408, "Pcs  ▾", 11, C.ink, 600)}
+      ${text(331, 408, "Pilih  ▾", 11, C.ink, 600)}
       ${text(112, 439, "Nomor WhatsApp", 10, C.stone, 700)}
       ${rounded(112, 447, 336, 33, 8, C.white, C.line)}
       ${text(124, 469, "08xx xxxx xxxx", 11, "#89958e", 500)}
@@ -241,7 +236,7 @@ function screen(screenName) {
       ${text(166, 321, "Pengajuan terkirim!", 17, C.deep, 800)}
       ${text(148, 347, "Simpan kode untuk melihat statusnya.", 10, C.stone, 500)}
       ${rounded(128, 369, 305, 60, 14, C.white, C.line, 1.5)}
-      ${text(174, 408, "CGT-ABC123", 22, C.green, 800, 'letter-spacing="2"')}
+      ${text(174, 408, "CGT-••••••", 22, C.green, 800, 'letter-spacing="2"')}
       ${rounded(128, 447, 138, 34, 17, C.mint)}
       ${text(151, 469, "Salin kode", 11, C.green, 800)}
       ${rounded(275, 447, 158, 34, 17, C.green)}
@@ -254,7 +249,7 @@ function screen(screenName) {
     return `${phoneHeader("LACAK PENGAJUAN")}
       ${text(112, 224, "Kode lacak", 10, C.stone, 700)}
       ${rounded(112, 232, 336, 43, 10, C.white, C.line)}
-      ${text(127, 260, "CGT-ABC123", 15, C.green, 800, 'letter-spacing="1.5"')}
+      ${text(127, 260, "CGT-••••••", 15, C.green, 800, 'letter-spacing="1.5"')}
       ${smallPill(112, 290, 146, "Menunggu konfirmasi", C.amber, "#90620c")}
       ${text(112, 342, "Riwayat status", 13, C.ink, 800)}
       <line x1="128" y1="360" x2="128" y2="483" stroke="${C.line}" stroke-width="3"/>
