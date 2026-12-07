@@ -18,9 +18,11 @@ import {
 } from "lucide-react";
 import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
+import { TutorialVideoPlayer } from "@/components/tutorial-video-player";
 import { getActiveEvents, getItemsWithStatus } from "@/lib/queries";
 import type { ItemStatus } from "@/lib/types";
 import VIDEO_CONTENT from "@/lib/tutorial-video-scenes.json";
+import VIDEO_TIMELINE from "@/lib/tutorial-video-timeline.json";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -39,6 +41,12 @@ const STEP_IMAGES = [
   { src: "/images/tutorial/step-07-pantau.webp", alt: "Ilustrasi halaman pelacakan dengan riwayat status pengajuan" },
   { src: "/images/tutorial/step-08-fitur-lain.webp", alt: "Ilustrasi fitur anggota: usulkan item, konfirmasi hadir, rekap, informasi, Infaq Dana, dan pengaturan" },
 ];
+
+const VIDEO_SCENES = VIDEO_CONTENT.scenes.map((scene, index) => ({
+  title: scene.title,
+  image: `/images/tutorial/video-scene-${String(index + 1).padStart(2, "0")}.webp`,
+  startSeconds: VIDEO_TIMELINE.scenes[index]?.startSeconds ?? 0,
+}));
 
 const STATUS_GUIDE: Array<{ status: ItemStatus; label: string; color: string; description: string }> = [
   { status: "open", label: "Dibuka", color: "bg-sky-500", description: "Belum ada kesediaan. Kamu bisa mulai membantu." },
@@ -183,8 +191,8 @@ export default async function TutorialPage() {
             </div>
             <div className="relative min-h-[220px] overflow-hidden sm:min-h-full">
               <Image
-                src="/images/tutorial-hero.webp"
-                alt="Anggota masyarakat menggunakan ponsel untuk bergotong royong membantu kegiatan"
+                src="/images/tutorial/video-scene-01.webp"
+                alt="Ilustrasi vektor Lelang Kebaikan Cigatas: berbagi barang, tenaga, pikiran, dan doa"
                 fill
                 priority
                 sizes="(max-width: 640px) 100vw, 45vw"
@@ -206,21 +214,9 @@ export default async function TutorialPage() {
               <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Video panduan bersuara</p>
               <h2 id="video-title" className="mt-1 text-xl font-extrabold tracking-tight text-ink">Tonton cara ikut lelang</h2>
             </div>
-            <span className="chip bg-emerald-100 text-emerald-800">± 8 menit · tanpa subtitle layar</span>
+            <span className="chip bg-emerald-100 text-emerald-800">± 8 menit · ilustrasi animasi 16 adegan</span>
           </div>
-          <div className="overflow-hidden rounded-[24px] bg-stone-950 shadow-[0_12px_32px_rgba(7,91,53,0.16)] ring-1 ring-emerald-900/10">
-            <video
-              controls
-              playsInline
-              preload="metadata"
-              poster="/images/tutorial-hero.webp"
-              className="aspect-video w-full bg-stone-950"
-              aria-label="Video tutorial publik Lelang Kebaikan Cigatas dengan narasi tanpa subtitle yang menempel pada gambar"
-            >
-              <source src="/videos/panduan-lelang-kebaikan.mp4" type="video/mp4" />
-              Browser ini belum mendukung pemutar video. Gunakan audio narasi di bawah.
-            </video>
-          </div>
+          <TutorialVideoPlayer scenes={VIDEO_SCENES} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-100">
             <p className="text-[12px] leading-relaxed text-emerald-900">Narasi suara Bahasa Indonesia · tanpa teks terjemahan atau subtitle pada video. Transkrip tersedia terpisah di bawah.</p>
             <a href="/audio/tutorial-pengguna-id.mp3" className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-emerald-700 hover:text-emerald-900" aria-label="Dengarkan audio narasi saja">

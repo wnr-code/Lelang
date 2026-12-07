@@ -8,109 +8,141 @@ const audioPath = path.resolve("public/audio/tutorial-pengguna-id.mp3");
 const videoPath = path.resolve("public/videos/panduan-lelang-kebaikan.mp4");
 const sceneDir = path.join(os.tmpdir(), "lelang-tutorial-video-scenes");
 const contentPath = path.resolve("src/lib/tutorial-video-scenes.json");
-const mobileVideoPath = path.resolve("scripts/video-assets/tutorial-mobile-screen.webm");
-const mobileMetadataPath = path.resolve("scripts/video-assets/tutorial-mobile-screen.json");
+const timelinePath = path.resolve("src/lib/tutorial-video-timeline.json");
 const content = JSON.parse(await fs.readFile(contentPath, "utf8"));
 const scenes = content.scenes;
-const liveMobileScenes = new Set([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13]);
-const contactScenes = new Set([14, 15]);
 
-function run(args) {
-  const result = spawnSync(ffmpeg, args, { encoding: "utf8" });
+function run(args, { capture = false } = {}) {
+  const result = spawnSync(ffmpeg, args, {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
   if (result.error) throw result.error;
   if (result.status !== 0) {
     throw new Error(`ffmpeg gagal (${result.status}):\n${result.stderr || result.stdout}`);
   }
-  return result.stderr || result.stdout || "";
+  return capture ? `${result.stdout || ""}\n${result.stderr || ""}` : result.stderr || result.stdout || "";
 }
 
 function durationOf(filePath) {
-  const output = run(["-hide_banner", "-i", filePath, "-f", "null", "-"]);
+  const output = run(["-hide_banner", "-i", filePath, "-f", "null", "-"], { capture: true });
   const match = output.match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
   if (!match) throw new Error(`Durasi media tidak ditemukan: ${filePath}`);
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
 }
 
-function timeExpression(ranges) {
-  if (!ranges.length) return "0";
-  return ranges.map(({ start, end }) => `between(t,${start.toFixed(3)},${end.toFixed(3)})`).join("+");
+function findSpeechPauses(filePath, totalSeconds) {
+  const output = run([
+    "-hide_banner",
+    "-i", filePath,
+    "-af", "silencedetect=noise=-35dB:d=0.18",
+    "-f", "null", "-",
+  ], { capture: true });
+  const pauses = [];
+  let start = null;
+  for (const line of output.split(/\r?\n/)) {
+    const startMatch = line.match(/silence_start:\s*([\d.]+)/);
+    if (startMatch) start = Number(startMatch[1]);
+    const endMatch = line.match(/silence_end:\s*([\d.]+)\s*\|\s*silence_duration:\s*([\d.]+)/);
+    if (endMatch && start !== null) {
+      const end = Number(endMatch[1]);
+      const duration = Number(endMatch[2]);
+      const midpoint = (start + end) / 2;
+      if (duration >= 0.18 && midpoint > 1 && midpoint < totalSeconds - 1) {
+        pauses.push({ start, end, midpoint, duration });
+      }
+      start = null;
+    }
+  }
+  return pauses;
+}
+
+function buildSceneTimeline(totalSeconds, pauses) {
+  const totalWeight = scenes.reduce((sum, scene) => sum + scene.narration.length, 0);
+  const boundaries = [0];
+  let cumulativeWeight = 0;
+  for (let index = 0; index < scenes.length - 1; index++) {
+    cumulativeWeight += scenes[index].narration.length;
+    const expected = totalSeconds * cumulativeWeight / totalWeight;
+    const previous = boundaries.at(-1);
+    const remainingScenes = scenes.length - index - 1;
+    const latestAllowed = totalSeconds - remainingScenes * 5;
+    const nearest = pauses
+      .filter((pause) => pause.midpoint > previous + 5 && pause.midpoint < latestAllowed)
+      .sort((a, b) => Math.abs(a.midpoint - expected) - Math.abs(b.midpoint - expected))[0];
+    const withinWindow = nearest && Math.abs(nearest.midpoint - expected) <= 4.5;
+    const seconds = withinWindow ? nearest.midpoint : expected;
+    boundaries.push(seconds);
+    console.log(
+      `Adegan ${String(index + 1).padStart(2, "0")} → ${String(index + 2).padStart(2, "0")}: ` +
+      `${seconds.toFixed(2)} dtk (${withinWindow ? `jeda suara, selisih ${Math.abs(nearest.midpoint - expected).toFixed(2)} dtk` : "proporsi narasi"})`,
+    );
+  }
+  boundaries.push(totalSeconds);
+
+  const ranges = scenes.map((scene, index) => {
+    const startSeconds = boundaries[index];
+    const endSeconds = boundaries[index + 1];
+    const durationSeconds = endSeconds - startSeconds;
+    if (!Number.isFinite(durationSeconds) || durationSeconds < 5) {
+      throw new Error(`Durasi adegan ${index + 1} tidak valid (${durationSeconds.toFixed(2)} dtk).`);
+    }
+    return {
+      index,
+      title: scene.title,
+      startSeconds: Number(startSeconds.toFixed(3)),
+      endSeconds: Number(endSeconds.toFixed(3)),
+      durationSeconds: Number(durationSeconds.toFixed(3)),
+    };
+  });
+  return {
+    durationSeconds: Number(totalSeconds.toFixed(3)),
+    alignment: "Batas adegan diselaraskan ke jeda narasi terdekat; proporsi panjang naskah sebagai cadangan.",
+    scenes: ranges,
+  };
 }
 
 if (scenes.length !== 16) throw new Error(`Panduan harus berisi 16 adegan; ditemukan ${scenes.length}.`);
 await fs.access(audioPath);
-for (let i = 0; i < scenes.length; i++) {
-  await fs.access(path.join(sceneDir, `scene-${String(i + 1).padStart(2, "0")}.webp`));
+for (let index = 0; index < scenes.length; index++) {
+  await fs.access(path.join(sceneDir, `scene-${String(index + 1).padStart(2, "0")}.webp`));
+  await fs.access(path.resolve(`public/images/tutorial/video-scene-${String(index + 1).padStart(2, "0")}.webp`));
 }
-const stagePath = path.join(sceneDir, "mobile-stage.png");
-const contactStagePath = path.join(sceneDir, "mobile-contact-stage.png");
-const maskPath = path.join(sceneDir, "mobile-screen-mask.png");
-await Promise.all([fs.access(stagePath), fs.access(contactStagePath), fs.access(maskPath)]);
-await Promise.all([fs.access(mobileVideoPath), fs.access(mobileMetadataPath)]);
 
-const mobileMetadata = JSON.parse(await fs.readFile(mobileMetadataPath, "utf8"));
-if (mobileMetadata.readOnly !== true) throw new Error("Rekaman layar harus berasal dari sesi baca-saja.");
 const totalSeconds = durationOf(audioPath);
 if (totalSeconds < 7 * 60 || totalSeconds > 9 * 60) {
   throw new Error(`Durasi suara ${totalSeconds.toFixed(1)} detik di luar sasaran 7–9 menit.`);
 }
-if (Math.abs(Number(mobileMetadata.intendedDurationSeconds) - totalSeconds) > 1) {
-  throw new Error("Rekaman layar belum memakai durasi penuh narasi; jalankan ulang dengan TUTORIAL_TIME_SCALE=1.");
-}
-const preRollSeconds = Number(mobileMetadata.preRollSeconds);
-if (!Number.isFinite(preRollSeconds) || preRollSeconds < 0) {
-  throw new Error("Metadata pra-mulai rekaman tidak valid.");
-}
-const recordedSeconds = durationOf(mobileVideoPath);
-if (recordedSeconds < totalSeconds + preRollSeconds - 3) {
-  throw new Error(`Rekaman layar terlalu pendek (${recordedSeconds.toFixed(1)} dtk) untuk narasi ${totalSeconds.toFixed(1)} dtk.`);
-}
+const pauses = findSpeechPauses(audioPath, totalSeconds);
+const timeline = buildSceneTimeline(totalSeconds, pauses);
 
-const totalWeight = scenes.reduce((sum, scene) => sum + scene.narration.length, 0);
-const sceneRanges = [];
 const inputArgs = [];
 const baseFilters = [];
-let cursor = 0;
-for (let i = 0; i < scenes.length; i++) {
-  const duration = i === scenes.length - 1
-    ? totalSeconds - cursor
-    : totalSeconds * scenes[i].narration.length / totalWeight;
-  const start = cursor;
-  cursor += duration;
-  sceneRanges.push({ index: i, start, end: cursor, duration });
-
-  const imagePath = contactScenes.has(i)
-    ? contactStagePath
-    : liveMobileScenes.has(i)
-      ? stagePath
-      : path.join(sceneDir, `scene-${String(i + 1).padStart(2, "0")}.webp`);
-  inputArgs.push("-loop", "1", "-framerate", "25", "-t", duration.toFixed(3), "-i", imagePath);
+for (const { index, durationSeconds } of timeline.scenes) {
+  const imagePath = path.join(sceneDir, `scene-${String(index + 1).padStart(2, "0")}.webp`);
+  inputArgs.push("-loop", "1", "-framerate", "25", "-t", durationSeconds.toFixed(3), "-i", imagePath);
   baseFilters.push(
-    `[${i}:v]trim=duration=${duration.toFixed(3)},setpts=PTS-STARTPTS,fps=25,scale=1280:720:flags=lanczos,format=yuv420p[bg${i}]`,
+    `[${index}:v]scale=1408:792:flags=lanczos,` +
+      `zoompan=z='min(zoom+0.00007,1.075)':` +
+      `x='(iw-iw/zoom)/2+3*sin(on/190)':y='(ih-ih/zoom)/2+3*cos(on/230)':` +
+      `d=1:s=1280x720:fps=25,trim=duration=${durationSeconds.toFixed(3)},` +
+      `settb=1/25,setpts=PTS-STARTPTS,fps=25,format=yuv420p[scene${index}]`,
   );
 }
 
 const audioInputIndex = scenes.length;
-const mobileInputIndex = audioInputIndex + 1;
-const maskInputIndex = mobileInputIndex + 1;
-inputArgs.push("-i", audioPath, "-ss", preRollSeconds.toFixed(3), "-i", mobileVideoPath);
-inputArgs.push("-loop", "1", "-framerate", "25", "-i", maskPath);
-
-const mainRanges = sceneRanges.filter(({ index }) => liveMobileScenes.has(index));
-const contactRanges = sceneRanges.filter(({ index }) => contactScenes.has(index));
+inputArgs.push("-i", audioPath);
 const filterGraph = [
   ...baseFilters,
-  `${sceneRanges.map(({ index }) => `[bg${index}]`).join("")}concat=n=${scenes.length}:v=1:a=0[base]`,
-  `[${mobileInputIndex}:v]setpts=PTS-STARTPTS,fps=25,scale=408:680:flags=lanczos,format=rgb24[screenrgb]`,
-  `[${maskInputIndex}:v]format=gray,scale=408:680,trim=duration=${totalSeconds.toFixed(3)},setpts=PTS-STARTPTS[screenmask]`,
-  "[screenrgb][screenmask]alphamerge,split=2[mainScreen][contactScreen]",
-  `[base][mainScreen]overlay=x=436:y=20:enable='${timeExpression(mainRanges)}':eof_action=repeat[main]`,
-  `[main][contactScreen]overlay=x=708:y=20:enable='${timeExpression(contactRanges)}':eof_action=repeat[outv]`,
+  `${timeline.scenes.map(({ index }) => `[scene${index}]`).join("")}concat=n=${scenes.length}:v=1:a=0[outv]`,
 ].join(";");
 
+await fs.mkdir(path.dirname(videoPath), { recursive: true });
 run([
   "-y",
   "-hide_banner",
   "-loglevel", "error",
+  "-filter_complex_threads", "2",
   ...inputArgs,
   "-filter_complex", filterGraph,
   "-map", "[outv]",
@@ -118,15 +150,26 @@ run([
   "-t", totalSeconds.toFixed(3),
   "-c:v", "libx264",
   "-preset", "veryfast",
-  "-crf", "25",
+  "-crf", "23",
+  "-threads", "2",
   "-c:a", "aac",
   "-b:a", "96k",
   "-ar", "44100",
   "-ac", "1",
   "-shortest",
   "-movflags", "+faststart",
-  "-metadata", "title=LELANG KEBAIKAN CIGATAS — Panduan Lengkap",
+  "-metadata", "title=LELANG KEBAIKAN CIGATAS — Ilustrasi Animasi 16 Adegan",
+  "-metadata", "comment=Ilustrasi vektor animasi, durasi penuh narasi, tanpa foto orang dan tanpa subtitle",
   videoPath,
 ]);
 
-console.log(`Built ${videoPath} (${(totalSeconds / 60).toFixed(1)} min, 16 scenes, live mobile screen, no subtitles)`);
+const actualVideoSeconds = durationOf(videoPath);
+if (Math.abs(actualVideoSeconds - totalSeconds) > 1.5) {
+  throw new Error(`Durasi video ${actualVideoSeconds.toFixed(2)} dtk tidak cocok dengan suara ${totalSeconds.toFixed(2)} dtk.`);
+}
+await fs.writeFile(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
+console.log(
+  `Built ${videoPath} (${(actualVideoSeconds / 60).toFixed(2)} menit, ` +
+  `16 ilustrasi animasi, suara diselaraskan ke jeda narasi, tanpa foto dan subtitle)`,
+);
+console.log(`Wrote ${timelinePath}`);
