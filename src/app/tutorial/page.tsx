@@ -217,23 +217,6 @@ export default async function TutorialPage() {
             <span className="chip bg-emerald-100 text-emerald-800">± 8 menit · ilustrasi animasi 16 adegan</span>
           </div>
           <TutorialVideoPlayer scenes={VIDEO_SCENES} />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-100">
-            <p className="text-[12px] leading-relaxed text-emerald-900">Narasi suara Bahasa Indonesia · tanpa teks terjemahan atau subtitle pada video. Transkrip tersedia terpisah di bawah.</p>
-            <a href="/audio/tutorial-pengguna-id.mp3" className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-emerald-700 hover:text-emerald-900" aria-label="Dengarkan audio narasi saja">
-              <BellRing className="h-4 w-4" /> Audio saja
-            </a>
-          </div>
-          <details className="card mt-3 px-4 py-3">
-            <summary className="cursor-pointer text-[12px] font-extrabold text-emerald-800">Baca transkrip narasi lengkap (16 adegan)</summary>
-            <ol className="mt-3 space-y-3">
-              {VIDEO_CONTENT.scenes.map((scene, index) => (
-                <li key={scene.title} className="border-t border-stone-100 pt-3">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">{String(index + 1).padStart(2, "0")} · {scene.title}</p>
-                  <p className="mt-1 text-[12px] leading-relaxed text-stone-600">{scene.narration}</p>
-                </li>
-              ))}
-            </ol>
-          </details>
         </section>
 
         <section id="langkah" className="mt-9 scroll-mt-24" aria-labelledby="steps-title">
