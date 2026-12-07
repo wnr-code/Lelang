@@ -9,6 +9,7 @@ import { MobileNav } from "@/components/mobile-nav";
 import { NavProgress } from "@/components/nav-progress";
 import { SwRegister } from "@/components/sw-register";
 import { PwaOnboarding } from "@/components/pwa-onboarding";
+import { NotificationAudioBridge } from "@/components/notification-audio-bridge";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://lelang.cgs.my.id"),
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <MobileNav />
         <PwaOnboarding />
         <SwRegister />
+        <NotificationAudioBridge />
       </body>
     </html>
   );

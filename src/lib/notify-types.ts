@@ -4,6 +4,8 @@
  * sasaran tanpa menarik kode database ke bundel browser.
  */
 
+import type { CigatasVoiceId } from "./cigatas-audio";
+
 export type ActivityKind = "bid" | "proposal" | "approved" | "fulfilled";
 export type PushRole = "anggota" | "panitia";
 
@@ -37,6 +39,8 @@ export interface ActivityPayload {
   image: string;
   /** Epoch milidetik — dipakai Android menampilkan waktu notifikasi. */
   timestamp: number;
+  /** Voice diputar hanya di aplikasi dan hanya bila pengguna mengaktifkannya. */
+  voiceId?: CigatasVoiceId;
 }
 
 export interface NotifyLogRow {

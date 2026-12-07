@@ -3,6 +3,7 @@
 import { isSupabaseConfigured, getSupabase, loadSqliteDb, throwIfError, TABLES } from "./supabase";
 import { getActiveEvents } from "./queries";
 import { eventStartsAt, reminderAt, formatEventTime, REMINDER_HOURS } from "./event-time";
+import type { CigatasVoiceId } from "./cigatas-audio";
 import { generateVapidKeys, sendWebPush, type VapidKeys, type PushSubscriptionData } from "./webpush";
 
 export interface PushSubRow {
@@ -38,6 +39,10 @@ export interface ReminderPayload {
   eventId?: number;
   /** Bila false, notifikasi acara tidak menampilkan tombol Hadir/Tidak (sudah konfirmasi). */
   askRsvp?: boolean;
+  /** Klip suara generik; diputar di aplikasi saja setelah pengguna membuka push. */
+  voiceId?: CigatasVoiceId;
+  /** Hanya kabar yang benar-benar mendesak boleh melewati jam tenang. */
+  urgent?: boolean;
 }
 
 const VAPID_SUBJECT = "mailto:panitia@lelang.cgs.my.id";
@@ -259,6 +264,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ checked: num
         tag: `acara-${ev.id}`,
         eventId: ev.id,
         askRsvp: !answered,
+        voiceId: "reminder",
       };
       const res = await sendWebPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, keys);
       if (res.gone) {
@@ -281,7 +287,11 @@ export async function sendDueReminders(now = new Date()): Promise<{ checked: num
  * Tanpa eventId → tombol "Buka" (bukan Hadir/Tidak), menuju halaman Informasi.
  * Best-effort: pelanggan yang sudah tidak valid (gone) dibersihkan.
  */
-export async function sendAnnouncementPush(ann: { id: number; title: string; body: string; image_path?: string }): Promise<{ sent: number; failed: number }> {
+export async function sendAnnouncementPush(
+  ann: { id: number; title: string; body: string; image_path?: string },
+  options: { urgent?: boolean } = {},
+): Promise<{ sent: number; failed: number }> {
+  const urgent = options.urgent === true;
   const subs = await listSubscriptions();
   if (subs.length === 0) return { sent: 0, failed: 0 };
   const keys = await getVapidKeys();
@@ -292,6 +302,8 @@ export async function sendAnnouncementPush(ann: { id: number; title: string; bod
     url: "/informasi",
     image: ann.image_path || "/images/hero-mosque.webp",
     tag: `info-${ann.id}`,
+    voiceId: urgent ? "important-announcement" : "information",
+    ...(urgent ? { urgent: true } : {}),
   };
   let sent = 0;
   let failed = 0;

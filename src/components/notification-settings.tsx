@@ -1,11 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, BellOff, BellRing, CalendarDays, ChevronRight, HandCoins, Info, Loader2, Megaphone, Send } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarDays, ChevronRight, HandCoins, Info, Loader2, Megaphone, Play, Send } from "lucide-react";
 import { SettingsDisclosure } from "@/components/settings-disclosure";
 import { REMINDER_HOURS } from "@/lib/event-time";
 import { NICKNAME_KEY } from "@/lib/member-prefs";
+import { CIGATAS_CHIME_URL, CIGATAS_VOICE_CLIPS } from "@/lib/cigatas-audio";
+import {
+  DEFAULT_CIGATAS_AUDIO_PREFERENCES,
+  readCigatasAudioPreferences,
+  writeCigatasAudioPreferences,
+  type CigatasAudioPreferences,
+} from "@/lib/cigatas-audio-preferences";
 import { readPushStatus, enablePush, disablePush, sendTestPush, type PushStatus } from "@/lib/push-client";
 
 /** Pengaturan satu sakelar untuk seluruh kabar di perangkat anggota ini. */
@@ -14,6 +21,10 @@ export function NotificationSettings() {
   const [busy, setBusy] = useState(false);
   const [endpoint, setEndpoint] = useState("");
   const [msg, setMsg] = useState("");
+  const [audioPreferences, setAudioPreferences] = useState<CigatasAudioPreferences>(DEFAULT_CIGATAS_AUDIO_PREFERENCES);
+  const [previewing, setPreviewing] = useState<"chime" | "voice" | null>(null);
+  const [audioMsg, setAudioMsg] = useState("");
+  const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
 
   const nickname = () => {
     try { return localStorage.getItem(NICKNAME_KEY) || ""; } catch { return ""; }
@@ -26,6 +37,8 @@ export function NotificationSettings() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { setAudioPreferences(readCigatasAudioPreferences()); }, []);
+  useEffect(() => () => { audioPreviewRef.current?.pause(); }, []);
 
   const on = status === "on";
   const disabled = busy || status === "loading" || status === "unsupported";
@@ -68,6 +81,33 @@ export function NotificationSettings() {
     const r = await sendTestPush(endpoint);
     setMsg(r.ok ? "Notifikasi uji terkirim — cek layar Android Anda." : `Gagal: ${r.error || "coba lagi"}`);
     setBusy(false);
+  }
+
+  function updateAudioPreference<Key extends keyof CigatasAudioPreferences>(key: Key, value: CigatasAudioPreferences[Key]) {
+    const next = { ...audioPreferences, [key]: value };
+    setAudioPreferences(next);
+    writeCigatasAudioPreferences(next);
+  }
+
+  async function previewAudio(kind: "chime" | "voice") {
+    audioPreviewRef.current?.pause();
+    const audio = new Audio(kind === "chime" ? CIGATAS_CHIME_URL : CIGATAS_VOICE_CLIPS.greeting.src);
+    audio.preload = "auto";
+    audioPreviewRef.current = audio;
+    setPreviewing(kind);
+    setAudioMsg("");
+    const ended = new Promise<void>((resolve, reject) => {
+      audio.addEventListener("ended", () => resolve(), { once: true });
+      audio.addEventListener("error", () => reject(new Error("Audio tidak dapat dimuat.")), { once: true });
+    });
+    try {
+      await Promise.all([audio.play(), ended]);
+    } catch {
+      setAudioMsg("Audio belum dapat diputar. Periksa volume dan pengaturan browser.");
+    } finally {
+      if (audioPreviewRef.current === audio) audioPreviewRef.current = null;
+      setPreviewing(null);
+    }
   }
 
   return (
@@ -126,6 +166,130 @@ export function NotificationSettings() {
             </span>
           </button>
         </div>
+
+        <section aria-labelledby="cigatas-audio-title" className="mt-4 space-y-3 rounded-2xl border border-emerald-100 bg-stone-50/70 p-3.5">
+          <div>
+            <p id="cigatas-audio-title" className="text-[12px] font-extrabold text-ink">Identitas Audio Cigatas</p>
+            <p className="mt-1 text-[10px] leading-relaxed text-stone-500">
+              Push memakai service worker saat aplikasi tertutup jika izin, koneksi, dan perangkat mengizinkan. Bunyi push mengikuti kanal Android/browser; chime dan voice khusus hanya diputar di aplikasi. Jam tenang lokal 22.00–06.00 aktif sebagai bawaan; hanya push yang ditandai mendesak oleh server melewatinya.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-stone-100">
+              <div>
+                <p className="text-[11px] font-extrabold text-ink">Bunyi push perangkat</p>
+                <p className="text-[10px] leading-relaxed text-stone-500">Ikuti kanal Android/browser; matikan untuk senyap bila didukung</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={audioPreferences.pushSound}
+                aria-label="Aktifkan bunyi push dari kanal Android atau browser"
+                onClick={() => updateAudioPreference("pushSound", !audioPreferences.pushSound)}
+                className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 ${audioPreferences.pushSound ? "bg-emerald-600" : "bg-stone-300"}`}
+              >
+                <span className={`absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all ${audioPreferences.pushSound ? "left-[26px]" : "left-0.5"}`} />
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-stone-100">
+              <div>
+                <p className="text-[11px] font-extrabold text-ink">Cigatas Kindness Chime</p>
+                <p className="text-[10px] leading-relaxed text-stone-500">Bunyi khas tiga nada saat aplikasi terbuka</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={audioPreferences.chime}
+                aria-label="Aktifkan bunyi khas Cigatas di dalam aplikasi"
+                onClick={() => updateAudioPreference("chime", !audioPreferences.chime)}
+                className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 ${audioPreferences.chime ? "bg-emerald-600" : "bg-stone-300"}`}
+              >
+                <span className={`absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all ${audioPreferences.chime ? "left-[26px]" : "left-0.5"}`} />
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-stone-100">
+              <div>
+                <p className="text-[11px] font-extrabold text-ink">Voice kabar penting</p>
+                <p className="text-[10px] leading-relaxed text-stone-500">Opsional; tidak diputar untuk setiap partisipasi</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={audioPreferences.voice}
+                aria-label="Aktifkan voice untuk kabar penting di dalam aplikasi"
+                onClick={() => updateAudioPreference("voice", !audioPreferences.voice)}
+                className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 ${audioPreferences.voice ? "bg-emerald-600" : "bg-stone-300"}`}
+              >
+                <span className={`absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all ${audioPreferences.voice ? "left-[26px]" : "left-0.5"}`} />
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-stone-100">
+              <div>
+                <p className="text-[11px] font-extrabold text-ink">Jam tenang</p>
+                <p className="text-[10px] leading-relaxed text-stone-500">Push tetap tampil; perangkat diminta membisukan bunyinya. Hanya kabar mendesak yang ditandai server dapat melewati jam ini.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={audioPreferences.quietHoursEnabled}
+                aria-label="Aktifkan jam tenang"
+                onClick={() => updateAudioPreference("quietHoursEnabled", !audioPreferences.quietHoursEnabled)}
+                className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 ${audioPreferences.quietHoursEnabled ? "bg-emerald-600" : "bg-stone-300"}`}
+              >
+                <span className={`absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all ${audioPreferences.quietHoursEnabled ? "left-[26px]" : "left-0.5"}`} />
+              </button>
+            </div>
+            {audioPreferences.quietHoursEnabled && (
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3 ring-1 ring-stone-100">
+                <label className="space-y-1 text-[10px] font-bold text-stone-500">
+                  <span className="block">Mulai (waktu perangkat)</span>
+                  <input
+                    type="time"
+                    step={300}
+                    aria-label="Mulai jam tenang"
+                    value={audioPreferences.quietHoursStart}
+                    onChange={(event) => updateAudioPreference("quietHoursStart", event.target.value)}
+                    className="min-h-10 w-full rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  />
+                </label>
+                <label className="space-y-1 text-[10px] font-bold text-stone-500">
+                  <span className="block">Selesai</span>
+                  <input
+                    type="time"
+                    step={300}
+                    aria-label="Selesai jam tenang"
+                    value={audioPreferences.quietHoursEnd}
+                    onChange={(event) => updateAudioPreference("quietHoursEnd", event.target.value)}
+                    className="min-h-10 w-full rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => void previewAudio("chime")}
+              disabled={previewing !== null}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-100 hover:bg-emerald-100 disabled:opacity-60"
+            >
+              {previewing === "chime" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
+              {previewing === "chime" ? "Memutar chime" : "Coba chime"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void previewAudio("voice")}
+              disabled={previewing !== null}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-100 hover:bg-emerald-50 disabled:opacity-60"
+            >
+              {previewing === "voice" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+              {previewing === "voice" ? "Memutar voice" : "Coba sapaan voice"}
+            </button>
+          </div>
+          {audioMsg && <p role="status" className="text-[10px] leading-relaxed text-rose-700">{audioMsg}</p>}
+        </section>
 
         {status === "unsupported" && (
           <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-800">

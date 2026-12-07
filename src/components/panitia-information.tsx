@@ -111,12 +111,13 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [removeImage, setRemoveImage] = useState(false);
+  const [urgent, setUrgent] = useState(false);
 
   useEffect(() => {
     if (!sheet) return;
     if (sheet.mode === "edit") { setTitle(sheet.row.title); setBody(sheet.row.body); }
     else { setTitle(""); setBody(""); }
-    setImageFile(null); setImagePreview(""); setRemoveImage(false);
+    setImageFile(null); setImagePreview(""); setRemoveImage(false); setUrgent(false);
   }, [sheet]);
 
   const editing = sheet?.mode === "edit";
@@ -133,6 +134,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
             fd.set("title", title);
             fd.set("body", body);
             if (sheet.mode === "edit") fd.set("id", String(sheet.row.id));
+            else fd.set("urgent", urgent ? "1" : "0");
             run(async () => {
               if (imageFile) {
                 const compressed = await compressImageForUpload(imageFile);
@@ -176,6 +178,20 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
             />
             <p className="mt-1 text-right text-[11px] text-stone-400">{body.length}/1000</p>
           </div>
+          {!editing && (
+            <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
+              <input
+                type="checkbox"
+                checked={urgent}
+                onChange={(event) => setUrgent(event.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-amber-700"
+              />
+              <span>
+                <span className="block font-extrabold">Pemberitahuan mendesak</span>
+                <span className="mt-0.5 block leading-relaxed">Gunakan hanya bila perlu. Push dapat melewati jam tenang dan memakai voice pemberitahuan penting.</span>
+              </span>
+            </label>
+          )}
           <div>
             <label className="label">Gambar ilustrasi (opsional)</label>
             {previewSrc && (
