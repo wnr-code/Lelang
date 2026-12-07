@@ -1,0 +1,118 @@
+{
+  "durationSeconds": 462.24,
+  "alignment": "Batas adegan diselaraskan ke jeda narasi terdekat; proporsi panjang naskah sebagai cadangan.",
+  "scenes": [
+    {
+      "index": 0,
+      "title": "Pembukaan",
+      "startSeconds": 0,
+      "endSeconds": 39.586,
+      "durationSeconds": 39.586
+    },
+    {
+      "index": 1,
+      "title": "Membuka aplikasi",
+      "startSeconds": 39.586,
+      "endSeconds": 65.087,
+      "durationSeconds": 25.502
+    },
+    {
+      "index": 2,
+      "title": "Mengenal beranda",
+      "startSeconds": 65.087,
+      "endSeconds": 90.547,
+      "durationSeconds": 25.46
+    },
+    {
+      "index": 3,
+      "title": "Membuka menu Lelang",
+      "startSeconds": 90.547,
+      "endSeconds": 126.912,
+      "durationSeconds": 36.365
+    },
+    {
+      "index": 4,
+      "title": "Memilih kegiatan dan kebutuhan",
+      "startSeconds": 126.912,
+      "endSeconds": 152.887,
+      "durationSeconds": 25.975
+    },
+    {
+      "index": 5,
+      "title": "Mengisi formulir",
+      "startSeconds": 152.887,
+      "endSeconds": 183.482,
+      "durationSeconds": 30.595
+    },
+    {
+      "index": 6,
+      "title": "Privasi nama dan mengirim",
+      "startSeconds": 183.482,
+      "endSeconds": 205.824,
+      "durationSeconds": 22.342
+    },
+    {
+      "index": 7,
+      "title": "Menyimpan kode lacak",
+      "startSeconds": 205.824,
+      "endSeconds": 227.266,
+      "durationSeconds": 21.442
+    },
+    {
+      "index": 8,
+      "title": "Melacak perkembangan",
+      "startSeconds": 227.266,
+      "endSeconds": 253.959,
+      "durationSeconds": 26.693
+    },
+    {
+      "index": 9,
+      "title": "Menyerahkan bantuan",
+      "startSeconds": 253.959,
+      "endSeconds": 284.364,
+      "durationSeconds": 30.405
+    },
+    {
+      "index": 10,
+      "title": "Mengusulkan kebutuhan baru",
+      "startSeconds": 284.364,
+      "endSeconds": 311.294,
+      "durationSeconds": 26.93
+    },
+    {
+      "index": 11,
+      "title": "Informasi, agenda, dan arsip",
+      "startSeconds": 311.294,
+      "endSeconds": 329.457,
+      "durationSeconds": 18.163
+    },
+    {
+      "index": 12,
+      "title": "Notifikasi di HP",
+      "startSeconds": 329.457,
+      "endSeconds": 354.974,
+      "durationSeconds": 25.516
+    },
+    {
+      "index": 13,
+      "title": "Infaq Dana",
+      "startSeconds": 354.974,
+      "endSeconds": 391.738,
+      "durationSeconds": 36.764
+    },
+    {
+      "index": 14,
+      "title": "Penyelenggara dan narahubung",
+      "startSeconds": 391.738,
+      "endSeconds": 424.546,
+      "durationSeconds": 32.808
+    },
+    {
+      "index": 15,
+      "title": "Penutup",
+      "startSeconds": 424.546,
+      "endSeconds": 462.24,
+      "durationSeconds": 37.695
+    }
+  ]
+}
