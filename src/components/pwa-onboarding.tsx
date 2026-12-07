@@ -27,7 +27,7 @@ import {
  * Alur: (1) sambutan & nilai aplikasi → (2) cara ikut lelang dalam tiga langkah
  * → (3) contoh kabar + ajakan menyalakan notifikasi → (4) siap berbagi.
  *
- * Notifikasi diperlukan agar kabar kebaikan sampai ke layar HP; selama izin
+ * Notifikasi diperlukan agar kabar kebaikan sampai ke perangkat; selama izin
  * belum diberikan, aplikasi menampilkan langkah aktivasi. Bila browser tidak
  * mendukung atau izin diblokir, tersedia panduan perbaikan dan pilihan menunda
  * satu sesi supaya pengguna tidak terkunci di luar aplikasi.
@@ -187,7 +187,7 @@ export function PwaOnboarding() {
             <ul className="mt-4 space-y-2">
               <Point icon={<HandHeart className="h-4 w-4" />} text="Terbuka untuk umum — siapa pun dapat ikut berbagi." />
               <Point icon={<Sparkles className="h-4 w-4" />} text="Progres setiap kebutuhan terlihat jelas dan diperbarui langsung." />
-              <Point icon={<BellRing className="h-4 w-4" />} text="Kabar kebaikan sampai ke layar HP Anda, kapan pun." />
+              <Point icon={<BellRing className="h-4 w-4" />} text="Kabar kebaikan sampai ke perangkat Anda, kapan pun." />
               <Point icon={<HandHeart className="h-4 w-4" />} text="Boleh tampil sebagai Hamba Allah atau tanpa nama. Kebaikan bukan lomba." />
             </ul>
             <button onClick={() => setStep(1)} className="btn-primary mt-5 w-full justify-center py-3.5 text-[15px]">
@@ -249,7 +249,7 @@ export function PwaOnboarding() {
           <div className="animate-fade-in">
             <h2 className="text-center text-[20px] font-extrabold leading-tight text-ink">Kabar Kebaikan di Layar Anda</h2>
             <p className="mt-1.5 text-center text-[13px] leading-relaxed text-stone-600">
-              Kabar aktivitas lelang, kebutuhan terpenuhi, informasi baru, dan ucapan Infaq Dana yang ditampilkan publik dapat muncul di layar HP Anda.
+              Kabar aktivitas lelang, kebutuhan terpenuhi, informasi baru, dan ucapan Infaq Dana yang ditampilkan publik dapat muncul di browser atau PWA Anda.
             </p>
             <div className="mt-3.5 space-y-2.5 rounded-[22px] bg-gradient-to-b from-emerald-800 to-emerald-950 p-3.5">
               <NotificationPreview />
@@ -299,7 +299,7 @@ export function PwaOnboarding() {
 
             {status === "unsupported" && (
               <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] font-semibold leading-relaxed text-amber-800">
-                Browser ini belum mendukung notifikasi. Buka lewat Chrome terbaru di Android, lalu coba lagi.
+                Browser ini belum mendukung Web Push. Coba browser modern yang mendukung notifikasi, lalu izinkan situs ini.
               </p>
             )}
             {status === "denied" && (

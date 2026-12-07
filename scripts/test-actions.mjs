@@ -2745,7 +2745,153 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("jam tenang lintas tengah malam dan menghormati batas akhir", AudioPrefs.isCigatasQuietTime(defaultAudioPreferences, new Date(2026, 0, 1, 22, 0)) && AudioPrefs.isCigatasQuietTime(defaultAudioPreferences, new Date(2026, 0, 2, 5, 59)) && !AudioPrefs.isCigatasQuietTime(defaultAudioPreferences, new Date(2026, 0, 2, 6, 0)));
   check("ID voice dibatasi ke klip resmi", Audio.isCigatasVoiceId("fulfilled") && Audio.isCigatasVoiceId("important-announcement") && !Audio.isCigatasVoiceId("nama-peserta"));
 
-  // --- Format waktu persis seperti contoh layar Android ---
+  // --- Jalur Web Push identik untuk tab web dan jendela PWA ---
+  {
+    const PC = await import("../src/lib/push-client.ts");
+    const globalNames = ["window", "navigator", "Notification", "fetch", "caches"];
+    const originalGlobals = new Map(globalNames.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    const setGlobal = (name, value) => Object.defineProperty(globalThis, name, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value,
+    });
+    try {
+      for (const mode of ["web", "pwa"]) {
+        let permission = "default";
+        let localSubscription = null;
+        let allowServerSave = true;
+        let registrationCount = 0;
+        let subscriptionOptions = null;
+        let savedSubscription = null;
+        let unsubscribed = 0;
+        const endpoint = `https://push.example.com/${mode}`;
+        const subscription = {
+          endpoint,
+          toJSON: () => ({ endpoint, keys: { p256dh: "PUBKEY", auth: "AUTHKEY" } }),
+          unsubscribe: async () => {
+            localSubscription = null;
+            unsubscribed++;
+            return true;
+          },
+        };
+        const activeRegistration = {
+          scope: "https://cigatas.test/",
+          active: { state: "activated" },
+          pushManager: {
+            getSubscription: async () => localSubscription,
+            subscribe: async (options) => {
+              subscriptionOptions = options;
+              localSubscription = subscription;
+              return subscription;
+            },
+          },
+        };
+        const unreadyRegistration = {
+          scope: activeRegistration.scope,
+          active: null,
+          pushManager: {
+            getSubscription: async () => { throw new Error("registration yang belum aktif tidak boleh dipakai"); },
+          },
+        };
+        const notificationApi = {
+          get permission() { return permission; },
+          requestPermission: async () => { permission = "granted"; return permission; },
+        };
+        setGlobal("window", {
+          isSecureContext: true,
+          PushManager: function PushManager() {},
+          Notification: notificationApi,
+          matchMedia: (query) => ({ matches: mode === "pwa" && query === "(display-mode: standalone)" }),
+        });
+        setGlobal("Notification", notificationApi);
+        setGlobal("navigator", {
+          serviceWorker: {
+            register: async (script, options) => {
+              registrationCount++;
+              check(`service worker root terdaftar di ${mode}`, script === "/sw.js" && options.scope === "/");
+              return unreadyRegistration;
+            },
+            ready: Promise.resolve(activeRegistration),
+            getRegistration: async () => activeRegistration,
+          },
+        });
+        setGlobal("caches", { open: async () => ({ put: async () => {} }) });
+        setGlobal("fetch", async (url, options = {}) => {
+          if (url === "/api/push/vapid") return { ok: true, json: async () => ({ publicKey: "AQAB" }) };
+          if (url === "/api/push/subscribe") {
+            savedSubscription = JSON.parse(options.body).subscription;
+            return allowServerSave
+              ? { ok: true, json: async () => ({ ok: true }) }
+              : { ok: false, json: async () => ({ error: "server tidak tersedia" }) };
+          }
+          if (url === "/api/push/unsubscribe") return { ok: true, json: async () => ({ ok: true }) };
+          throw new Error(`URL uji tidak dikenal: ${url}`);
+        });
+
+        check(`Web Push didukung pada konteks ${mode}`, PC.pushSupported());
+        const initialStatus = await PC.readPushStatus();
+        check(`status notifikasi nonaktif terbaca di ${mode}`, initialStatus.status === "off");
+        const enabled = await PC.enablePush(`Pengguna ${mode}`);
+        check(`langganan push aktif di ${mode}`, enabled.ok && enabled.endpoint === endpoint && permission === "granted");
+        check(`subscribe memakai registration aktif di ${mode}`, !!activeRegistration.active && !!subscriptionOptions && subscriptionOptions.userVisibleOnly === true);
+        check(`langganan ${mode} disimpan ke server`, savedSubscription?.endpoint === endpoint && savedSubscription?.keys?.p256dh === "PUBKEY");
+        check(`status aktif terbaca kembali di ${mode}`, (await PC.readPushStatus()).status === "on");
+        check(`registration siap dipakai di ${mode}`, registrationCount >= 3);
+
+        await PC.disablePush();
+        allowServerSave = false;
+        const failedEnable = await PC.enablePush(`Pengguna ${mode}`);
+        check(`gagal simpan di ${mode} membersihkan subscription lokal baru`, !failedEnable.ok && localSubscription === null && unsubscribed === 2);
+      }
+    } finally {
+      for (const [name, descriptor] of [...originalGlobals].reverse()) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete globalThis[name];
+      }
+    }
+  }
+
+  // Service Worker menampilkan push baik halaman browser/PWA terbuka maupun tertutup.
+  {
+    const fs = await import("node:fs");
+    const vm = await import("node:vm");
+    const workerSource = fs.readFileSync("public/sw.js", "utf8");
+    for (const surface of ["web", "pwa", "tertutup"]) {
+      const handlers = new Map();
+      const shown = [];
+      const messages = [];
+      const openClients = surface === "tertutup" ? [] : [{ postMessage: (message) => messages.push(message) }];
+      const workerSelf = {
+        addEventListener: (type, callback) => handlers.set(type, callback),
+        skipWaiting: async () => {},
+        clients: { matchAll: async () => openClients, openWindow: async () => {} },
+        registration: {
+          showNotification: async (title, options) => { shown.push({ title, options }); },
+          pushManager: { getSubscription: async () => null, subscribe: async () => null },
+        },
+        location: { origin: "https://cigatas.test" },
+      };
+      vm.runInNewContext(workerSource, {
+        self: workerSelf,
+        URL,
+        Date,
+        atob,
+        fetch: async () => { throw new Error("fetch tidak diharapkan pada push biasa"); },
+        caches: { open: async () => ({ match: async () => null }) },
+      });
+      let pushWork;
+      handlers.get("push")({
+        data: { json: () => ({ title: `Kabar ${surface}`, body: "Uji notifikasi", type: "info" }) },
+        waitUntil: (work) => { pushWork = work; },
+      });
+      await pushWork;
+      check(`service worker menampilkan push di ${surface}`, shown.length === 1 && shown[0].title === `Kabar ${surface}`);
+      check(`push ${surface} dikirim ke halaman aktif bila terbuka`, surface === "tertutup" ? messages.length === 0 : messages[0]?.type === "cigatas:push");
+    }
+  }
+
+  // --- Format waktu persis seperti contoh notifikasi lintas platform ---
   const contoh = new Date("2026-12-05T12:20:02Z"); // 19:20:02 WIB
   check("jam WIB memakai titik dua + detik", ET.formatWIBClock(contoh) === "19:20:02");
   check("jam pendek tanpa detik", ET.formatWIBClock(contoh, false) === "19:20");
@@ -2881,7 +3027,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("penyimpan suara push tidak membawa nama pada klip", sw.includes("validVoiceId(data.voiceId) ? data.voiceId : null") && audioIdentity.includes("isCigatasVoiceId"));
   check("bridge audio terpasang dan memakai pref lokal", layout.includes("<NotificationAudioBridge />") && audioBridge.includes("navigator.serviceWorker?.addEventListener(\"message\"") && audioPreferences.includes("localStorage.setItem"));
   check("identitas audio memakai penyelenggara dan slogan resmi", audioGuide.includes("Korwil Cigatas") && audioGuide.includes("Majelis Pusat QurrotulAin") && audioGuide.includes("Satu Kepedulian, Banyak Kebaikan"));
-  check("PWA menjelaskan batas suara saat tertutup", audioGuide.includes("bunyi push mengikuti kanal Android/browser") && audioGuide.includes("tidak menjanjikan chime atau voice khusus dapat berbunyi di latar belakang"));
+  check("PWA menjelaskan batas suara saat tertutup", audioGuide.includes("bunyi push mengikuti kanal browser/sistem") && audioGuide.includes("tidak menjanjikan chime atau voice khusus dapat berbunyi di latar belakang"));
   const voiceFilesPresent = Object.values(Audio.CIGATAS_VOICE_CLIPS).every((clip) => fs.existsSync(`public${clip.src}`) && fs.existsSync(`public${clip.sequenceSrc}`));
   check("semua voice MP3 dan urutan chime-plus-voice tersedia", voiceFilesPresent);
   check("master WAV dan chime distribusi tersedia", fs.existsSync("assets/audio/cigatas/masters/signature-chime.wav") && Object.keys(Audio.CIGATAS_VOICE_CLIPS).every((id) => fs.existsSync(`assets/audio/cigatas/masters/voice-${id}.wav`)) && fs.statSync("public/audio/cigatas/signature-chime.mp3").size > 1000);
@@ -2926,10 +3072,10 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("panel notifikasi diringkas saat pertama dibuka", notificationSettings.includes('<SettingsDisclosure') && notificationSettings.includes('title="Notifikasi"'));
   check("pengaturan menyebut kategori kabar secara ringkas", ["Kabar lelang", "Pengingat acara", "Info panitia", "Infaq Dana publik", "Pengajian rutin"].every((label) => notificationSettings.includes(label)));
   check("switch semua notifikasi tetap aksesibel", notificationSettings.includes('role="switch"') && notificationSettings.includes("aria-checked={on}"));
-  check("pengaturan senyap push, chime, voice, dan jam tenang terpisah", notificationSettings.includes('aria-label="Aktifkan bunyi push dari kanal Android atau browser"') && notificationSettings.includes('aria-label="Aktifkan bunyi khas Cigatas di dalam aplikasi"') && notificationSettings.includes('aria-label="Aktifkan voice untuk kabar penting di dalam aplikasi"') && notificationSettings.includes('aria-label="Aktifkan jam tenang"'));
+  check("pengaturan senyap push, chime, voice, dan jam tenang terpisah", notificationSettings.includes('aria-label="Aktifkan bunyi push dari kanal browser atau perangkat"') && notificationSettings.includes('aria-label="Aktifkan bunyi khas Cigatas di dalam aplikasi"') && notificationSettings.includes('aria-label="Aktifkan voice untuk kabar penting di dalam aplikasi"') && notificationSettings.includes('aria-label="Aktifkan jam tenang"'));
   check("pengaturan menyediakan rentang jam tenang yang dapat diedit", notificationSettings.includes('aria-label="Mulai jam tenang"') && notificationSettings.includes('aria-label="Selesai jam tenang"') && notificationSettings.includes("22.00–06.00"));
   check("pengaturan menyediakan pratinjau bunyi dan sapaan", notificationSettings.includes("Coba chime") && notificationSettings.includes("Coba sapaan voice"));
-  check("setelan menjelaskan suara push dikendalikan perangkat", notificationSettings.includes("Bunyi push mengikuti kanal Android/browser"));
+  check("pengaturan menjelaskan Web Push di browser dan PWA", notificationSettings.includes("tab browser dan PWA terpasang") && notificationSettings.includes("aplikasi tambahan tidak diperlukan"));
   check("data pribadi menekankan penyimpanan lokal", memberSet.includes("Disimpan di HP ini") && memberSet.includes("tidak tampil di halaman publik"));
   check("dokumentasi notifikasi tersedia", rd("docs/NOTIFIKASI-PWA.md").includes("Pengajuan item baru  |   ya    |  tidak") && rd("docs/NOTIFIKASI-PWA.md").includes("IDENTITAS-AUDIO-CIGATAS.md"));
 

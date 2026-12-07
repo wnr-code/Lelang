@@ -131,7 +131,7 @@ self.addEventListener("push", (event) => {
     for (const client of clients) client.postMessage(audioMessage);
   };
   // Push notifications are still shown by the service worker when no page is open.
-  // Android/browser owns the actual sound; `silent` only offers a supported mute setting.
+  // Browser/OS owns the actual sound; `silent` only offers a supported mute setting.
   event.waitUntil((async () => {
     const preferences = await getAudioPreferences();
     if (!preferences.pushSound || (isQuietTime(preferences) && !urgent)) options.silent = true;
