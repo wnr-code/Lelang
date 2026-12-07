@@ -35,7 +35,25 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 16;
+const SCHEMA_VERSION = 17;
+
+function eventsDDL(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    event_date TEXT,
+    event_time TEXT,
+    end_date TEXT,
+    auto_thanks INTEGER NOT NULL DEFAULT 1 CHECK (auto_thanks IN (0,1)),
+    location TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','completed','archived','cancelled')),
+    cover_image TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    completed_at TEXT
+  );`;
+}
 
 function submissionsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -157,6 +175,9 @@ function rebuild(db: DatabaseSync, table: string, ddl: (n: string) => string, ma
 function upgrade(db: DatabaseSync) {
   const v = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   if (v >= SCHEMA_VERSION) return;
+  addColumn(db, "events", "end_date", "TEXT");
+  addColumn(db, "events", "auto_thanks", "INTEGER NOT NULL DEFAULT 1 CHECK (auto_thanks IN (0,1))");
+  rebuild(db, "events", eventsDDL, "'cancelled'");
   addColumn(db, "announcements", "image_path", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "events", "event_time", "TEXT");
   addColumn(db, "items", "kind", "TEXT NOT NULL DEFAULT 'barang'");
@@ -380,19 +401,7 @@ function createIntegrityTriggers(db: DatabaseSync) {
 
 function migrate(db: DatabaseSync) {
   db.exec(`
-  CREATE TABLE IF NOT EXISTS events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slug TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    event_date TEXT,
-    event_time TEXT,
-    location TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','completed','archived')),
-    cover_image TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    completed_at TEXT
-  );
+  ${eventsDDL("events")}
 
   CREATE TABLE IF NOT EXISTS items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -480,6 +489,38 @@ function migrate(db: DatabaseSync) {
     sent_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (event_id, endpoint)
   );
+
+  CREATE TABLE IF NOT EXISTS event_thank_jobs (
+    event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+    scheduled_for TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','disabled')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    sent_count INTEGER NOT NULL DEFAULT 0,
+    failed_count INTEGER NOT NULL DEFAULT 0,
+    last_attempt_at TEXT,
+    completed_at TEXT,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS event_thank_deliveries (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sending','sent','gone')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_attempt_at TEXT,
+    lease_until TEXT,
+    sent_at TEXT,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (event_id, endpoint)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_event_thank_deliveries_retry
+    ON event_thank_deliveries (event_id, status, next_attempt_at);
 
   CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,

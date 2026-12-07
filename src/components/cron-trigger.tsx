@@ -15,11 +15,10 @@ export function CronTrigger() {
       const res = await fetch("/api/cron/reminders", { method: "POST" });
       const data = await res.json();
       if (res.ok) {
-        setMsg(
-          data.sent > 0
-            ? `Terkirim ${data.sent} pengingat untuk: ${data.events.join(", ")}.`
-            : "Belum ada acara dalam jendela pengingat (4 jam sebelum mulai), atau semua langganan sudah dikirimi."
-        );
+        const messages = [];
+        if (data.sent > 0) messages.push(`Terkirim ${data.sent} pengingat untuk: ${data.events.join(", ")}.`);
+        if (data.thanks?.sent > 0) messages.push(`Terkirim ${data.thanks.sent} ucapan terima kasih untuk: ${data.thanks.events.join(", ")}.`);
+        setMsg(messages.join(" ") || "Belum ada notifikasi jatuh tempo, atau semua langganan sudah menerima notifikasi.");
       } else {
         setMsg(data.error || "Gagal mengirim pengingat.");
       }

@@ -1,8 +1,8 @@
 // Langganan push, RSVP (Hadir/Tidak), dan pengingat otomatis 4 jam sebelum acara.
 // Dua jalur: Supabase (produksi) & SQLite (preview lokal).
 import { isSupabaseConfigured, getSupabase, loadSqliteDb, throwIfError, TABLES } from "./supabase";
-import { getActiveEvents } from "./queries";
-import { eventStartsAt, reminderAt, formatEventTime, REMINDER_HOURS } from "./event-time";
+import { getActiveEvents, getAllEvents } from "./queries";
+import { eventStartsAt, eventThanksAt, reminderAt, formatEventTime, REMINDER_HOURS } from "./event-time";
 import type { CigatasVoiceId } from "./cigatas-audio";
 import { generateVapidKeys, sendWebPush, type VapidKeys, type PushSubscriptionData } from "./webpush";
 
@@ -30,7 +30,7 @@ export interface RsvpRow {
 }
 
 export interface ReminderPayload {
-  type: "reminder" | "test" | "info";
+  type: "reminder" | "test" | "info" | "thanks";
   title: string;
   body: string;
   url: string;
@@ -44,6 +44,32 @@ export interface ReminderPayload {
   /** Hanya kabar yang benar-benar mendesak boleh melewati jam tenang. */
   urgent?: boolean;
 }
+
+export const EVENT_THANKS_TITLE = "🤲 Jazakumullahu Khairan!";
+export const EVENT_THANKS_BODY = `Alhamdulillah, rangkaian acara telah terlaksana. Keluarga Besar Cigatas mengucapkan terima kasih kepada seluruh donatur, peserta Amal Lelang Kebaikan, dan semua pihak yang telah berpartisipasi melalui barang, dana, maupun tenaga.
+
+Semoga setiap kebaikan menjadi amal jariyah, dilipatgandakan pahalanya, serta membawa keberkahan bagi kita semua.
+
+Jazakumullahu Khairan Katsiran.`;
+
+/** Payload tetap generik: tidak pernah memuat nominal atau identitas donor. */
+export function buildEventThanksPayload(event: { id: number; slug: string }): ReminderPayload {
+  return {
+    type: "thanks",
+    title: EVENT_THANKS_TITLE,
+    body: EVENT_THANKS_BODY,
+    url: `/kegiatan/${event.slug}`,
+    image: "/images/hero-mosque.webp",
+    tag: `event-thanks-${event.id}`,
+    eventId: event.id,
+    askRsvp: false,
+    voiceId: "thanks",
+  };
+}
+
+const EVENT_THANK_RETRY_MS = 15 * 60_000;
+const EVENT_THANK_LEASE_MS = 2 * 60_000;
+const EVENT_THANK_BATCH_SIZE = 8;
 
 const VAPID_SUBJECT = "mailto:panitia@lelang.cgs.my.id";
 
@@ -280,6 +306,273 @@ export async function sendDueReminders(now = new Date()): Promise<{ checked: num
     }
   }
   return { checked: events.length, sent, failed, events: touched };
+}
+
+type EventThankJobRow = {
+  event_id: number;
+  scheduled_for: string | null;
+  status: "pending" | "sent" | "disabled";
+  attempts: number;
+};
+
+type EventThankDeliveryRow = {
+  event_id: number;
+  endpoint: string;
+  status: "pending" | "sending" | "sent" | "gone";
+  attempts: number;
+  next_attempt_at: string;
+  lease_until: string | null;
+};
+
+async function ensureEventThankJob(eventId: number, scheduledFor: Date, now: Date): Promise<EventThankJobRow> {
+  const dueAt = scheduledFor.toISOString();
+  const nowIso = now.toISOString();
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { error: insertError } = await sb.from(TABLES.event_thank_jobs).upsert(
+      { event_id: eventId, scheduled_for: dueAt, status: "pending" },
+      { onConflict: "event_id", ignoreDuplicates: true }
+    );
+    throwIfError(insertError, "ensureEventThankJob(insert)");
+    const { data, error } = await sb.from(TABLES.event_thank_jobs).select("event_id,scheduled_for,status,attempts").eq("event_id", eventId).maybeSingle();
+    throwIfError(error, "ensureEventThankJob(read)");
+    if (!data) throw new Error("Riwayat ucapan terima kasih tidak dapat dibuat.");
+    if (data.status !== "sent") {
+      const { error: updateError } = await sb.from(TABLES.event_thank_jobs)
+        .update({ scheduled_for: dueAt, status: "pending", updated_at: nowIso })
+        .eq("event_id", eventId)
+        .neq("status", "sent");
+      throwIfError(updateError, "ensureEventThankJob(update)");
+      return { event_id: eventId, scheduled_for: dueAt, status: "pending", attempts: Number(data.attempts ?? 0) };
+    }
+    return { event_id: eventId, scheduled_for: data.scheduled_for == null ? null : String(data.scheduled_for), status: "sent", attempts: Number(data.attempts ?? 0) };
+  }
+
+  const { getDb } = await loadSqliteDb();
+  const db = getDb();
+  db.prepare("INSERT OR IGNORE INTO event_thank_jobs (event_id,scheduled_for,status) VALUES (?,?,'pending')").run(eventId, dueAt);
+  const row = db.prepare("SELECT event_id,scheduled_for,status,attempts FROM event_thank_jobs WHERE event_id=?").get(eventId) as EventThankJobRow | undefined;
+  if (!row) throw new Error("Riwayat ucapan terima kasih tidak dapat dibuat.");
+  if (row.status !== "sent") {
+    db.prepare("UPDATE event_thank_jobs SET scheduled_for=?, status='pending', updated_at=? WHERE event_id=? AND status!='sent'")
+      .run(dueAt, nowIso, eventId);
+    return { ...row, scheduled_for: dueAt, status: "pending" };
+  }
+  return row;
+}
+
+async function recordEventThankAttempt(job: EventThankJobRow, scheduledFor: Date, now: Date): Promise<void> {
+  const nowIso = now.toISOString();
+  const dueAt = scheduledFor.toISOString();
+  if (isSupabaseConfigured()) {
+    const { error } = await getSupabase().from(TABLES.event_thank_jobs)
+      .update({ scheduled_for: dueAt, status: "pending", attempts: job.attempts + 1, last_attempt_at: nowIso, last_error: "", updated_at: nowIso })
+      .eq("event_id", job.event_id)
+      .eq("status", "pending");
+    throwIfError(error, "recordEventThankAttempt");
+    return;
+  }
+  const { getDb } = await loadSqliteDb();
+  getDb().prepare("UPDATE event_thank_jobs SET scheduled_for=?, status='pending', attempts=attempts+1, last_attempt_at=?, last_error='', updated_at=? WHERE event_id=? AND status='pending'")
+    .run(dueAt, nowIso, nowIso, job.event_id);
+}
+
+async function seedEventThankDeliveries(eventId: number, subscriptions: PushSubRow[], now: Date): Promise<void> {
+  if (subscriptions.length === 0) return;
+  const nowIso = now.toISOString();
+  if (isSupabaseConfigured()) {
+    const rows = subscriptions.map((sub) => ({ event_id: eventId, endpoint: sub.endpoint, status: "pending", next_attempt_at: nowIso }));
+    const { error } = await getSupabase().from(TABLES.event_thank_deliveries)
+      .upsert(rows, { onConflict: "event_id,endpoint", ignoreDuplicates: true });
+    throwIfError(error, "seedEventThankDeliveries");
+    return;
+  }
+  const { getDb } = await loadSqliteDb();
+  const insert = getDb().prepare("INSERT OR IGNORE INTO event_thank_deliveries (event_id,endpoint,status,next_attempt_at) VALUES (?,?,'pending',?)");
+  for (const sub of subscriptions) insert.run(eventId, sub.endpoint, nowIso);
+}
+
+async function claimableEventThankDeliveries(eventId: number, now: Date): Promise<EventThankDeliveryRow[]> {
+  const nowIso = now.toISOString();
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const [pending, expired] = await Promise.all([
+      sb.from(TABLES.event_thank_deliveries).select("event_id,endpoint,status,attempts,next_attempt_at,lease_until")
+        .eq("event_id", eventId).eq("status", "pending").lte("next_attempt_at", nowIso),
+      sb.from(TABLES.event_thank_deliveries).select("event_id,endpoint,status,attempts,next_attempt_at,lease_until")
+        .eq("event_id", eventId).eq("status", "sending").lte("lease_until", nowIso),
+    ]);
+    throwIfError(pending.error, "claimableEventThankDeliveries(pending)");
+    throwIfError(expired.error, "claimableEventThankDeliveries(expired)");
+    return [...(pending.data ?? []), ...(expired.data ?? [])] as EventThankDeliveryRow[];
+  }
+  const { getDb } = await loadSqliteDb();
+  return getDb().prepare(
+    `SELECT event_id,endpoint,status,attempts,next_attempt_at,lease_until
+     FROM event_thank_deliveries
+     WHERE event_id=? AND (
+       (status='pending' AND next_attempt_at<=?) OR
+       (status='sending' AND lease_until IS NOT NULL AND lease_until<=?)
+     ) ORDER BY endpoint`
+  ).all(eventId, nowIso, nowIso) as unknown as EventThankDeliveryRow[];
+}
+
+/** Claim per event+endpoint dengan compare-and-set agar cron bertumpuk tidak mengirim ganda. */
+async function claimEventThankDelivery(delivery: EventThankDeliveryRow, now: Date): Promise<boolean> {
+  const nowIso = now.toISOString();
+  const leaseUntil = new Date(now.getTime() + EVENT_THANK_LEASE_MS).toISOString();
+  if (isSupabaseConfigured()) {
+    let query = getSupabase().from(TABLES.event_thank_deliveries)
+      .update({ status: "sending", attempts: Number(delivery.attempts ?? 0) + 1, last_attempt_at: nowIso, lease_until: leaseUntil, updated_at: nowIso })
+      .eq("event_id", delivery.event_id)
+      .eq("endpoint", delivery.endpoint);
+    query = delivery.status === "pending"
+      ? query.eq("status", "pending").lte("next_attempt_at", nowIso)
+      : query.eq("status", "sending").lte("lease_until", nowIso);
+    const { data, error } = await query.select("event_id");
+    throwIfError(error, "claimEventThankDelivery");
+    return Boolean(data?.length);
+  }
+  const { getDb } = await loadSqliteDb();
+  const db = getDb();
+  const result = delivery.status === "pending"
+    ? db.prepare("UPDATE event_thank_deliveries SET status='sending', attempts=attempts+1, last_attempt_at=?, lease_until=?, updated_at=? WHERE event_id=? AND endpoint=? AND status='pending' AND next_attempt_at<=?")
+      .run(nowIso, leaseUntil, nowIso, delivery.event_id, delivery.endpoint, nowIso)
+    : db.prepare("UPDATE event_thank_deliveries SET status='sending', attempts=attempts+1, last_attempt_at=?, lease_until=?, updated_at=? WHERE event_id=? AND endpoint=? AND status='sending' AND lease_until<=?")
+      .run(nowIso, leaseUntil, nowIso, delivery.event_id, delivery.endpoint, nowIso);
+  return Number(result.changes) > 0;
+}
+
+async function finishEventThankDelivery(
+  eventId: number,
+  endpoint: string,
+  status: "pending" | "sent" | "gone",
+  now: Date,
+  error = "",
+): Promise<void> {
+  const nowIso = now.toISOString();
+  const nextAttemptAt = new Date(now.getTime() + EVENT_THANK_RETRY_MS).toISOString();
+  const patch = {
+    status,
+    lease_until: null,
+    last_error: error,
+    next_attempt_at: status === "pending" ? nextAttemptAt : nowIso,
+    sent_at: status === "sent" ? nowIso : null,
+    updated_at: nowIso,
+  };
+  if (isSupabaseConfigured()) {
+    const { error: updateError } = await getSupabase().from(TABLES.event_thank_deliveries)
+      .update(patch).eq("event_id", eventId).eq("endpoint", endpoint).eq("status", "sending");
+    throwIfError(updateError, "finishEventThankDelivery");
+    return;
+  }
+  const { getDb } = await loadSqliteDb();
+  getDb().prepare(
+    `UPDATE event_thank_deliveries SET status=?, lease_until=NULL, last_error=?,
+       next_attempt_at=?, sent_at=?, updated_at=?
+     WHERE event_id=? AND endpoint=? AND status='sending'`
+  ).run(status, error, status === "pending" ? nextAttemptAt : nowIso, status === "sent" ? nowIso : null, nowIso, eventId, endpoint);
+}
+
+async function refreshEventThankJob(eventId: number, now: Date): Promise<void> {
+  let states: Array<{ status: EventThankDeliveryRow["status"] }>;
+  if (isSupabaseConfigured()) {
+    const { data, error } = await getSupabase().from(TABLES.event_thank_deliveries).select("status").eq("event_id", eventId);
+    throwIfError(error, "refreshEventThankJob(read)");
+    states = (data ?? []) as Array<{ status: EventThankDeliveryRow["status"] }>;
+  } else {
+    const { getDb } = await loadSqliteDb();
+    states = getDb().prepare("SELECT status FROM event_thank_deliveries WHERE event_id=?").all(eventId) as unknown as Array<{ status: EventThankDeliveryRow["status"] }>;
+  }
+  const outstanding = states.some((row) => row.status === "pending" || row.status === "sending");
+  const sentCount = states.filter((row) => row.status === "sent").length;
+  const failedCount = states.filter((row) => row.status === "pending" || row.status === "gone").length;
+  const nowIso = now.toISOString();
+  const patch = {
+    status: outstanding ? "pending" : "sent",
+    sent_count: sentCount,
+    failed_count: failedCount,
+    completed_at: outstanding ? null : nowIso,
+    last_error: failedCount ? `${failedCount} langganan belum menerima ucapan.` : "",
+    updated_at: nowIso,
+  };
+  if (isSupabaseConfigured()) {
+    const { error } = await getSupabase().from(TABLES.event_thank_jobs).update(patch)
+      .eq("event_id", eventId).neq("status", "disabled");
+    throwIfError(error, "refreshEventThankJob(update)");
+    return;
+  }
+  const { getDb } = await loadSqliteDb();
+  getDb().prepare(
+    `UPDATE event_thank_jobs SET status=?, sent_count=?, failed_count=?, completed_at=?,
+       last_error=?, updated_at=? WHERE event_id=? AND status!='disabled'`
+  ).run(patch.status, sentCount, failedCount, patch.completed_at, patch.last_error, nowIso, eventId);
+}
+
+/**
+ * Kirim ucapan satu kali per acara dan endpoint pada tengah malam WIB setelah tanggal akhir.
+ * Kegagalan sementara dijadwalkan ulang 15 menit kemudian; catatan terkirim tidak diulang.
+ */
+export async function sendDueEventThanks(now = new Date()): Promise<{ checked: number; sent: number; failed: number; events: string[] }> {
+  const allEvents = await getAllEvents();
+  const candidates = allEvents.filter((event) =>
+    (event.status === "active" || event.status === "completed") && event.auto_thanks !== 0
+  );
+  let checked = 0;
+  let sent = 0;
+  let failed = 0;
+  const touched: string[] = [];
+  let subscriptions: PushSubRow[] | null = null;
+  let keys: VapidKeys | null = null;
+
+  for (const event of candidates) {
+    const scheduledFor = eventThanksAt(event);
+    if (!scheduledFor || now.getTime() < scheduledFor.getTime()) continue;
+    checked++;
+
+    const job = await ensureEventThankJob(event.id, scheduledFor, now);
+    if (job.status === "sent") continue;
+    await recordEventThankAttempt(job, scheduledFor, now);
+    touched.push(event.title);
+
+    subscriptions ??= await listSubscriptions();
+    if (subscriptions.length > 0) {
+      await seedEventThankDeliveries(event.id, subscriptions, now);
+      keys ??= await getVapidKeys();
+      const payload = buildEventThanksPayload(event);
+      const claimable = await claimableEventThankDeliveries(event.id, now);
+      for (let i = 0; i < claimable.length; i += EVENT_THANK_BATCH_SIZE) {
+        const batch = claimable.slice(i, i + EVENT_THANK_BATCH_SIZE);
+        const results = await Promise.all(batch.map(async (delivery) => {
+          if (!await claimEventThankDelivery(delivery, now)) return { sent: 0, failed: 0 };
+          const sub = subscriptions!.find((candidate) => candidate.endpoint === delivery.endpoint);
+          if (!sub) {
+            await finishEventThankDelivery(event.id, delivery.endpoint, "gone", now, "Langganan tidak lagi tersedia.");
+            return { sent: 0, failed: 0 };
+          }
+          const result = await sendWebPush({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, keys!);
+          if (result.gone) {
+            await removeSubscription(sub.endpoint).catch(() => {});
+            await finishEventThankDelivery(event.id, sub.endpoint, "gone", now, `HTTP ${result.status}`);
+            return { sent: 0, failed: 0 };
+          }
+          if (result.ok) {
+            await finishEventThankDelivery(event.id, sub.endpoint, "sent", now);
+            return { sent: 1, failed: 0 };
+          }
+          const error = result.status ? `HTTP ${result.status}` : "Push provider tidak dapat dijangkau.";
+          await finishEventThankDelivery(event.id, sub.endpoint, "pending", now, error);
+          return { sent: 0, failed: 1 };
+        }));
+        for (const result of results) {
+          sent += result.sent;
+          failed += result.failed;
+        }
+      }
+    }
+    await refreshEventThankJob(event.id, now);
+  }
+  return { checked, sent, failed, events: touched };
 }
 
 /**

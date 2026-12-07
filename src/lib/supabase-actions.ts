@@ -6,6 +6,7 @@ import { newTrackCode, newProposalCode, slugify } from "./auth";
 import { mapPhoto } from "./mappers";
 import { parseTargetQty as parseQty } from "./qty";
 import { wibToday } from "./infaq-dana";
+import { eventThanksAt } from "./event-time";
 import type { CashDonationMethod } from "./types";
 
 type Res = { ok: true; message?: string; code?: string; id?: number } | { ok: false; error: string };
@@ -68,8 +69,10 @@ export async function sbCreateEvent(p: {
   title: string;
   description: string;
   eventDate: string;
+  endDate: string;
   location: string;
   eventTime: string | null;
+  autoThanks: boolean;
 }): Promise<Res> {
   const sb = getSupabase();
   let slug = slugify(p.title);
@@ -86,8 +89,10 @@ export async function sbCreateEvent(p: {
       title: p.title,
       description: p.description,
       event_date: p.eventDate || null,
-      location: p.location,
       event_time: p.eventTime,
+      end_date: p.endDate || null,
+      auto_thanks: p.autoThanks,
+      location: p.location,
       status: "draft",
     })
     .select("id")
@@ -101,16 +106,40 @@ export async function sbUpdateEvent(p: {
   title: string;
   description: string;
   eventDate: string;
+  endDate: string;
   location: string;
   eventTime: string | null;
+  autoThanks: boolean;
+  resetReminders: boolean;
 }): Promise<Res> {
-  const { data, error } = await getSupabase()
+  const sb = getSupabase();
+  const { data, error } = await sb
     .from(TABLES.events)
-    .update({ title: p.title, description: p.description, event_date: p.eventDate || null, location: p.location, event_time: p.eventTime })
+    .update({
+      title: p.title,
+      description: p.description,
+      event_date: p.eventDate || null,
+      event_time: p.eventTime,
+      end_date: p.endDate || null,
+      auto_thanks: p.autoThanks,
+      location: p.location,
+    })
     .eq("id", p.id)
     .select("id");
   throwIfError(error, "updateEvent");
   if (!data || data.length === 0) return fail("Kegiatan sudah tidak ada. Muat ulang halaman.");
+
+  if (p.resetReminders) {
+    const { error: reminderError } = await sb.from(TABLES.push_reminders).delete().eq("event_id", p.id);
+    throwIfError(reminderError, "updateEvent(reset reminders)");
+  }
+  const scheduledFor = eventThanksAt({ event_date: p.eventDate || null, end_date: p.endDate || null })?.toISOString() ?? null;
+  const { error: jobError } = await sb
+    .from(TABLES.event_thank_jobs)
+    .update({ scheduled_for: scheduledFor, status: p.autoThanks ? "pending" : "disabled", updated_at: nowISO() })
+    .eq("event_id", p.id)
+    .neq("status", "sent");
+  throwIfError(jobError, "updateEvent(thank schedule)");
   return ok("Kegiatan diperbarui.");
 }
 

@@ -71,6 +71,8 @@ export const TABLES = {
   push_subscriptions: "push_subscriptions",
   event_rsvps: "event_rsvps",
   push_reminders: "push_reminders",
+  event_thank_jobs: "event_thank_jobs",
+  event_thank_deliveries: "event_thank_deliveries",
   app_settings: "app_settings",
   announcements: "announcements",
   item_proposals: "item_proposals",

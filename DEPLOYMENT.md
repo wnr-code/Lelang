@@ -173,6 +173,9 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 
 ## 8. Supabase (sudah siap)
 
+- Sebelum deploy otomatisasi ucapan acara, terapkan migrasi baru
+  `supabase/migrations/20261127_event_thanks.sql` pada proyek yang sudah ada.
+  Migrasi ini menambah tanggal akhir, status batal, flag auto-ucapan, dan tabel riwayat.
 - Migrasi fondasi `supabase/migrations/20261128_barang_tenaga_status.sql` sudah
   diterapkan ke proyek asli. Untuk proyek baru cukup jalankan `schema.sql` terbaru.
 - Migrasi atomik `supabase/migrations/20261206_audit_admin_atomic_rate_limit.sql` sudah
@@ -227,12 +230,18 @@ Liko Akbar 23 Des 2026 mulai **19:00** → pengingat otomatis **15:00** (4 jam s
 `POST https://lelang.appwnr.workers.dev/api/cron/reminders` tiap **15 menit** dengan header
 `x-cron-key` = `app_settings.cron_secret`. Route memvalidasi kunci (atau cookie panitia),
 lalu mengirim pengingat untuk acara yang masuk jendela `[mulai − 4 jam, mulai)`.
-Idempoten lewat tabel `push_reminders` (tidak kirim ganda). Panitia juga bisa memicu
-manual lewat tombol **Kirim Pengingat Sekarang** di `/panitia/notifikasi`.
+Idempoten lewat tabel `push_reminders` (tidak kirim ganda). Route yang sama juga
+memproses ucapan terima kasih pada pukul **00.00 WIB sehari setelah tanggal akhir**;
+status per acara dan per langganan tersimpan di `event_thank_jobs` dan
+`event_thank_deliveries`, dengan retry 15 menit saat pengiriman gagal. Acara arsip/batal
+serta acara yang ucapan otomatisnya dinonaktifkan tidak menerima ucapan push. Panitia
+juga bisa memicu pemeriksaan manual lewat tombol **Kirim Pengingat Sekarang** di
+`/panitia/notifikasi`.
 
 > Catatan: cron berjalan di sisi Supabase, jadi tidak perlu mengubah build command
-> Workers Builds maupun menambah `scheduled` handler di Worker. Selama route
-> `/api/cron/reminders` sudah ter-deploy, pengingat aktif otomatis.
+> Workers Builds maupun menambah `scheduled` handler atau cron baru di Worker. Sebelum
+> deploy kode, terapkan migrasi `supabase/migrations/20261127_event_thanks.sql`. Selama route
+> `/api/cron/reminders` sudah ter-deploy, pengingat dan ucapan yang jatuh tempo diproses otomatis.
 >
 > **Penting:** URL cron memakai domain `*.workers.dev` (bukan domain kustom
 > `lelang.cgs.my.id`) karena domain kustom dilindungi Cloudflare Bot Fight Mode /

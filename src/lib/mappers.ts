@@ -46,6 +46,8 @@ export function mapEvent(r: Raw): EventRow {
     description: String(r.description ?? ""),
     event_date: normDate(r.event_date),
     event_time: r.event_time == null || r.event_time === "" ? null : String(r.event_time).slice(0, 5),
+    end_date: normDate(r.end_date),
+    auto_thanks: r.auto_thanks === false || r.auto_thanks === 0 ? 0 : 1,
     location: String(r.location ?? ""),
     status: r.status as EventRow["status"],
     cover_image: r.cover_image == null ? null : String(r.cover_image),

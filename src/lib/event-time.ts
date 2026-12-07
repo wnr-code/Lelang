@@ -17,6 +17,21 @@ export function reminderAt(startsAt: Date): Date {
   return new Date(startsAt.getTime() - REMINDER_HOURS * 3600_000);
 }
 
+/** Tengah malam WIB sehari setelah tanggal akhir acara (atau tanggal mulai bila satu hari). */
+export function eventThanksAt(ev: Pick<EventRow, "event_date" | "end_date">): Date | null {
+  const date = ev.end_date || ev.event_date;
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const [year, month, day] = date.split("-").map(Number);
+  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    calendarDate.getUTCFullYear() !== year ||
+    calendarDate.getUTCMonth() !== month - 1 ||
+    calendarDate.getUTCDate() !== day
+  ) return null;
+  const endDayStart = new Date(`${date}T00:00:00${WIB_OFFSET}`);
+  return Number.isNaN(endDayStart.getTime()) ? null : new Date(endDayStart.getTime() + 86_400_000);
+}
+
 /**
  * Target pemenuhan kebutuhan: sepanjang hari H-2, sampai 23.59.59.999 WIB.
  *

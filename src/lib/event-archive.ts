@@ -8,7 +8,7 @@ import type { EventRow } from "./types";
 
 export type EventArchiveInfo = Pick<EventRow, "status" | "event_date">;
 
-export type ArchiveReason = "completed" | "archived" | "lewat";
+export type ArchiveReason = "completed" | "archived" | "cancelled" | "lewat";
 
 /** Hari ini dalam WIB, format "YYYY-MM-DD" — stabil terhadap zona waktu server. */
 export function wibToday(now: Date = new Date()): string {
@@ -24,6 +24,7 @@ export function wibToday(now: Date = new Date()): string {
 export function archiveReason(ev: EventArchiveInfo, now: Date = new Date()): ArchiveReason | null {
   if (ev.status === "completed") return "completed";
   if (ev.status === "archived") return "archived";
+  if (ev.status === "cancelled") return "cancelled";
   const date = String(ev.event_date ?? "").slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date < wibToday(now)) return "lewat";
   return null;
@@ -40,6 +41,8 @@ export function archiveReasonLabel(reason: ArchiveReason | null): string {
       return "Kegiatan selesai";
     case "archived":
       return "Diarsipkan panitia";
+    case "cancelled":
+      return "Kegiatan dibatalkan";
     case "lewat":
       return "Tanggal acara sudah lewat";
     default:

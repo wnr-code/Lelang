@@ -39,7 +39,7 @@ import type {
 
 type Raw = Record<string, unknown>;
 
-const STATUS_RANK: Record<string, number> = { active: 0, draft: 1, completed: 2, archived: 3 };
+const STATUS_RANK: Record<string, number> = { active: 0, draft: 1, completed: 2, cancelled: 3, archived: 4 };
 
 export async function sbGetActiveEvents(): Promise<EventRow[]> {
   const { data, error } = await getSupabase()

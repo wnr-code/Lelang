@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Globe, EyeOff, Archive, RotateCcw, Link2, ClipboardList } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Globe, EyeOff, Archive, RotateCcw, Link2, ClipboardList, Ban } from "lucide-react";
 import { createEventAction, updateEventAction, setEventStatusAction } from "@/lib/actions";
 import type { EventRow, ItemWithStatus } from "@/lib/types";
 import { formatEventTime } from "@/lib/event-time";
@@ -63,19 +63,28 @@ export function CreateEventForm() {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label">Tanggal</label>
+          <label className="label">Tanggal mulai</label>
           <input name="event_date" type="date" className="input" />
+        </div>
+        <div>
+          <label className="label">Tanggal akhir</label>
+          <input name="end_date" type="date" className="input" />
         </div>
         <div>
           <label className="label">Jam mulai (WIB)</label>
           <input name="event_time" type="time" defaultValue="19:00" className="input" />
         </div>
+        <div>
+          <label className="label">Lokasi</label>
+          <input name="location" maxLength={150} placeholder="mis. Balai Warga" className="input" />
+        </div>
       </div>
-      <div>
-        <label className="label">Lokasi</label>
-        <input name="location" maxLength={150} placeholder="mis. Balai Warga" className="input" />
-      </div>
-      <p className="text-[12px] leading-relaxed text-stone-400">Dipakai untuk hitung mundur & pengingat 4 jam sebelum acara.</p>
+      <p className="text-[12px] leading-relaxed text-stone-400">Tanggal akhir opsional; kosong berarti satu hari. Pengingat dikirim 4 jam sebelum mulai, ucapan terima kasih tengah malam WIB setelah tanggal akhir.</p>
+      <label className="flex items-start gap-2 text-xs font-semibold text-stone-600">
+        <input type="hidden" name="auto_thanks" value="off" />
+        <input type="checkbox" name="auto_thanks" value="on" defaultChecked className="mt-0.5 accent-emerald-700" />
+        <span>Kirim ucapan terima kasih otomatis setelah kegiatan</span>
+      </label>
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
       <button type="submit" disabled={pending} className="btn-primary w-full">{pending ? "Menyimpan..." : "Simpan sebagai Draft"}</button>
       <p className="text-[12px] text-stone-400">Draft belum terlihat publik. Aktifkan setelah kebutuhan siap.</p>
@@ -95,6 +104,7 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
     active: <span className="chip bg-emerald-100 text-emerald-800"><Globe className="h-3 w-3" /> Aktif</span>,
     completed: <span className="chip bg-sky-100 text-sky-800"><Archive className="h-3 w-3" /> Selesai</span>,
     archived: <span className="chip bg-stone-100 text-stone-600"><Archive className="h-3 w-3" /> Arsip</span>,
+    cancelled: <span className="chip bg-rose-100 text-rose-700"><Ban className="h-3 w-3" /> Dibatalkan</span>,
   }[event.status];
 
   return (
@@ -106,7 +116,7 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
               <h3 className="text-base font-extrabold text-ink">{event.title}</h3>
               {statusChip}
             </div>
-            <p className="mt-0.5 text-xs text-stone-400">{formatDate(event.event_date)}{formatEventTime(event.event_time) ? ` · ${formatEventTime(event.event_time)}` : ""}{event.location ? ` · ${event.location}` : ""}</p>
+            <p className="mt-0.5 text-xs text-stone-400">{formatDate(event.event_date)}{event.end_date && event.end_date !== event.event_date ? ` – ${formatDate(event.end_date)}` : ""}{formatEventTime(event.event_time) ? ` · ${formatEventTime(event.event_time)}` : ""}{event.location ? ` · ${event.location}` : ""}</p>
           </div>
           <button onClick={() => setExpanded(!expanded)} className="btn-ghost shrink-0 px-2 py-1" aria-label="Detail">
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -121,11 +131,20 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
             </button>
           )}
           {event.status === "active" && (
-            <button disabled={pending} onClick={() => run(() => setEventStatusAction(event.id, "completed"))} className="btn-secondary px-3 py-1.5 text-xs">
-              <Archive className="h-3.5 w-3.5" /> Tandai Selesai → Arsip
-            </button>
+            <>
+              <button disabled={pending} onClick={() => run(() => setEventStatusAction(event.id, "completed"))} className="btn-secondary px-3 py-1.5 text-xs">
+                <Archive className="h-3.5 w-3.5" /> Tandai Selesai → Arsip
+              </button>
+              <button
+                disabled={pending}
+                onClick={() => { if (window.confirm("Batalkan kegiatan ini? Pengingat dan ucapan otomatis tidak akan dikirim.")) run(() => setEventStatusAction(event.id, "cancelled")); }}
+                className="btn-danger px-3 py-1.5 text-xs"
+              >
+                <Ban className="h-3.5 w-3.5" /> Batalkan Acara
+              </button>
+            </>
           )}
-          {(event.status === "completed" || event.status === "archived") && (
+          {(event.status === "completed" || event.status === "archived" || event.status === "cancelled") && (
             <button disabled={pending} onClick={() => run(() => setEventStatusAction(event.id, "active"))} className="btn-ghost px-3 py-1.5 text-xs">
               <RotateCcw className="h-3.5 w-3.5" /> Aktifkan Lagi
             </button>
@@ -187,18 +206,27 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="label">Tanggal</label>
+              <label className="label">Tanggal mulai</label>
               <input name="event_date" type="date" defaultValue={event.event_date || ""} className="input" />
+            </div>
+            <div>
+              <label className="label">Tanggal akhir</label>
+              <input name="end_date" type="date" defaultValue={event.end_date || ""} className="input" />
             </div>
             <div>
               <label className="label">Jam mulai (WIB)</label>
               <input name="event_time" type="time" defaultValue={event.event_time || ""} className="input" />
             </div>
+            <div>
+              <label className="label">Lokasi</label>
+              <input name="location" defaultValue={event.location} maxLength={150} className="input" />
+            </div>
           </div>
-          <div>
-            <label className="label">Lokasi</label>
-            <input name="location" defaultValue={event.location} maxLength={150} className="input" />
-          </div>
+          <label className="flex items-start gap-2 text-xs font-semibold text-stone-600">
+            <input type="hidden" name="auto_thanks" value="off" />
+            <input type="checkbox" name="auto_thanks" value="on" defaultChecked={event.auto_thanks !== 0} className="mt-0.5 accent-emerald-700" />
+            <span>Kirim ucapan terima kasih otomatis setelah kegiatan</span>
+          </label>
           <div className="flex gap-2">
             <button type="submit" disabled={pending} className="btn-primary px-4 py-2 text-xs"><Check className="h-3.5 w-3.5" /> Simpan</button>
             <button type="button" onClick={() => setEditing(false)} className="btn-ghost px-4 py-2 text-xs">Batal</button>
