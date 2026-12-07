@@ -10,6 +10,8 @@
     "icons": "node scripts/generate-icons.mjs",
     "db:reset": "node scripts/reset-db.mjs",
     "test": "node --experimental-strip-types --import ./scripts/test-hooks.mjs scripts/test-actions.mjs",
+    "tutorial:slides": "node scripts/generate-tutorial-slides.mjs",
+    "tutorial:video": "node scripts/build-tutorial-video.mjs",
     "cf:build": "opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",

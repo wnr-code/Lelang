@@ -132,7 +132,7 @@ export default async function LelangPage() {
                     Panitia sedang menyiapkan kegiatan berikutnya. Sambil menunggu, kenali dulu cara ikut Lelang Kebaikan.
                   </p>
                   <Link
-                    href="/tentang"
+                    href="/tutorial"
                     className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 hover:text-emerald-900"
                   >
                     Kenali cara ikut lelang <ArrowRight className="h-3.5 w-3.5" />
@@ -276,7 +276,7 @@ export default async function LelangPage() {
                 Lelang Kebaikan mengajak kita berbagi barang dan tenaga, bersama-sama sesuai kemampuan.
               </p>
               <Link
-                href="/tentang"
+                href="/tutorial"
                 className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 transition hover:text-emerald-900"
               >
                 Kenali cara ikut lelang <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

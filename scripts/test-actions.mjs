@@ -3689,7 +3689,7 @@ console.log("== Bahasa publik ringkas & ikon informasi ==");
   const fs = await import("node:fs");
   const rd = (f) => fs.readFileSync(f, "utf8");
   const info = rd("src/components/info-hint.tsx");
-  check("ikon tanda seru dapat diklik", info.includes("CircleAlert") && info.includes("onClick={() => setOpen(true)}") && info.includes("aria-haspopup=\"dialog\""));
+  check("ikon info dan bantuan dapat diklik", info.includes("CircleHelp") && info.includes("<Info className=") && !info.includes("CircleAlert") && info.includes("onClick={() => setOpen(true)}") && info.includes("aria-haspopup=\"dialog\""));
   check("penjelasan muncul dari bawah", info.includes("BottomSheet") && info.includes("aria-expanded={open}"));
 
   const tentang = rd("src/app/tentang/page.tsx");
@@ -3698,7 +3698,7 @@ console.log("== Bahasa publik ringkas & ikon informasi ==");
   const kegiatan = rd("src/app/kegiatan/[slug]/page.tsx");
   const rekap = rd("src/app/rekap/[slug]/page.tsx");
   check("halaman publik memakai ikon informasi", [tentang, pub, home, kegiatan, rekap].every((x) => x.includes("InfoHint")));
-  check("FAQ publik ringkas berbasis tanda seru", tentang.includes('variant="row"') && tentang.includes("Pertanyaan Umum"));
+  check("FAQ publik ringkas memakai ikon bantuan", tentang.includes('variant="row"') && tentang.includes("Pertanyaan Umum") && info.includes("CircleHelp"));
 
   const bahasaPublik = [
     tentang,
@@ -3740,6 +3740,21 @@ console.log("== Navigasi daftar lelang ==");
   check("progres kebutuhan punya nilai aksesibel", list.includes('role="progressbar"') && list.includes("aria-valuenow={summary.fulfilled}"));
   check("setiap kartu daftar membuka detail acara yang sesuai", list.includes('href={`/kegiatan/${event.slug}`}'));
   check("detail acara kembali ke daftar lelang", detail.includes('href="/lelang"') && detail.includes("Kembali ke daftar lelang"));
+}
+
+console.log("== Tutorial publik anggota ==");
+{
+  const fs = await import("node:fs");
+  const rd = (f) => fs.readFileSync(f, "utf8");
+  const tutorial = rd("src/app/tutorial/page.tsx");
+  check("tutorial memakai contoh kegiatan dan kebutuhan aktif", tutorial.includes("getActiveEvents") && tutorial.includes("getItemsWithStatus") && tutorial.includes("exampleItem"));
+  check("tutorial hanya mengarahkan fitur publik, bukan menu panitia", tutorial.includes("Bukan panduan panitia atau bendahara") && !tutorial.includes('href="/panitia'));
+  check("tutorial mencakup kirim bantuan, usulan, resi, dan pelacakan", ["Ikut Lelang", "Usulkan kebutuhan", "Lacak", "kode CGT"].every((term) => tutorial.includes(term)));
+  check("video tutorial memiliki narasi, caption, dan transcript", tutorial.includes("panduan-lelang-kebaikan.mp4") && tutorial.includes("panduan-lelang-id.vtt") && tutorial.includes("tutorial-pengguna-id.mp3") && tutorial.includes("VIDEO_TRANSCRIPT"));
+  check("aset video dan suara tersedia", fs.statSync("public/videos/panduan-lelang-kebaikan.mp4").size > 100_000 && fs.statSync("public/audio/tutorial-pengguna-id.mp3").size > 10_000);
+  const slideFiles = ["step-01-beranda.webp", "step-02-menu-lelang.webp", "step-03-kegiatan.webp", "step-04-kebutuhan.webp", "step-05-formulir.webp", "step-06-kode-lacak.webp", "step-07-pantau.webp", "step-08-fitur-lain.webp"];
+  check("ilustrasi delapan langkah tersedia", slideFiles.every((file) => fs.existsSync(`public/images/tutorial/${file}`)));
+  check("tautan tutorial mudah ditemukan", rd("src/components/public-header.tsx").includes('href="/tutorial"') && rd("src/app/page.tsx").includes('href="/tutorial"') && rd("src/components/member-settings.tsx").includes('href: "/tutorial"'));
 }
 
 console.log("== Logout ==");
