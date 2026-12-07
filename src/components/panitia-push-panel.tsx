@@ -110,9 +110,12 @@ export function PanitiaPushPanel({
           </p>
         )}
         {on && (
-          <button onClick={test} disabled={busy} className="btn-secondary mt-3 px-4 py-2 text-[13px]">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Kirim Notifikasi Uji
-          </button>
+          <>
+            <button onClick={test} disabled={busy} className="btn-secondary mt-3 px-4 py-2 text-[13px]">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Kirim Notifikasi Uji
+            </button>
+            <p className="mt-1 text-[10px] leading-relaxed text-stone-400">Uji dibatasi 10 kali per jam dari alamat IP/jaringan yang sama.</p>
+          </>
         )}
         {msg && <p className="mt-3 text-[13px] font-semibold leading-relaxed text-emerald-700">{msg}</p>}
 

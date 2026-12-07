@@ -620,6 +620,10 @@ console.log("== Rekap publik: unduh PDF tanpa login ==");
   const blocked = await RL.checkPublicDownload("uji-rekap-pdf", 2);
   check("rate limit unduhan mengizinkan tepat dua pemanggilan", lim1.ok === true && lim2.ok === true);
   check("rate limit unduhan memblokir setelah batas", blocked.ok === false);
+  const pushTestBurst = await Promise.all(
+    Array.from({ length: 11 }, () => RL.checkPublicDownload("uji-push-test-limit", 10)),
+  );
+  check("uji push mengizinkan 10 percobaan per jam per IP", pushTestBurst.filter((result) => result.ok).length === 10);
 
   const concurrent = await Promise.all(
     Array.from({ length: 12 }, () => RL.checkPublicDownload("uji-rekap-pdf-race", 2)),
@@ -1358,7 +1362,9 @@ console.log("== Audit menyeluruh: parser, id hantu, FK, dan logika status ==");
   check("sbDecideProposal menarik item bila kalah race", sbAct.includes("batalkan item ganda"));
   check("Supabase delete pakai select id (deteksi 0 baris)", (sbAct.match(/\.delete\(\)\.eq\("id", [^)]*\)\.select\("id"\)/g) || []).length >= 3);
   check("node:sqlite tidak dimuat sebelum cabang Supabase", !/const \{ getDb \} = await loadSqliteDb\(\);\s*\n\s*if \(isSupabaseConfigured\(\)\)/.test(act));
-  check("push/test dibatasi rate", rd("src/app/api/push/test/route.ts").includes('checkPublicDownload("push-test"'));
+  const pushTestRoute = rd("src/app/api/push/test/route.ts");
+  check("push/test dibatasi 10 kali per jam per IP", pushTestRoute.includes("PUSH_TEST_LIMIT_PER_HOUR = 10") && pushTestRoute.includes('checkPublicDownload("push-test", PUSH_TEST_LIMIT_PER_HOUR)'));
+  check("batas uji push menyebut notifikasi, bukan unduhan", pushTestRoute.includes("Terlalu banyak percobaan uji notifikasi dari jaringan ini") && pushTestRoute.includes("maks. ${PUSH_TEST_LIMIT_PER_HOUR} per jam"));
   check("uploads tolak nama tanpa alfanumerik", rd("src/app/api/uploads/[name]/route.ts").includes('!/[a-zA-Z0-9]/.test(name)'));
   check("foto tolak segmen ..", rd("src/app/api/foto/[...key]/route.ts").includes('seg === ".."'));
   check("useAction pakai kumpulan key sibuk", rd("src/components/use-action.ts").includes("busyRef") && rd("src/components/use-action.ts").includes("busyKeys"));

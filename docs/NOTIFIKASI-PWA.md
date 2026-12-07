@@ -185,7 +185,7 @@ push dan mengirim notifikasi uji. Di **Panitia → Notifikasi** tersedia sakelar
 perangkat panitia, jumlah perangkat per peran, tabel sasaran, dan riwayat kabar
 terkirim. Gunakan notifikasi uji pada setiap browser/PWA yang akan menerima kabar.
 
-> Catatan uji: `/api/push/test` dibatasi 5 kali per jam per perangkat.
+> Catatan uji: `/api/push/test` dibatasi 10 kali per jam per alamat IP; pesan batas menjelaskan bahwa ini adalah uji notifikasi, bukan unduhan.
 
 ## 9. Identitas audio Cigatas
 
