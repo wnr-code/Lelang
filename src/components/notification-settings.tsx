@@ -323,6 +323,7 @@ export function NotificationSettings() {
             Lihat semua notifikasi <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
+        {on && <p className="mt-1 text-[10px] leading-relaxed text-stone-400">Uji notifikasi dibatasi 10 kali per jam dari alamat IP/jaringan yang sama.</p>}
 
         {msg && (
           <p
