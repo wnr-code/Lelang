@@ -20,6 +20,7 @@ import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { getActiveEvents, getItemsWithStatus } from "@/lib/queries";
 import type { ItemStatus } from "@/lib/types";
+import VIDEO_CONTENT from "@/lib/tutorial-video-scenes.json";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -97,9 +98,6 @@ const OTHER_FEATURES = [
   },
 ];
 
-const VIDEO_TRANSCRIPT =
-  "Assalamu’alaikum. Selamat datang di Lelang Kebaikan Cigatas. Anggota bisa ikut tanpa membuat akun. Buka tautan aplikasi dari WhatsApp atau ketik alamatnya di browser. Dari beranda, tekan menu Lelang di navigasi bawah atau tombol Jelajahi Kegiatan. Pilih kegiatan yang aktif. Contoh saat ini, Liqo Akbar. Baca tanggal, lokasi, dan progresnya, lalu ketuk kartu kegiatan. Pada daftar kebutuhan, cari status Dibuka atau Dalam proses. Misalnya Tisu Makan dan Tisu Halus. Tekan Ikut Lelang. Untuk barang, isi nama panggilan, pilih cara nama ditampilkan, lalu tulis jumlah dan satuannya. Kamu boleh membantu sebagian atau patungan. Untuk bantuan tenaga, tulis hari dan jam ketersediaan; jumlah orang bersifat opsional. Isi nomor WhatsApp agar panitia dapat menghubungi, lalu tekan Kirim Pengajuan. Simpan kode CGT yang muncul; resi juga otomatis tersimpan di perangkat. Buka Lacak Bantuan untuk memantau status. Kesediaan menunggu keputusan panitia dan baru dihitung diterima setelah diverifikasi. Jika kebutuhan belum tersedia, tekan Usulkan Item Baru dan tunggu tinjauan panitia. Di halaman kegiatan kamu juga bisa konfirmasi hadir, membagikan tautan, dan melihat rekap. Buka Informasi untuk agenda dan Pengaturan untuk notifikasi. Untuk berbagi dana, pilih Infaq Dana, transfer sesuai petunjuk, lalu konfirmasi melalui WhatsApp. Semoga kebaikan ini bermanfaat. Wassalamu’alaikum.";
-
 export default async function TutorialPage() {
   const events = await getActiveEvents();
   const exampleEvent = events[0] ?? null;
@@ -124,7 +122,7 @@ export default async function TutorialPage() {
       description: exampleEvent
         ? `Contoh kegiatan aktif sekarang: ${exampleEvent.title}. Periksa tanggal${exampleEvent.location ? ` dan lokasi ${exampleEvent.location}` : ""}, lalu ketuk kartunya untuk melihat kebutuhan.`
         : "Pilih satu kegiatan aktif dari daftar untuk melihat jadwal, progres, dan kebutuhan yang tersedia.",
-      tip: "Contoh pada video memakai Liqo Akbar; daftar kegiatan dapat berubah.",
+      tip: "Video menampilkan kegiatan yang aktif saat perekaman; daftar kegiatan dapat berubah."
     },
     {
       title: "Pilih kebutuhan yang tersedia",
@@ -208,7 +206,7 @@ export default async function TutorialPage() {
               <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Video panduan bersuara</p>
               <h2 id="video-title" className="mt-1 text-xl font-extrabold tracking-tight text-ink">Tonton cara ikut lelang</h2>
             </div>
-            <span className="chip bg-emerald-100 text-emerald-800">± 1 menit 39 detik</span>
+            <span className="chip bg-emerald-100 text-emerald-800">± 8 menit · tanpa subtitle layar</span>
           </div>
           <div className="overflow-hidden rounded-[24px] bg-stone-950 shadow-[0_12px_32px_rgba(7,91,53,0.16)] ring-1 ring-emerald-900/10">
             <video
@@ -217,22 +215,28 @@ export default async function TutorialPage() {
               preload="metadata"
               poster="/images/tutorial-hero.webp"
               className="aspect-video w-full bg-stone-950"
-              aria-label="Video bersuara tutorial publik Lelang Kebaikan Cigatas"
+              aria-label="Video tutorial publik Lelang Kebaikan Cigatas dengan narasi tanpa subtitle yang menempel pada gambar"
             >
               <source src="/videos/panduan-lelang-kebaikan.mp4" type="video/mp4" />
-              <track kind="captions" src="/videos/panduan-lelang-id.vtt" srcLang="id" label="Bahasa Indonesia" default />
               Browser ini belum mendukung pemutar video. Gunakan audio narasi di bawah.
             </video>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-100">
-            <p className="text-[12px] leading-relaxed text-emerald-900">Narasi suara Bahasa Indonesia · Contoh: kegiatan Liqo Akbar dan kebutuhan Tisu Makan &amp; Tisu Halus.</p>
+            <p className="text-[12px] leading-relaxed text-emerald-900">Narasi suara Bahasa Indonesia · tanpa teks terjemahan atau subtitle pada video. Transkrip tersedia terpisah di bawah.</p>
             <a href="/audio/tutorial-pengguna-id.mp3" className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-emerald-700 hover:text-emerald-900" aria-label="Dengarkan audio narasi saja">
               <BellRing className="h-4 w-4" /> Audio saja
             </a>
           </div>
           <details className="card mt-3 px-4 py-3">
-            <summary className="cursor-pointer text-[12px] font-extrabold text-emerald-800">Baca teks narasi video</summary>
-            <p className="mt-3 text-[12px] leading-relaxed text-stone-600">{VIDEO_TRANSCRIPT}</p>
+            <summary className="cursor-pointer text-[12px] font-extrabold text-emerald-800">Baca transkrip narasi lengkap (16 adegan)</summary>
+            <ol className="mt-3 space-y-3">
+              {VIDEO_CONTENT.scenes.map((scene, index) => (
+                <li key={scene.title} className="border-t border-stone-100 pt-3">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">{String(index + 1).padStart(2, "0")} · {scene.title}</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-stone-600">{scene.narration}</p>
+                </li>
+              ))}
+            </ol>
           </details>
         </section>
 

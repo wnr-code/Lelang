@@ -1,0 +1,88 @@
+{
+  "title": "Panduan Lengkap Mengikuti Lelang Kebaikan Bersama",
+  "organizer": "Korwil Cigatas",
+  "patron": "Majelis Pusat QurrotulAin",
+  "website": "lelang.cgs.my.id",
+  "scenes": [
+    {
+      "title": "Pembukaan",
+      "visual": "opening-community",
+      "narration": "Assalamu’alaikum warahmatullahi wabarakatuh. Bismillahirrahmanirrahim. Selamat datang di Lelang Kebaikan Cigatas, papan gotong royong digital untuk mengambil bagian dalam kegiatan kebaikan. Ini bukan tempat berlomba memberi paling banyak. Setiap orang dapat berpartisipasi sesuai kemampuan. Kita bisa membantu barang, sembako, perlengkapan, makanan, minuman, kebutuhan lain, tenaga, pikiran, waktu, bahkan doa. Kebaikan bukan dinilai dari besar kecilnya pemberian, melainkan ketulusan dan kepedulian. Mari bersama: Hayu Babarengan dina Kahadéan."
+    },
+    {
+      "title": "Membuka aplikasi",
+      "visual": "open-app",
+      "narration": "Untuk mulai, buka lelang.cgs.my.id dari tautan WhatsApp atau ketik alamatnya di Chrome maupun browser lain. Pengguna publik bisa melihat kegiatan dan berpartisipasi tanpa membuat akun atau login. Halaman dapat dipasang ke layar utama jika browser menawarkan Tambahkan ke Layar Utama atau Instal Aplikasi. Itu pilihan saja; website tetap bisa langsung dibuka dari HP."
+    },
+    {
+      "title": "Mengenal beranda",
+      "visual": "home",
+      "narration": "Di Beranda, lihat kegiatan aktif, pengumuman, dan ringkasan kebutuhan. Buka kartu kegiatan untuk membaca nama, tanggal, waktu, lokasi, serta keterangannya sebelum memilih bantuan. Untuk agenda atau pengumuman, buka Informasi dan Agenda. Periksa informasi yang tampil saat itu karena jadwal, kebutuhan, dan progres dapat berubah."
+    },
+    {
+      "title": "Membuka menu Lelang",
+      "visual": "auction-categories",
+      "narration": "Ketuk Lelang pada navigasi bawah atau pilih Jelajahi Kegiatan. Daftar menampilkan kegiatan yang sedang dibuka. Kategori membantu pencarian: Sembako seperti beras, minyak, gula, kopi, dan teh; Barang seperti perlengkapan kegiatan, sound system, tikar, dan alat kebersihan; serta Tenaga untuk membantu memasak, parkir, mengangkut, membersihkan, menyambut tamu, atau dokumentasi. Kebutuhan lain juga bisa tersedia. Gunakan filter kategori dan status, lalu baca target, satuan, catatan, dan progres terbaru di aplikasi."
+    },
+    {
+      "title": "Memilih kegiatan dan kebutuhan",
+      "visual": "event-and-needs",
+      "narration": "Buka kegiatan yang menarik, contohnya Liqo Akbar atau pengajian lain. Periksa tanggal, waktu, lokasi, dan keterangan. Lalu pilih kebutuhan berstatus Dibuka atau Dalam proses. Untuk barang, pastikan jenis, target, satuan, dan cara penyerahan. Untuk tenaga, pastikan tugas dan waktunya cocok dengan ketersediaan kita. Pilih sesuai kemampuan, sukarela, tanpa paksaan."
+    },
+    {
+      "title": "Mengisi formulir",
+      "visual": "help-form",
+      "narration": "Tekan Ikut Lelang pada kebutuhan pilihan. Isi nama panggilan dan nomor WhatsApp aktif agar panitia bisa berkoordinasi. Untuk barang, masukkan jumlah dan satuan yang sanggup diberikan; bantuan sebagian atau patungan diperbolehkan. Bila ada kolom catatan, jelaskan waktu atau cara penyerahan. Untuk tenaga, jelaskan pekerjaan yang bisa dibantu serta hari dan jam tersedia. Periksa semua isian sebelum mengirim."
+    },
+    {
+      "title": "Privasi nama dan mengirim",
+      "visual": "privacy-and-submit",
+      "narration": "Pilih bagaimana nama ditampilkan pada catatan publik: nama panggilan, Hamba Allah, atau tanpa nama. Nomor WhatsApp tetap untuk panitia. Kirim formulir dan tunggu sampai aplikasi menyatakan berhasil. Mengirim formulir adalah kesediaan, bukan bukti barang sudah diterima. Jangan menutup halaman sebelum kode resi muncul."
+    },
+    {
+      "title": "Menyimpan kode lacak",
+      "visual": "receipt-code",
+      "narration": "Simpan kode CGT yang diberikan. Gunakan tombol salin atau catat kode di tempat aman; kode ini pribadi, jangan dibagikan. Resi tersimpan otomatis di perangkat yang sama. Jika tersedia bukti partisipasi, simpan juga. Dengan kode CGT, kita bisa membuka Lacak Bantuan Saya dan memeriksa status pengajuan."
+    },
+    {
+      "title": "Melacak perkembangan",
+      "visual": "track-status",
+      "narration": "Buka menu Lacak Bantuan Saya, pilih resi tersimpan atau masukkan kode CGT. Periksa catatan dan status. Kebutuhan dapat berstatus Dibuka, Dalam proses, Terpenuhi, atau Ditutup; pengajuan juga bisa menunggu tinjauan atau disetujui. Komitmen dan barang diterima adalah hal berbeda. Bantuan baru dihitung diterima setelah panitia memeriksa dan mencatat penerimaannya. Koordinasikan waktu dan tempat penyerahan."
+    },
+    {
+      "title": "Menyerahkan bantuan",
+      "visual": "handover",
+      "narration": "Setelah kesediaan dikirim, lakukan bantuan sesuai kesepakatan. Untuk barang, tanyakan waktu dan lokasi penyerahan, lalu pastikan jenis dan jumlahnya sesuai. Untuk tenaga, datang sesuai jadwal dan lokasi. Kita bisa membantu sebelum acara, saat berlangsung, atau sesudahnya. Jika rencana berubah, segera hubungi panitia. Gotong royong berjalan dengan saling percaya dan tanggung jawab."
+    },
+    {
+      "title": "Mengusulkan kebutuhan baru",
+      "visual": "proposal",
+      "narration": "Belum menemukan kebutuhan yang ingin dibantu? Jika tersedia, tekan Usulkan Item pada halaman kegiatan. Tulis nama kebutuhan, kategori, target atau satuan bila diminta, dan keterangan yang membantu panitia. Kirim usulan lalu simpan kodenya. Usulan belum otomatis menjadi kebutuhan resmi; panitia akan meninjau terlebih dahulu. Jika disetujui, item dapat ditambahkan ke daftar lelang."
+    },
+    {
+      "title": "Informasi, agenda, dan arsip",
+      "visual": "information-and-archive",
+      "narration": "Untuk pengumuman dan agenda, buka Informasi dan Agenda. Untuk kegiatan selesai, buka Riwayat atau Arsip untuk melihat dokumentasi dan rekap yang tersedia. Rekap publik membantu melihat kebutuhan dan hasil penerimaan. Fitur publik ini dapat dibuka tanpa login."
+    },
+    {
+      "title": "Notifikasi di HP",
+      "visual": "notifications",
+      "narration": "Jika ingin menerima kabar, atur Notifikasi di Pengaturan. Ketika browser meminta izin, pilih Izinkan hanya bila memang ingin menerima pemberitahuan. Pastikan notifikasi browser dan HP tidak diblokir. Bila kabar belum muncul, periksa kembali izin perangkat. Notifikasi membantu melihat informasi kegiatan dan pembaruan yang dikirim sistem."
+    },
+    {
+      "title": "Infaq Dana",
+      "visual": "infaq-dana",
+      "narration": "Selain barang dan tenaga, tersedia jalur Infaq Dana yang terpisah. Buka halaman Infaq Dana, baca petunjuk transfer dan rekening yang tercantum di halaman resmi saat itu, lalu kirim konfirmasi melalui WhatsApp sesuai arahan. Jangan mengandalkan rincian rekening dari video; periksa halaman resmi sebelum transfer. Konfirmasi belum berarti dana diterima. Bendahara akan memeriksa transaksi terlebih dahulu. Infaq bersifat sukarela, bukan kewajiban. Tanpa dana pun kita tetap bisa membantu dengan barang, tenaga, pikiran, dan doa."
+    },
+    {
+      "title": "Penyelenggara dan narahubung",
+      "visual": "contacts",
+      "narration": "Lelang Kebaikan dikoordinasikan Korwil Cigatas di bawah naungan Majelis Pusat QurrotulAin. Ketua Julian, Bendahara Jono Sujono, dan Sekretaris Zainal Arifin. Narahubung Majelis Pusat adalah H. Aris Risnandi. Wilayah Ciamis: Ustaz Asep Hidayat dan Kang Aep Saepuloh. Garut: Ustaz Dedi atau Adi, serta Enur dan Pian. Tasikmalaya, khususnya Cineam: Ade Nurman. Buka menu Narahubung untuk melihat kontak terbaru, lalu ketuk tombol WhatsApp sesuai wilayah."
+    },
+    {
+      "title": "Penutup",
+      "visual": "closing-community",
+      "narration": "Demikian panduan Lelang Kebaikan Cigatas. Semoga aplikasi menjadi jembatan antara kebutuhan dan kepedulian. Tak perlu menunggu mampu memberi banyak; berpartisipasilah sesuai kemampuan, dengan ikhlas dan tanggung jawab. Ada yang memberi barang, tenaga, pikiran, atau doa; semuanya berarti. Mari jaga kebersamaan dan saling menguatkan. Satu Kepedulian, Banyak Kebaikan. Hayu Babarengan dina Kahadéan. Kunjungi lelang.cgs.my.id. Bersama dalam kebaikan, tanpa paksaan. Wassalamu’alaikum warahmatullahi wabarakatuh."
+    }
+  ]
+}
