@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   CalendarDays, MapPin, PackageOpen, CalendarPlus, Megaphone, Package,
-  Users, ChevronRight, SearchCheck, ClipboardList,
+  Users, ChevronRight, SearchCheck, ClipboardList, BookOpenText,
 } from "lucide-react";
 import { PublicFooter, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
@@ -89,6 +89,12 @@ export default async function HomePage() {
                   className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-600 px-4 py-2 text-[12px] font-extrabold text-white shadow-md shadow-emerald-800/25 transition active:scale-[0.98]"
                 >
                   Tentang <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/tutorial"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-4 py-2 text-[12px] font-extrabold text-emerald-800 shadow-sm ring-1 ring-emerald-900/10 transition hover:bg-white active:scale-[0.98]"
+                >
+                  <BookOpenText className="h-3.5 w-3.5" /> Tutorial
                 </Link>
                 <ShareBanner url="/" label="Bagikan" className="rounded-full" />
               </div>

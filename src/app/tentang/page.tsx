@@ -100,7 +100,7 @@ export default function TentangPage() {
           />
         </section>
 
-        {/* Arti “Lelang” — penjelasan ada di balik ikon tanda seru */}
+        {/* Arti “Lelang” — penjelasan dibuka lewat ikon info */}
         <section className="mb-6">
           <div className="card px-4 py-4">
             <div className="flex items-center gap-2">
@@ -357,7 +357,7 @@ export default function TentangPage() {
         {/* Informasi & Narahubung — tombol saja, isi muncul dari bawah */}
         <ContactSheet />
 
-        {/* FAQ — setiap jawaban muncul setelah tanda seru diketuk */}
+        {/* FAQ — jawaban ringkas dibuka lewat tombol pertanyaan */}
         <section className="mb-8">
           <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Pertanyaan Umum</h2>
           <div className="space-y-2">

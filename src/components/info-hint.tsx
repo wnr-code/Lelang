@@ -1,20 +1,20 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronRight, CircleAlert } from "lucide-react";
+import { ChevronRight, CircleHelp, Info } from "lucide-react";
 import { BottomSheet } from "./bottom-sheet";
 
 /**
- * Ikon tanda seru untuk penjelasan tambahan.
+ * Tombol info untuk membuka penjelasan tambahan tanpa memenuhi halaman.
  *
- * Halaman publik dibuat ringkas: judul/istilah tetap terlihat, sedangkan
- * penjelasan panjang dibuka dari bawah saat memang dibutuhkan. Ini juga
- * menjaga halaman tidak terasa seperti artikel blog yang penuh paragraf.
+ * Judul dan istilah tetap terlihat, sedangkan penjelasan panjang dibuka dari
+ * bawah saat dibutuhkan. Simbol info dipakai untuk tombol kecil; baris penuh
+ * memakai ikon bantuan agar tidak terasa seperti peringatan.
  *
  * Varian:
- * - `icon`  : hanya ikon, cocok di samping judul;
- * - `chip`  : ikon + label pendek;
- * - `row`   : baris penuh yang dapat diketuk (FAQ / langkah).
+ * - `icon`  : simbol info saja, cocok di samping judul;
+ * - `chip`  : simbol info + label pendek;
+ * - `row`   : baris penuh yang dapat diketuk (FAQ / penjelasan).
  */
 export function InfoHint({
   title,
@@ -49,7 +49,7 @@ export function InfoHint({
         className={`press flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left ring-1 ring-stone-200 transition hover:bg-emerald-50/50 ${className}`}
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-          <CircleAlert className="h-4 w-4" />
+          <CircleHelp className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1 text-[13px] font-extrabold leading-snug text-ink">{label}</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
@@ -74,7 +74,7 @@ export function InfoHint({
             : `h-7 w-7 ${color}`
         } ${className}`}
       >
-        <CircleAlert className={variant === "chip" ? "h-3.5 w-3.5" : "h-[18px] w-[18px]"} />
+        <Info className={variant === "chip" ? "h-3.5 w-3.5" : "h-[18px] w-[18px]"} />
         {variant === "chip" && <span>{label}</span>}
       </button>
     );

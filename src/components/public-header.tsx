@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UserRound } from "lucide-react";
+import { BookOpenText, UserRound } from "lucide-react";
 import { NotifBell } from "@/components/notif-bell";
 import { BrandMark } from "@/components/ui";
 import { getMemberNotifications } from "@/lib/notifications";
@@ -20,6 +20,14 @@ export async function PublicHeader({ notif }: { notif?: number } = {}) {
         <div className="min-w-0 flex-1">
           <BrandMark />
         </div>
+        <Link
+          href="/tutorial"
+          aria-label="Panduan penggunaan untuk anggota"
+          title="Panduan cara ikut Lelang"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-emerald-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
+        >
+          <BookOpenText className="h-5 w-5" strokeWidth={2} />
+        </Link>
         <NotifBell count={count} items={items} href="/notifikasi" label="Notifikasi kegiatan" />
         <Link
           href="/pengaturan"

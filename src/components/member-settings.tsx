@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  UserRound, Phone, Save, Trash2, SearchCheck, Megaphone, Info, Archive, ShieldCheck, ChevronRight, Check, LayoutGrid,
+  UserRound, Phone, Save, Trash2, SearchCheck, Megaphone, Info, Archive, ShieldCheck, ChevronRight, Check, LayoutGrid, BookOpenText,
 } from "lucide-react";
 import { NotificationSettings } from "@/components/notification-settings";
 import { SettingsDisclosure } from "@/components/settings-disclosure";
@@ -15,6 +15,7 @@ export { NICKNAME_KEY, CONTACT_KEY } from "@/lib/member-prefs";
 const LINKS = [
   { href: "/lacak", title: "Lacak Bantuan Saya", desc: "Cek status dengan kode CGT-xxxxxx", icon: SearchCheck },
   { href: "/informasi", title: "Informasi & Agenda", desc: "Pengumuman dan pengajian rutin", icon: Megaphone },
+  { href: "/tutorial", title: "Panduan Anggota", desc: "Tutorial langkah demi langkah", icon: BookOpenText },
   { href: "/tentang", title: "Profil, Struktur & Kontak", desc: "Tentang Korwil Cigatas", icon: Info },
   { href: "/arsip", title: "Riwayat Kegiatan", desc: "Arsip & laporan kegiatan terdahulu", icon: Archive },
   { href: "/panitia", title: "Masuk sebagai Panitia", desc: "Khusus pengurus (kata sandi)", icon: ShieldCheck },
