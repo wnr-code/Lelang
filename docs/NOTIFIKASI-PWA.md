@@ -1,7 +1,7 @@
-# Notifikasi Lelang ke Layar HP & Onboarding PWA
+# Notifikasi Web & PWA Cigatas
 
-Panduan singkat: bagaimana kabar lelang sampai ke layar Android, siapa menerima
-apa, dan bagaimana aplikasi terpasang (PWA) menyiapkan perangkat anggota.
+Panduan singkat: bagaimana Web Push bekerja di browser web maupun PWA terpasang,
+siapa menerima kabar, dan bagaimana anggota mengaktifkan notifikasi di setiap perangkat.
 
 ## 1. Prinsip
 
@@ -15,6 +15,18 @@ apa, dan bagaimana aplikasi terpasang (PWA) menyiapkan perangkat anggota.
 - **Privasi**: nomor WhatsApp dan nominal uang tidak pernah masuk ke judul/isi
   notifikasi maupun riwayat pengiriman.
 - **Best-effort**: gagal kirim tidak menggagalkan aksi anggota/panitia.
+
+### Browser web dan PWA
+
+- Keduanya memakai Web Push standar dan service worker root `/sw.js`; instalasi PWA
+  tidak diwajibkan pada browser yang mendukung Push API.
+- Langganan dibuat per browser/perangkat. Aktifkan melalui **Pengaturan → Notifikasi**
+  pada tiap browser atau PWA yang ingin menerima kabar.
+- Push tetap dapat menampilkan notifikasi ketika halaman/tab tidak terbuka selama
+  izin browser, koneksi, dan kebijakan sistem perangkat mengizinkan.
+- Pada iPhone/iPad, dukungan Web Push bergantung pada versi iOS/iPadOS dan aplikasi
+  web yang sudah ditambahkan ke Layar Utama; tab browser biasa tidak selalu dapat
+  menerima push.
 
 ## 2. Matriks sasaran
 
@@ -48,7 +60,7 @@ bukan setiap kali satu penyerahan dicentang.
 
 ## 3. Bentuk kabar
 
-Contoh yang tampil di layar Android:
+Contoh isi notifikasi di browser web maupun PWA:
 
 ```
 🎯 Aep Saepuloh Ikut Lelang Tisu Makan & Tisu Halus!
@@ -62,8 +74,8 @@ Air Mineral 10 Dus · 19:18
 
 - Waktu selalu **WIB** (`Asia/Jakarta`), memakai titik dua dan detik:
   `formatWIBClock` / `formatWIBDayDate` / `formatWIBStamp` di `src/lib/event-time.ts`.
-- `timestamp` (epoch ms) ikut dikirim agar Android menampilkan waktu aktivitas,
-  bukan waktu paket tiba.
+- `timestamp` (epoch ms) ikut dikirim agar sistem yang mendukungnya menampilkan
+  waktu aktivitas, bukan waktu paket tiba.
 - Nama panjang dipotong dengan elipsis supaya judul tidak terpotong berantakan.
 - `tag` unik per aktivitas (`lelang-<id>`, `usulan-<id>`, `penuhi-<itemId>`)
   mencegah kabar ganda; riwayat `notify_log` menjadi penandanya.
@@ -168,13 +180,13 @@ npm run build
 
 Pratinjau alur onboarding tanpa memasang aplikasi: buka **`/?onboarding=1`**.
 
-Di aplikasi terpasang: buka **Pengaturan → Notifikasi** untuk menyalakan/mematikan
-dan mengirim notifikasi uji. Di **Panitia → Notifikasi** tersedia sakelar
+Di browser web atau PWA: buka **Pengaturan → Notifikasi** untuk menyalakan/mematikan
+push dan mengirim notifikasi uji. Di **Panitia → Notifikasi** tersedia sakelar
 perangkat panitia, jumlah perangkat per peran, tabel sasaran, dan riwayat kabar
-terkirim.
+terkirim. Gunakan notifikasi uji pada setiap browser/PWA yang akan menerima kabar.
 
 > Catatan uji: `/api/push/test` dibatasi 5 kali per jam per perangkat.
 
 ## 9. Identitas audio Cigatas
 
-Lihat [`IDENTITAS-AUDIO-CIGATAS.md`](./IDENTITAS-AUDIO-CIGATAS.md) untuk aset, skrip voice, aturan pemakaian, dan prosedur build. Service worker tetap menampilkan Web Push saat tidak ada halaman terbuka; bunyi di keadaan itu dikendalikan kanal Android/browser dan tidak dapat dipaksa menjadi file chime kustom oleh PWA. Jam tenang lokal default pukul 22.00–06.00 menandai push biasa senyap dan menahan chime/voice aplikasi tanpa menyembunyikan notifikasi; Android/browser tetap mengendalikan kanal, dan hanya payload server `urgent` yang melewati jam tenang. Saat menerbitkan informasi, panitia dapat memilih **Pemberitahuan mendesak** hanya bila perlu; pengiriman ulang mendesak juga tersedia lewat `/api/push/announce?id=N&urgent=1` oleh panitia/cron yang terautentikasi. Izin notifikasi, jaringan, Jangan Ganggu, dan pembatasan baterai perangkat tetap berlaku.
+Lihat [`IDENTITAS-AUDIO-CIGATAS.md`](./IDENTITAS-AUDIO-CIGATAS.md) untuk aset, skrip voice, aturan pemakaian, dan prosedur build. Service worker tetap menampilkan Web Push saat tidak ada halaman terbuka; bunyi di keadaan itu dikendalikan kanal browser/sistem dan tidak dapat dipaksa menjadi file chime kustom oleh PWA. Jam tenang lokal default pukul 22.00–06.00 menandai push biasa senyap dan menahan chime/voice aplikasi tanpa menyembunyikan notifikasi; browser/sistem tetap mengendalikan kanal, dan hanya payload server `urgent` yang melewati jam tenang. Saat menerbitkan informasi, panitia dapat memilih **Pemberitahuan mendesak** hanya bila perlu; pengiriman ulang mendesak juga tersedia lewat `/api/push/announce?id=N&urgent=1` oleh panitia/cron yang terautentikasi. Izin notifikasi, jaringan, Jangan Ganggu, dan pembatasan baterai perangkat tetap berlaku.

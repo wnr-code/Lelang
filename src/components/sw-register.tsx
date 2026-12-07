@@ -11,7 +11,7 @@ export function SwRegister() {
   useEffect(() => {
     const stopWatching = watchInstallPrompt();
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return stopWatching;
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     return stopWatching;
   }, []);
   return null;

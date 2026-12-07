@@ -1,7 +1,7 @@
 import { CIGATAS_AUDIO_PREFERENCES_KEY } from "@/lib/cigatas-audio";
 
 export type CigatasAudioPreferences = {
-  /** Bunyi kanal Android/browser untuk push ketika aplikasi tertutup. */
+  /** Bunyi kanal browser/sistem untuk push ketika halaman tidak terbuka. */
   pushSound: boolean;
   /** Bunyi khas diputar di aplikasi yang sedang terbuka. */
   chime: boolean;

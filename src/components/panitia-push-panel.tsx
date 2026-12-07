@@ -63,7 +63,7 @@ export function PanitiaPushPanel({
     setBusy(true);
     setMsg("");
     const r = await sendTestPush(endpoint);
-    setMsg(r.ok ? "Notifikasi uji terkirim — cek layar HP Anda." : `Gagal: ${r.error || "coba lagi"}`);
+    setMsg(r.ok ? "Notifikasi uji terkirim — cek notifikasi browser atau perangkat ini." : `Gagal: ${r.error || "coba lagi"}`);
     setBusy(false);
   }
 
@@ -74,7 +74,7 @@ export function PanitiaPushPanel({
           <BellRing className="h-4 w-4 text-emerald-700" /> Notifikasi di Perangkat Panitia
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-stone-500">
-          Aktifkan di HP yang Anda pegang agar pengajuan item baru dan kesediaan anggota langsung masuk ke layar.
+          Aktifkan pada browser web atau PWA di perangkat yang Anda gunakan agar pengajuan item baru dan kesediaan anggota langsung diberitahukan.
           Perangkat ini ditandai sebagai <b>panitia</b> oleh server selama Anda login.
         </p>
 

@@ -79,7 +79,7 @@ export function NotificationSettings() {
     setBusy(true);
     setMsg("");
     const r = await sendTestPush(endpoint);
-    setMsg(r.ok ? "Notifikasi uji terkirim — cek layar Android Anda." : `Gagal: ${r.error || "coba lagi"}`);
+    setMsg(r.ok ? "Notifikasi uji terkirim — cek notifikasi browser atau perangkat ini." : `Gagal: ${r.error || "coba lagi"}`);
     setBusy(false);
   }
 
@@ -114,7 +114,7 @@ export function NotificationSettings() {
     <SettingsDisclosure
       icon={Bell}
       title="Notifikasi"
-      description="Atur kabar penting yang masuk langsung ke perangkat ini."
+      description="Aktifkan Web Push untuk browser web atau PWA di perangkat ini."
     >
       <div>
         <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">Meliputi</p>
@@ -171,7 +171,7 @@ export function NotificationSettings() {
           <div>
             <p id="cigatas-audio-title" className="text-[12px] font-extrabold text-ink">Identitas Audio Cigatas</p>
             <p className="mt-1 text-[10px] leading-relaxed text-stone-500">
-              Push memakai service worker saat aplikasi tertutup jika izin, koneksi, dan perangkat mengizinkan. Bunyi push mengikuti kanal Android/browser; chime dan voice khusus hanya diputar di aplikasi. Jam tenang lokal 22.00–06.00 aktif sebagai bawaan; hanya push yang ditandai mendesak oleh server melewatinya.
+              Web Push memakai service worker yang sama di tab browser dan PWA terpasang; aplikasi tambahan tidak diperlukan pada browser yang mendukungnya. Notifikasi tetap dapat masuk saat halaman tertutup jika izin, koneksi, dan sistem perangkat mengizinkan. Bunyi push mengikuti kanal browser/perangkat; chime dan voice khusus diputar saat aplikasi terbuka. Jam tenang lokal 22.00–06.00 aktif sebagai bawaan; hanya push yang ditandai mendesak oleh server melewatinya.
             </p>
           </div>
 
@@ -179,13 +179,13 @@ export function NotificationSettings() {
             <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-stone-100">
               <div>
                 <p className="text-[11px] font-extrabold text-ink">Bunyi push perangkat</p>
-                <p className="text-[10px] leading-relaxed text-stone-500">Ikuti kanal Android/browser; matikan untuk senyap bila didukung</p>
+                <p className="text-[10px] leading-relaxed text-stone-500">Ikuti kanal browser/perangkat; senyapkan bila platform mendukung</p>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={audioPreferences.pushSound}
-                aria-label="Aktifkan bunyi push dari kanal Android atau browser"
+                aria-label="Aktifkan bunyi push dari kanal browser atau perangkat"
                 onClick={() => updateAudioPreference("pushSound", !audioPreferences.pushSound)}
                 className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 ${audioPreferences.pushSound ? "bg-emerald-600" : "bg-stone-300"}`}
               >
@@ -294,7 +294,7 @@ export function NotificationSettings() {
         {status === "unsupported" && (
           <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-800">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>Browser ini belum mendukung notifikasi push. Coba buka lewat Chrome Android dan izinkan notifikasi.</p>
+            <p>Browser ini belum mendukung Web Push. Gunakan browser modern yang mendukung notifikasi, lalu izinkan situs ini.</p>
           </div>
         )}
         {status === "denied" && (
