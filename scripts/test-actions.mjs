@@ -3754,6 +3754,9 @@ console.log("== Tutorial publik anggota ==");
   check("aset video dan suara tersedia", fs.statSync("public/videos/panduan-lelang-kebaikan.mp4").size > 100_000 && fs.statSync("public/audio/tutorial-pengguna-id.mp3").size > 10_000);
   const slideFiles = ["step-01-beranda.webp", "step-02-menu-lelang.webp", "step-03-kegiatan.webp", "step-04-kebutuhan.webp", "step-05-formulir.webp", "step-06-kode-lacak.webp", "step-07-pantau.webp", "step-08-fitur-lain.webp"];
   check("ilustrasi delapan langkah tersedia", slideFiles.every((file) => fs.existsSync(`public/images/tutorial/${file}`)));
+  const slideGenerator = rd("scripts/generate-tutorial-slides.mjs");
+  check("ilustrasi tidak mengunci tanggal, progres, target, atau lokasi yang berubah", !/Rabu,\s*23\s*Desember\s*2026|3\s*\/\s*21|3\s+dari\s+21\s+kebutuhan|Target:\s*1000|Masjid Cutnyakdhien/.test(slideGenerator));
+  check("kode resi contoh pada ilustrasi disamarkan", !slideGenerator.includes("CGT-ABC123") && slideGenerator.includes("CGT-••••••"));
   check("tautan tutorial mudah ditemukan", rd("src/components/public-header.tsx").includes('href="/tutorial"') && rd("src/app/page.tsx").includes('href="/tutorial"') && rd("src/components/member-settings.tsx").includes('href: "/tutorial"'));
 }
 
