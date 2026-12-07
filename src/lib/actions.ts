@@ -480,6 +480,7 @@ function readAnnouncementFields(formData: FormData): { title: string; body: stri
 export async function createAnnouncementAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   const { title, body } = readAnnouncementFields(formData);
+  const urgent = formData.get("urgent") === "1";
   if (!body) return fail("Isi informasi tidak boleh kosong.");
   try {
     // Gambar ilustrasi opsional (dikompres seperti foto, disimpan prefix "info").
@@ -507,8 +508,8 @@ export async function createAnnouncementAction(_prev: unknown, formData: FormDat
     let pushNote = "";
     try {
       const { sendAnnouncementPush } = await import("./push");
-      const pr = await sendAnnouncementPush({ id, title, body, image_path: imagePath });
-      if (pr.sent > 0) pushNote = ` Notifikasi terkirim ke ${pr.sent} perangkat.`;
+      const pr = await sendAnnouncementPush({ id, title, body, image_path: imagePath }, { urgent });
+      if (pr.sent > 0) pushNote = ` Notifikasi${urgent ? " mendesak" : ""} terkirim ke ${pr.sent} perangkat.`;
     } catch (e) {
       console.error("push informasi", e);
     }

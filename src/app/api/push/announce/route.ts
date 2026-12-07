@@ -25,8 +25,9 @@ async function run(req: Request) {
     const all = await getAnnouncements();
     const ann = idParam ? all.find((a) => a.id === Number(idParam)) : all[0];
     if (!ann) return NextResponse.json({ error: "Informasi tidak ditemukan." }, { status: 404 });
-    const res = await sendAnnouncementPush(ann);
-    return NextResponse.json({ ok: true, id: ann.id, title: ann.title, ...res, at: new Date().toISOString() });
+    const urgent = new URL(req.url).searchParams.get("urgent") === "1";
+    const res = await sendAnnouncementPush(ann, { urgent });
+    return NextResponse.json({ ok: true, id: ann.id, title: ann.title, urgent, ...res, at: new Date().toISOString() });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Gagal mengirim notifikasi." }, { status: 500 });
   }

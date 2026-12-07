@@ -104,6 +104,7 @@ export function buildActivityPayload(kind: ActivityKind, d: ActivityData): Activ
         tag: `usulan-${ref}`,
         image: "/images/gavel.webp",
         timestamp: at.getTime(),
+        voiceId: "proposal",
       };
     case "approved":
       return d.source === "proposal"
@@ -137,6 +138,7 @@ export function buildActivityPayload(kind: ActivityKind, d: ActivityData): Activ
         tag: `penuhi-${ref}`,
         image: "/images/gavel.webp",
         timestamp: at.getTime(),
+        voiceId: "fulfilled",
       };
   }
 }

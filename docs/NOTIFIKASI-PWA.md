@@ -174,3 +174,7 @@ perangkat panitia, jumlah perangkat per peran, tabel sasaran, dan riwayat kabar
 terkirim.
 
 > Catatan uji: `/api/push/test` dibatasi 5 kali per jam per perangkat.
+
+## 9. Identitas audio Cigatas
+
+Lihat [`IDENTITAS-AUDIO-CIGATAS.md`](./IDENTITAS-AUDIO-CIGATAS.md) untuk aset, skrip voice, aturan pemakaian, dan prosedur build. Service worker tetap menampilkan Web Push saat tidak ada halaman terbuka; bunyi di keadaan itu dikendalikan kanal Android/browser dan tidak dapat dipaksa menjadi file chime kustom oleh PWA. Jam tenang lokal default pukul 22.00–06.00 menandai push biasa senyap dan menahan chime/voice aplikasi tanpa menyembunyikan notifikasi; Android/browser tetap mengendalikan kanal, dan hanya payload server `urgent` yang melewati jam tenang. Saat menerbitkan informasi, panitia dapat memilih **Pemberitahuan mendesak** hanya bila perlu; pengiriman ulang mendesak juga tersedia lewat `/api/push/announce?id=N&urgent=1` oleh panitia/cron yang terautentikasi. Izin notifikasi, jaringan, Jangan Ganggu, dan pembatasan baterai perangkat tetap berlaku.

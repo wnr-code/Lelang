@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, XCircle, Loader2, CalendarCheck2, Pencil } from "lucide-react";
 import { REMINDER_HOURS } from "@/lib/event-time";
 import { readPushStatus } from "@/lib/push-client";
+import { isCigatasQuietTime, readCigatasAudioPreferences } from "@/lib/cigatas-audio-preferences";
 
 /**
  * Konfirmasi kehadiran sekali-jawab: begitu perangkat ini menjawab Hadir/Tidak,
@@ -82,13 +83,16 @@ export function EventRsvp({
         localStorage.setItem(key, String(Date.now()));
         const reg = await navigator.serviceWorker.ready;
         const ask = !answer;
+        const audioPreferences = readCigatasAudioPreferences();
+        const silent = !audioPreferences.pushSound || isCigatasQuietTime(audioPreferences);
         await reg.showNotification(`⏰ ${eventTitle} — ${REMINDER_HOURS} jam lagi`, {
           body: ask ? "Insya Allah hadir? Tekan Hadir atau Tidak." : "Konfirmasi Anda sudah tercatat. Sampai jumpa di lokasi.",
+          silent,
           icon: "/icon-192.png",
           badge: "/icon-192.png",
           tag: `acara-${eventId}`,
           requireInteraction: true,
-          data: { url: eventSlug ? `/kegiatan/${eventSlug}` : "/notifikasi", eventId, type: "reminder", askRsvp: ask },
+          data: { url: eventSlug ? `/kegiatan/${eventSlug}` : "/notifikasi", eventId, type: "reminder", askRsvp: ask, voiceId: "reminder" },
           actions: ask
             ? [{ action: "hadir", title: "✅ Hadir" }, { action: "tidak", title: "🙏 Tidak" }]
             : [{ action: "buka", title: "Buka" }],
