@@ -12,6 +12,7 @@
 //    TIDAK boleh ditimpa oleh perubahan janji awal.
 import { parseTargetQty } from "./qty";
 import { fmtQty } from "./item-status";
+import { ANONYMOUS_PUBLIC_NAME } from "./public-name";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -225,4 +226,19 @@ export function submissionChanges(
  */
 export function maySyncQty(received: boolean): boolean {
   return !received;
+}
+
+/**
+ * Nama publik pada formulir barang/tenaga mengikuti nama donatur bila pilihan
+ * publiknya "tampilkan nama". Pilihan anonim dan tersembunyi harus tetap utuh
+ * saat panitia membetulkan nama internal.
+ */
+export function publicNameAfterEdit(
+  showPublic: boolean | number,
+  currentPublicName: string,
+  nextPrivateName: string
+): string {
+  const current = String(currentPublicName ?? "").trim();
+  if (!showPublic || current === ANONYMOUS_PUBLIC_NAME) return String(currentPublicName ?? "");
+  return String(nextPrivateName ?? "").trim();
 }

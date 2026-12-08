@@ -1205,7 +1205,9 @@ export async function updateSubmissionAction(_prev: unknown, formData: FormData)
       qty: formData.get("qty"),
       qty_label: formData.get("qty_label"),
       unit: formData.get("unit"),
-      availability: formData.get("availability"),
+      // Waktu tersedia hanya bermakna untuk tenaga. Kolom barang tidak
+      // ditampilkan, dan nilai lama (bila ada) jangan terhapus saat disunting.
+      availability: item.kind === "tenaga" ? formData.get("availability") : s.availability,
       message: formData.get("message"),
       contact: formData.get("contact"),
     },

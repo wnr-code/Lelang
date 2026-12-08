@@ -8,7 +8,7 @@ import "server-only";
 // kartu publik, dan pesan WhatsApp saling bertentangan. Semua penyelarasan ada
 // di sini, satu tempat, untuk kedua backend.
 import { isSupabaseConfigured, loadSqliteDb, getSupabase, throwIfError, TABLES } from "./supabase";
-import { maySyncQty, type FulfillmentPatch, type SubmissionPatch } from "./donor-edit";
+import { maySyncQty, publicNameAfterEdit, type FulfillmentPatch, type SubmissionPatch } from "./donor-edit";
 import type { FulfillmentRow, SubmissionRow } from "./types";
 import type { MutResult } from "./submission-mutations";
 
@@ -127,20 +127,29 @@ export async function updateFulfillmentConsistent(
       }
     }
 
+    const s = f.submission_id != null
+      ? db.prepare("SELECT * FROM submissions WHERE id=?").get(f.submission_id) as SubmissionRow | undefined
+      : undefined;
+    // Pada baris yang terhubung, pilihan nama publik kanonis ada di pengajuan.
+    // Catatan manual memakai pilihan yang tersimpan langsung di fulfillment.
+    const visibilitySource = s ?? f;
+    const publicName = publicNameAfterEdit(visibilitySource.show_public, visibilitySource.public_name, patch.person_name);
+
     // Pindah kebutuhan melepas status PJ: PJ melekat pada item, dan item tujuan
     // bisa sudah punya PJ sendiri. Tanpa ini satu item bisa punya dua PJ.
-    db.prepare("UPDATE fulfillments SET person_name=?, qty=?, qty_label=?, note=?, item_id=?, is_pic=? WHERE id=?")
-      .run(patch.person_name, patch.qty, patch.qty_label, patch.note, patch.item_id, moved ? 0 : f.is_pic, id);
+    db.prepare("UPDATE fulfillments SET person_name=?, public_name=?, show_public=?, qty=?, qty_label=?, note=?, item_id=?, is_pic=? WHERE id=?")
+      .run(patch.person_name, publicName, visibilitySource.show_public, patch.qty, patch.qty_label, patch.note, patch.item_id, moved ? 0 : f.is_pic, id);
 
     if (f.submission_id != null) {
-      const s = db.prepare("SELECT * FROM submissions WHERE id=?").get(f.submission_id) as SubmissionRow | undefined;
       if (s) {
-        // Jumlah terverifikasi tidak boleh ditimpa janji awal setelah diterima.
+        // Nama publik bernama mengikuti koreksi identitas; anonim/tanpa nama tetap.
+        // Jumlah terverifikasi tidak boleh menimpa janji awal setelah diterima.
         const syncQty = maySyncQty(f.received === 1);
         db.prepare(
-          `UPDATE submissions SET nickname=?, contact=?, item_id=?, qty=?, qty_label=?, unit=? WHERE id=?`
+          `UPDATE submissions SET nickname=?, public_name=?, contact=?, item_id=?, qty=?, qty_label=?, unit=? WHERE id=?`
         ).run(
           patch.person_name,
+          publicName,
           contact ?? s.contact,
           patch.item_id,
           syncQty ? patch.qty : s.qty,
@@ -199,17 +208,19 @@ export async function updateSubmissionConsistent(
     const s = db.prepare("SELECT * FROM submissions WHERE id=?").get(id) as SubmissionRow | undefined;
     if (!s) { db.exec("ROLLBACK"); return fail("Pengajuan sudah tidak ada. Muat ulang halaman."); }
 
-    db.prepare("UPDATE submissions SET nickname=?, qty=?, qty_label=?, unit=?, availability=?, message=?, contact=? WHERE id=?")
-      .run(patch.nickname, patch.qty, patch.qty_label, patch.unit, patch.availability, patch.message, patch.contact, id);
+    const publicName = publicNameAfterEdit(s.show_public, s.public_name, patch.nickname);
+    db.prepare("UPDATE submissions SET nickname=?, public_name=?, qty=?, qty_label=?, unit=?, availability=?, message=?, contact=? WHERE id=?")
+      .run(patch.nickname, publicName, patch.qty, patch.qty_label, patch.unit, patch.availability, patch.message, patch.contact, id);
 
     const f = db.prepare("SELECT * FROM fulfillments WHERE submission_id=?").get(id) as FulfillmentRow | undefined;
     if (f) {
-      // Nama selalu ikut (identitas). Jumlah hanya sebelum diterima fisik.
+      // Nama dan izin tampilan selalu ikut; jumlah hanya sebelum diterima fisik.
       if (maySyncQty(f.received === 1)) {
-        db.prepare("UPDATE fulfillments SET person_name=?, qty=?, qty_label=? WHERE id=?")
-          .run(patch.nickname, patch.qty, patch.qty_label, f.id);
+        db.prepare("UPDATE fulfillments SET person_name=?, public_name=?, show_public=?, qty=?, qty_label=? WHERE id=?")
+          .run(patch.nickname, publicName, s.show_public, patch.qty, patch.qty_label, f.id);
       } else {
-        db.prepare("UPDATE fulfillments SET person_name=? WHERE id=?").run(patch.nickname, f.id);
+        db.prepare("UPDATE fulfillments SET person_name=?, public_name=?, show_public=? WHERE id=?")
+          .run(patch.nickname, publicName, s.show_public, f.id);
       }
     }
     db.prepare("INSERT INTO status_logs (entity_type,entity_id,status,note,actor) VALUES ('submission',?,?,?,'panitia')")
