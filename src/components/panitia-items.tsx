@@ -35,6 +35,7 @@ export function EventItemsPanel({ eventId, items }: { eventId: number; items: It
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("semua");
   const [sort, setSort] = useState<SortKey>("panitia");
+  const [addPosition, setAddPosition] = useState<"top" | "bottom" | null>(null);
 
   const counts = useMemo(() => {
     const c: Record<FilterKey, number> = { semua: items.length, sembako: 0, barang: 0, tenaga: 0, lainnya: 0 };
@@ -65,6 +66,12 @@ export function EventItemsPanel({ eventId, items }: { eventId: number; items: It
 
   return (
     <div className="space-y-3">
+      {addPosition === "top" ? (
+        <AddItemForm eventId={eventId} onClose={() => setAddPosition(null)} />
+      ) : addPosition === null ? (
+        <AddItemButton onClick={() => setAddPosition("top")} />
+      ) : null}
+
       {/* Ringkasan kegiatan */}
       <div className="card px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -150,7 +157,11 @@ export function EventItemsPanel({ eventId, items }: { eventId: number; items: It
         )}
       </div>
 
-      <AddItemForm eventId={eventId} />
+      {addPosition === "bottom" ? (
+        <AddItemForm eventId={eventId} onClose={() => setAddPosition(null)} />
+      ) : addPosition === null ? (
+        <AddItemButton onClick={() => setAddPosition("bottom")} />
+      ) : null}
     </div>
   );
 }
@@ -382,31 +393,31 @@ function ItemForm({
   );
 }
 
-function AddItemForm({ eventId }: { eventId: number }) {
-  const [open, setOpen] = useState(false);
+function AddItemButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="btn-primary w-full py-3 text-sm">
+      <Plus className="h-4 w-4" /> Tambah Kebutuhan
+    </button>
+  );
+}
+
+function AddItemForm({ eventId, onClose }: { eventId: number; onClose: () => void }) {
   const { error, run, isBusy } = useAction();
 
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="btn-primary w-full py-3 text-sm">
-        <Plus className="h-4 w-4" /> Tambah Kebutuhan
-      </button>
-    );
-  }
   return (
     <div className="card px-4 py-4">
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-sm font-extrabold text-ink">
           <Package className="h-4 w-4 text-emerald-600" /> Kebutuhan Baru
         </p>
-        <button onClick={() => setOpen(false)} className="btn-ghost px-2 py-1" aria-label="Tutup"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} className="btn-ghost px-2 py-1" aria-label="Tutup"><X className="h-4 w-4" /></button>
       </div>
       {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-600">{error}</p>}
       <ItemForm
         mode="add"
         pending={isBusy("add")}
-        onCancel={() => setOpen(false)}
-        onSubmit={(fd) => { fd.set("event_id", String(eventId)); run(() => addItemAction(null, fd), () => setOpen(false), "add"); }}
+        onCancel={onClose}
+        onSubmit={(fd) => { fd.set("event_id", String(eventId)); run(() => addItemAction(null, fd), onClose, "add"); }}
       />
     </div>
   );
