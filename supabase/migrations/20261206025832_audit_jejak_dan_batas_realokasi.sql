@@ -1,14 +1,3 @@
--- Penguatan audit dan batas realokasi Infaq Dana.
---
--- 1) Pengembalian acara -> infaq umum hanya boleh memakai bantuan Infaq umum
---    yang belum terpakai. Donasi khusus acara tidak ikut pindah.
--- 2) Realokasi yang sudah dibatalkan tidak dapat diaktifkan kembali diam-diam.
--- 3) Alasan pembatalan donasi/alokasi tetap disimpan ketika catatan diaktifkan
---    kembali; kolom void_reason adalah riwayat, bukan penanda status sementara.
---
--- Fungsi memakai advisory lock transaksi agar dua pencatatan bersamaan tidak
--- dapat sama-sama lolos dan membuat saldo sumber negatif.
-
 create or replace function public.cash_reallocations_guard_balance() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -23,7 +12,6 @@ begin
   perform pg_advisory_xact_lock(918273645);
 
   if new.from_event_id is null then
-    -- Sumber Infaq umum: cukupkan dari donasi umum + pengembalian - penyaluran.
     select coalesce(sum(amount), 0) into v_income
     from public.cash_donations
     where event_id is null and status = 'verified';
@@ -42,7 +30,6 @@ begin
       raise exception 'Dana Infaq umum yang belum dialokasikan tidak cukup untuk realokasi ini.';
     end if;
   elsif new.to_event_id is null then
-    -- Pengembalian acara hanya sebatas bantuan umum neto yang belum terpakai.
     select coalesce(sum(case when from_event_id is null then amount else -amount end), 0)
     into v_net_support
     from public.cash_reallocations

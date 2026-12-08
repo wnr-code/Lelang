@@ -151,7 +151,7 @@ kebutuhan yang ditutup panitia.
 | `src/components/audit-trail.tsx` | panel Jejak Audit |
 | `src/components/panitia-export.tsx` | panel unduh panitia |
 | `src/components/recap-download.tsx` | unduh rekap publik |
-| `supabase/migrations/20261128_laporan_transparan.sql` | view audit + RPC hapus rinci |
+| `supabase/migrations/20261205134913_laporan_transparan.sql` | view audit + RPC hapus rinci |
 | `scripts/pdf-text.mjs` | pembaca teks PDF untuk pengujian |
 
 Migrasi **sudah diterapkan** ke proyek Supabase produksi. RPC diuji dengan blok

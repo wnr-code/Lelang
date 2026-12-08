@@ -2,8 +2,14 @@ import Image from "next/image";
 import { Recycle, Camera, PackageCheck, Heart, Users } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { PjLabel } from "@/components/pj-label";
-import { SURPLUS_DECISION_LABEL, SURPLUS_CONDITION_LABEL } from "@/lib/types";
-import type { ItemWithStatus, SurplusRow, PhotoRow } from "@/lib/types";
+import {
+  PROJECT_ITEM_CATEGORY_LABEL,
+  SURPLUS_DECISION_LABEL,
+  SURPLUS_CONDITION_LABEL,
+  type ItemWithStatus,
+  type SurplusRow,
+  type PhotoRow,
+} from "@/lib/types";
 import { ItemNoteText } from "./item-note";
 import { receivedDisplay } from "@/lib/item-status";
 
@@ -16,21 +22,24 @@ export function EventRecapBody({
   items,
   surplus,
   photos,
+  project = false,
 }: {
   items: ItemWithStatus[];
   surplus: SurplusRow[];
   photos: PhotoRow[];
+  project?: boolean;
 }) {
   return (
     <>
       {/* Kebutuhan & penanggung jawab */}
       <section className="mt-6">
-        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Kebutuhan & Patungan</h2>
+        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">{project ? "Kebutuhan Proyek & Dukungan" : "Kebutuhan & Patungan"}</h2>
         <div className="card divide-y divide-stone-100">
           {items.map((item) => (
             <div key={item.id} className="px-5 py-3.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
+                  {project && <span className="mb-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">{PROJECT_ITEM_CATEGORY_LABEL[item.category]}</span>}
                   <p className="text-sm font-extrabold text-ink">{item.name}</p>
                   <p className="text-xs text-stone-400">
                     Target {item.target_label}
@@ -63,15 +72,15 @@ export function EventRecapBody({
               )}
             </div>
           ))}
-          {items.length === 0 && <div className="px-5 py-6 text-center text-xs text-stone-400">Tidak ada data kebutuhan.</div>}
+          {items.length === 0 && <div className="px-5 py-6 text-center text-xs text-stone-400">{project ? "Tidak ada data kebutuhan proyek." : "Tidak ada data kebutuhan."}</div>}
         </div>
       </section>
 
       {/* Sisa barang */}
       <section className="mt-6">
-        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Kelebihan Barang & Pemanfaatannya</h2>
+        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">{project ? "Sisa Material & Perlengkapan" : "Kelebihan Barang & Pemanfaatannya"}</h2>
         {surplus.length === 0 ? (
-          <EmptyState icon={<Recycle className="h-8 w-8" />} title="Tidak ada sisa barang" subtitle="Semua barang tersalurkan dengan baik." />
+          <EmptyState icon={<Recycle className="h-8 w-8" />} title={project ? "Tidak ada sisa material" : "Tidak ada sisa barang"} subtitle={project ? "Material dan perlengkapan yang tercatat sudah tersalurkan." : "Semua barang tersalurkan dengan baik."} />
         ) : (
           <div className="space-y-3">
             {surplus.map((s) => (
@@ -100,7 +109,7 @@ export function EventRecapBody({
 
       {/* Dokumentasi */}
       <section className="mt-6">
-        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Dokumentasi Kegiatan</h2>
+        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">{project ? "Dokumentasi Proyek" : "Dokumentasi Kegiatan"}</h2>
         {photos.length === 0 ? (
           <EmptyState icon={<Camera className="h-8 w-8" />} title="Belum ada foto" subtitle="Dokumentasi akan tampil di sini." />
         ) : (
@@ -119,8 +128,8 @@ export function EventRecapBody({
 
       <div className="mt-8 rounded-2xl bg-emerald-600 px-5 py-5 text-center text-white">
         <Heart className="mx-auto h-6 w-6 fill-rose-300 text-rose-300" />
-        <p className="mt-2 text-sm font-extrabold">Terima kasih, orang-orang baik Cigatas!</p>
-        <p className="mt-1 text-xs text-emerald-100">Kebaikan yang tercatat tidak akan hilang — ia menjadi pelajaran untuk kegiatan berikutnya.</p>
+        <p className="mt-2 text-sm font-extrabold">{project ? "Terima kasih atas gotong royong proyek ini!" : "Terima kasih, orang-orang baik Cigatas!"}</p>
+        <p className="mt-1 text-xs text-emerald-100">{project ? "Material, perlengkapan, konsumsi pekerja, tenaga, dan keahlian yang diberikan menjadi bagian dari ikhtiar bersama." : "Kebaikan yang tercatat tidak akan hilang — ia menjadi pelajaran untuk kegiatan berikutnya."}</p>
       </div>
     </>
   );

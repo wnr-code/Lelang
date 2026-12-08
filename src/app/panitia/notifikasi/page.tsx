@@ -9,6 +9,7 @@ import { CronTrigger } from "@/components/cron-trigger";
 import { getActiveEvents } from "@/lib/queries";
 import { getRsvpSummary } from "@/lib/push";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
+import { isProjectEvent } from "@/lib/event-type";
 import { countSubscribers, getNotifyLog } from "@/lib/notify";
 import { PanitiaPushPanel } from "@/components/panitia-push-panel";
 
@@ -19,7 +20,7 @@ export default async function NotifikasiPage() {
   if (!(await isPanitia())) redirect("/panitia/login");
   const [counts, queue] = await Promise.all([getDashboardCounts(), getActionQueue()]);
   const nextRoutine = nextMalamJumatKe4();
-  const activeEvents = await getActiveEvents();
+  const activeEvents = (await getActiveEvents()).filter((ev) => !isProjectEvent(ev.event_type));
   const rsvps = await Promise.all(activeEvents.map(async (ev) => ({ ev, summary: await getRsvpSummary(ev.id) })));
   const [subs, notifyLog] = await Promise.all([countSubscribers(), getNotifyLog(12)]);
 
@@ -40,7 +41,7 @@ export default async function NotifikasiPage() {
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Inbox className="h-5 w-5" /></span>
           <div className="flex-1">
             <p className="text-sm font-extrabold text-ink">{queue.active} pengajuan perlu ditinjau</p>
-            <p className="text-xs text-stone-400">Kegiatan aktif — menunggu & perlu konfirmasi.</p>
+            <p className="text-xs text-stone-400">Pengajuan bantuan untuk acara dan proyek aktif.</p>
           </div>
           <ArrowRight className="h-4 w-4 text-stone-300" />
         </Link>
@@ -88,31 +89,38 @@ export default async function NotifikasiPage() {
         <PanitiaPushPanel counts={subs} log={notifyLog} />
       </section>
 
-      <div className="mt-6 space-y-3">
+      <div className="mt-6 space-y-4">
         <CronTrigger />
-        {rsvps.map(({ ev, summary }) => {
-          const starts = eventStartsAt(ev);
-          return (
-            <div key={ev.id} className="card px-5 py-4">
-              <p className="text-sm font-extrabold text-ink">{ev.title}</p>
-              <p className="text-xs text-stone-400">
-                {starts ? starts.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "Tanggal belum diatur"}
-                {ev.event_time ? ` · ${formatEventTime(ev.event_time)}` : ""}
-              </p>
-              <div className="mt-2 flex gap-2">
-                <span className="chip bg-emerald-100 text-emerald-800">Hadir: {summary.hadir}</span>
-                <span className="chip bg-stone-100 text-stone-600">Tidak: {summary.tidak}</span>
-              </div>
-              {summary.recent.length > 0 && (
-                <ul className="mt-2 space-y-1 text-xs text-stone-500">
-                  {summary.recent.slice(0, 6).map((r) => (
-                    <li key={r.id}>{r.nickname || "Anggota"} — <b className={r.answer === "hadir" ? "text-emerald-700" : "text-stone-500"}>{r.answer === "hadir" ? "Hadir" : "Tidak"}</b></li>
-                  ))}
-                </ul>
-              )}
+        {rsvps.length > 0 && (
+          <section aria-labelledby="rsvp-events-title">
+            <h2 id="rsvp-events-title" className="mb-3 text-xs font-extrabold uppercase tracking-widest text-stone-400">Konfirmasi Kehadiran Acara</h2>
+            <div className="space-y-3">
+              {rsvps.map(({ ev, summary }) => {
+                const starts = eventStartsAt(ev);
+                return (
+                  <div key={ev.id} className="card px-5 py-4">
+                    <p className="text-sm font-extrabold text-ink">{ev.title}</p>
+                    <p className="text-xs text-stone-400">
+                      {starts ? starts.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }) : "Tanggal belum diatur"}
+                      {ev.event_time ? ` · ${formatEventTime(ev.event_time)}` : ""}
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <span className="chip bg-emerald-100 text-emerald-800">Hadir: {summary.hadir}</span>
+                      <span className="chip bg-stone-100 text-stone-600">Tidak: {summary.tidak}</span>
+                    </div>
+                    {summary.recent.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-xs text-stone-500">
+                        {summary.recent.slice(0, 6).map((r) => (
+                          <li key={r.id}>{r.nickname || "Anggota"} — <b className={r.answer === "hadir" ? "text-emerald-700" : "text-stone-500"}>{r.answer === "hadir" ? "Hadir" : "Tidak"}</b></li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          </section>
+        )}
       </div>
 
       {queue.rows.length > 0 && (

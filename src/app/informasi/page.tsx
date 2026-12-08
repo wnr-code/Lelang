@@ -1,15 +1,16 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Moon, Clock3, MapPin, Mic, CalendarDays, ChevronRight, Megaphone, Archive } from "lucide-react";
+import { Moon, Clock3, MapPin, Mic, CalendarDays, ChevronRight, Megaphone, Archive, Building2 } from "lucide-react";
 import { PublicFooter, formatDate, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { getActiveEvents, getArchivedEvents, getAnnouncements } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
+import { eventTypeLabel, groupPublicEvents, PUBLIC_EVENT_GROUP_META, type PublicEventGroup } from "@/lib/event-type";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Informasi & Agenda Kegiatan",
-  description: "Pengumuman, agenda kegiatan, dan jadwal pengajian rutin bulanan Korwil Cigatas.",
+  description: "Pengumuman, agenda acara, proyek pembangunan, dan jadwal pengajian rutin Korwil Cigatas.",
 };
 
 export default async function InformasiPage() {
@@ -17,6 +18,9 @@ export default async function InformasiPage() {
   const archived = await getArchivedEvents();
   const announcements = await getAnnouncements();
   const nextRoutine = nextMalamJumatKe4();
+  const activeGroups = groupPublicEvents(events);
+  const archivedGroups = groupPublicEvents(archived);
+  const groupOrder: PublicEventGroup[] = ["events", "projects"];
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -28,7 +32,7 @@ export default async function InformasiPage() {
           </span>
           <div>
             <h1 className="text-xl font-extrabold text-ink">Informasi Kegiatan</h1>
-            <p className="text-xs text-stone-500">Pengumuman & agenda Korwil Cigatas.</p>
+            <p className="text-xs text-stone-500">Pengumuman, agenda acara, dan proyek pembangunan Cigatas.</p>
           </div>
         </div>
 
@@ -91,52 +95,76 @@ export default async function InformasiPage() {
           </div>
         </section>
 
-        {/* Agenda kegiatan aktif */}
-        <section className="mt-7">
-          <h2 className="mb-3 text-[15px] font-extrabold text-ink">Agenda Kegiatan</h2>
-          {events.length === 0 ? (
-            <div className="card px-5 py-6 text-center text-sm text-stone-500">Belum ada kegiatan aktif saat ini.</div>
-          ) : (
-            <div className="space-y-2.5">
-              {events.map((ev) => (
-                <Link key={ev.id} href={`/kegiatan/${ev.slug}`} className="card flex items-center gap-3 px-4 py-3.5 transition hover:shadow-md">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-                    <CalendarDays className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-extrabold text-ink">{ev.title}</p>
-                    <p className="text-[12px] text-stone-500">{formatDate(ev.event_date)}{ev.location ? ` · ${ev.location}` : ""}</p>
-                    <p className="mt-0.5 text-[11px] text-stone-400">Diumumkan {relativeTime(ev.created_at)}</p>
+        {/* Agenda acara dan proyek memakai kelompok terpisah. */}
+        {events.length === 0 ? (
+          <section className="mt-7"><div className="card px-5 py-6 text-center text-sm text-stone-500">Belum ada acara atau proyek aktif saat ini.</div></section>
+        ) : (
+          <div className="mt-7 space-y-6">
+            {groupOrder.map((groupKey) => {
+              const groupEvents = activeGroups[groupKey];
+              if (groupEvents.length === 0) return null;
+              const isProjectGroup = groupKey === "projects";
+              return (
+                <section key={groupKey} aria-labelledby={`agenda-${groupKey}`}>
+                  <div className="mb-3">
+                    <h2 id={`agenda-${groupKey}`} className="text-[15px] font-extrabold text-ink">{PUBLIC_EVENT_GROUP_META[groupKey].title}</h2>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-stone-400">{PUBLIC_EVENT_GROUP_META[groupKey].description}</p>
                   </div>
-                  <span className="chip shrink-0 bg-emerald-100 text-emerald-800">Aktif</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
+                  <div className="space-y-2.5">
+                    {groupEvents.map((ev) => (
+                      <Link key={ev.id} href={`/kegiatan/${ev.slug}`} className="card flex items-center gap-3 px-4 py-3.5 transition hover:shadow-md">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                          {isProjectGroup ? <Building2 className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-extrabold text-ink">{ev.title}</p>
+                          <p className="text-[12px] text-stone-500">{isProjectGroup ? "Rencana pengerjaan " : ""}{formatDate(ev.event_date)}{ev.end_date && ev.end_date !== ev.event_date ? ` – ${formatDate(ev.end_date)}` : ""}{!isProjectGroup && ev.location ? ` · ${ev.location}` : ""}</p>
+                          <p className="mt-0.5 text-[11px] text-stone-400">{eventTypeLabel(ev.event_type)} · diumumkan {relativeTime(ev.created_at)}</p>
+                        </div>
+                        <span className="chip shrink-0 bg-emerald-100 text-emerald-800">{isProjectGroup ? "Proyek aktif" : "Aktif"}</span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
 
-        {/* Riwayat */}
+        {/* Riwayat acara dan proyek juga dikelompokkan terpisah. */}
         <section className="mt-7">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[15px] font-extrabold text-ink">Kegiatan Terdahulu</h2>
+            <h2 className="text-[15px] font-extrabold text-ink">Riwayat Kebaikan</h2>
             <Link href="/arsip" className="inline-flex items-center gap-0.5 text-[12px] font-bold text-emerald-700">
               Semua arsip <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           {archived.length === 0 ? (
-            <div className="card px-5 py-5 text-center text-sm text-stone-500">Belum ada arsip kegiatan.</div>
+            <div className="card px-5 py-5 text-center text-sm text-stone-500">Belum ada arsip acara atau proyek.</div>
           ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {archived.slice(0, 4).map((ev) => (
-                <Link key={ev.id} href={`/arsip/${ev.slug}`} className="card flex items-center gap-3 px-4 py-3.5 transition hover:shadow-md">
-                  <Archive className="h-4 w-4 shrink-0 text-stone-400" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-ink">{ev.title}</p>
-                    <p className="text-[12px] text-stone-400">{formatDate(ev.event_date)}</p>
-                  </div>
-                </Link>
-              ))}
+            <div className="space-y-5">
+              {groupOrder.map((groupKey) => {
+                const groupEvents = archivedGroups[groupKey].slice(0, 4);
+                if (groupEvents.length === 0) return null;
+                const isProjectGroup = groupKey === "projects";
+                return (
+                  <section key={groupKey} aria-label={PUBLIC_EVENT_GROUP_META[groupKey].title}>
+                    <h3 className="mb-2 text-[13px] font-extrabold text-ink">{isProjectGroup ? "Proyek Pembangunan Selesai" : `${PUBLIC_EVENT_GROUP_META[groupKey].title} Terdahulu`}</h3>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {groupEvents.map((ev) => (
+                        <Link key={ev.id} href={`/arsip/${ev.slug}`} className="card flex items-center gap-3 px-4 py-3.5 transition hover:shadow-md">
+                          {isProjectGroup ? <Building2 className="h-4 w-4 shrink-0 text-emerald-700" /> : <Archive className="h-4 w-4 shrink-0 text-stone-400" />}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-ink">{ev.title}</p>
+                            <p className="text-[12px] text-stone-400">{formatDate(ev.event_date)} · {eventTypeLabel(ev.event_type)}</p>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </section>

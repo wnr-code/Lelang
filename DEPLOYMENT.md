@@ -173,23 +173,26 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 
 ## 8. Supabase (sudah siap)
 
-- Sebelum deploy otomasi ucapan dan kategori kegiatan, terapkan berurutan
-  `supabase/migrations/20261127_event_thanks.sql` lalu
-  `supabase/migrations/20261127_event_type_completion.sql` pada proyek yang sudah ada.
+- Ledger Supabase proyek ini mencatat migrasi otomasi ucapan dan jenis kegiatan sebagai sudah
+  diterapkan: `supabase/migrations/20261208002927_event_thanks_automation.sql` lalu
+  `supabase/migrations/20261208002933_event_type_completion_gate.sql`. Untuk proyek lain yang
+  sudah ada, terapkan berurutan hanya bila versi tersebut belum tercatat di ledger.
   Migrasi pertama menambah tanggal akhir, status batal, flag auto-ucapan, dan tabel riwayat;
   migrasi kedua menambah jenis kegiatan. Untuk proyek pembangunan/renovasi, ucapan menunggu
   panitia menandai status selesai dan dijadwalkan setelah tanggal konfirmasi selesai.
-- Migrasi fondasi `supabase/migrations/20261128_barang_tenaga_status.sql` sudah
+- Migrasi fondasi `supabase/migrations/20261128032421_barang_tenaga_status_verifikasi.sql` sudah
   diterapkan ke proyek asli. Untuk proyek baru cukup jalankan `schema.sql` terbaru.
-- Migrasi atomik `supabase/migrations/20261206_audit_admin_atomic_rate_limit.sql` sudah
+- Migrasi atomik `supabase/migrations/20261206113007_audit_admin_atomic_rate_limit.sql` sudah
   diterapkan ke proyek asli (RPC `consume_rate_limit`, hanya dapat dipanggil `service_role`).
-  Untuk proyek yang sudah ada, terapkan migrasi ini sebelum deploy kode limiter; `schema.sql`
-  terbaru juga menyertakan fungsi tersebut untuk pemasangan baru.
-- Migrasi Infaq Dana tanggal 2026-12-06 tersedia di repo: `20261206_infaq_dana_manual.sql`,
-  `20261206_realokasi_infaq.sql`, `20261206_rekap_bendahara_multi_acara.sql`,
-  `20261206_zz_kunci_cakupan_dana.sql`, dan
-  `20261206_zzz_audit_jejak_dan_batas_realokasi.sql`. **Cek status penerapannya sebelum dipakai.**
-  Keberadaan berkas tidak berarti fitur draf sudah live.
+  Untuk proyek lain yang sudah ada, terapkan migrasi ini sebelum deploy kode limiter hanya bila
+  versinya belum tercatat di ledger; `schema.sql` terbaru juga menyertakan fungsi tersebut untuk
+  pemasangan baru.
+- Ledger Supabase proyek ini mencatat migrasi Infaq Dana berikut sebagai sudah diterapkan:
+  `20261206004230_infaq_dana_manual.sql`, `20261206023717_rekap_bendahara_multi_acara.sql`,
+  `20261206023727_realokasi_infaq.sql`, `20261206023738_kunci_cakupan_dana.sql`,
+  `20261206025832_audit_jejak_dan_batas_realokasi.sql`, dan
+  `20261206225523_infaq_dana_payment_method.sql`. Ledger mencatat riwayat SQL, bukan jaminan
+  bahwa fitur draf atau konfigurasi saat ini sudah live; verifikasi kondisi target sebelum dipakai.
 - Skema: `supabase/schema.sql` — tabel inti kegiatan/pemenuhan, buku Infaq Dana,
   realokasi, dan RLS. Akses buku uang hanya lewat service-role di server.
 - Seed: `supabase/seed.sql` — 2 kegiatan, 12 item, 11 pengajuan, 9 pemenuhan, 4 sisa, 2 foto.
@@ -244,12 +247,20 @@ Panitia juga bisa memicu pemeriksaan manual lewat tombol **Kirim Pengingat Sekar
 `/panitia/notifikasi`.
 
 > Catatan: cron berjalan di sisi Supabase, jadi tidak perlu mengubah build command
-> Workers Builds maupun menambah `scheduled` handler atau cron baru di Worker. Sebelum
-> deploy kode, terapkan migrasi `supabase/migrations/20261127_event_thanks.sql` dan
-> `supabase/migrations/20261127_event_type_completion.sql`. Selama route
-> `/api/cron/reminders` sudah ter-deploy, pengingat dan ucapan yang jatuh tempo diproses otomatis.
+> Workers Builds maupun menambah `scheduled` handler atau cron baru di Worker. Ledger proyek ini
+> sudah mencatat migrasi `supabase/migrations/20261208002927_event_thanks_automation.sql` dan
+> `supabase/migrations/20261208002933_event_type_completion_gate.sql`; pada proyek lain, terapkan
+> hanya jika versinya belum tercatat. Selama route `/api/cron/reminders` sudah ter-deploy,
+> pengingat dan ucapan yang jatuh tempo diproses otomatis.
 >
-> **Penting:** URL cron memakai domain `*.workers.dev` (bukan domain kustom
+> **Riwayat ledger ≠ konfigurasi aktif:** SQL ledger dalam
+> `supabase/migrations/20261128042731_cron_pengingat_push.sql` mencatat URL
+> `https://lelang.cgs.my.id/api/cron/reminders`. Pemeriksaan baca-saja saat rekonsiliasi
+> menemukan job aktif `lelang-reminders` berjalan tiap 15 menit dengan URL
+> `https://lelang.appwnr.workers.dev/api/cron/reminders`. Berkas migrasi adalah riwayat SQL,
+> bukan snapshot konfigurasi cron saat ini; rekonsiliasi lokal ini tidak mengubah job tersebut.
+>
+> **Penting:** URL cron yang aktif memakai domain `*.workers.dev` (bukan domain kustom
 > `lelang.cgs.my.id`) karena domain kustom dilindungi Cloudflare Bot Fight Mode /
 > challenge yang menolak permintaan server-ke-server (`403 Just a moment...`).
 > Domain `workers.dev` tidak kena challenge, sehingga panggilan pg_net sampai ke Worker.
@@ -284,7 +295,7 @@ usulan (waktu, pelaku anggota/panitia/sistem, catatan). Ditampilkan di halaman l
 jebakan waktu (`_ts`, tolak <1,2 detik atau >3 jam), dan rate limit `rate_limits`
 (maks. 20 pengajuan/jam per nomor WA/IP). Kuota dikonsumsi atomik agar request serentak
 tidak melewati batas. RPC Supabase sudah tersedia di proyek asli lewat migrasi
-`20261206_audit_admin_atomic_rate_limit.sql`.
+`20261206113007_audit_admin_atomic_rate_limit.sql`.
 
 **WhatsApp panitia.** Disetel di `/panitia/pengaturan` (tabel `app_settings`, kunci
 `panitia_wa`), dinormalisasi ke `62xxx`. Dipakai tombol konfirmasi pengajuan/usulan.

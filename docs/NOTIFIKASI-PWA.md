@@ -156,7 +156,7 @@ Berkas yang dihasilkan:
 - `notify_log` — riwayat pengiriman: jenis, tag, judul, isi, jumlah sasaran per
   peran, jumlah terkirim/gagal. Hanya `service_role` yang boleh mengakses.
 - SQLite preview: `SCHEMA_VERSION` 9 (`src/lib/db.ts`).
-- Supabase: `supabase/migrations/20261205_notif_aktivitas.sql` (sudah diterapkan).
+- Supabase: `supabase/migrations/20261205154352_notif_aktivitas.sql` (sudah diterapkan).
 
 ## 7. Service worker
 

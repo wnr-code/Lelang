@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, ArrowLeft, Clock3, ClipboardList, HandHeart, CalendarClock } from "lucide-react";
+import { CalendarDays, MapPin, ArrowLeft, Clock3, ClipboardList, HandHeart, CalendarClock, Building2 } from "lucide-react";
 import { PublicFooter, ProgressBar, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { AuctionBoard } from "@/components/auction-board";
@@ -13,7 +13,7 @@ import { getEventBySlug, getItemsWithStatus, getPanitiaWa } from "@/lib/queries"
 import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime, formatWIBDateTime, fulfillmentDeadline, formatDeadlineWIB, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
-import { eventTypeLabel } from "@/lib/event-type";
+import { eventTypeLabel, isProjectEvent } from "@/lib/event-type";
 import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
 import { InfoHint } from "@/components/info-hint";
 import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
@@ -28,13 +28,15 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const items = await getItemsWithStatus(event.id, "public");
   const panitiaWa = await getPanitiaWa();
   const isActive = event.status === "active";
-  const starts = eventStartsAt(event);
-  const timeText = formatEventTime(event.event_time);
+  const isProject = isProjectEvent(event.event_type);
+  // Proyek berjangka tidak diperlakukan sebagai satu acara yang dimulai pada jam tertentu.
+  const starts = isProject ? null : eventStartsAt(event);
+  const timeText = isProject ? "" : formatEventTime(event.event_time);
   const stats = summarizeAuction(items);
-  // Satu sumber angka: kartu "Progres pemenuhan" dan banner Lelang Live dibaca
-  // dari ringkasan yang sama, jadi tidak mungkin berbeda (dulu dua kueri terpisah).
+  // Satu sumber angka untuk ringkasan progres dan banner acara.
   const progress = { total: stats.total, fulfilled: stats.fulfilled };
-  const deadline = fulfillmentDeadline(event.event_date);
+  const deadline = isProject ? null : fulfillmentDeadline(event.event_date);
+  const progressPct = progress.total > 0 ? Math.round((progress.fulfilled / progress.total) * 100) : 0;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -47,7 +49,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <ShareBanner
             url={`/kegiatan/${event.slug}`}
             title={`Lelang Kebaikan — ${event.title}`}
-            text={`Yuk bantu penuhi kebutuhan ${event.title} bersama Cigatas! #UlahTinggalAngger`}
+            text={isProject
+              ? `Yuk dukung proyek pembangunan ${event.title} melalui material dan tenaga bersama Cigatas! #UlahTinggalAngger`
+              : `Yuk bantu penuhi kebutuhan ${event.title} bersama Cigatas! #UlahTinggalAngger`}
             label="Bagikan"
           />
         </div>
@@ -56,13 +60,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <div className="banner-grad text-white">
             <div className="px-5 pb-2 pt-5">
               <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-100">
-                {event.status === "cancelled" ? "Kegiatan Dibatalkan" : isActive ? "Kegiatan Aktif" : "Kegiatan Selesai"}
+                {event.status === "cancelled"
+                  ? isProject ? "Proyek Dibatalkan" : "Kegiatan Dibatalkan"
+                  : isActive
+                    ? isProject ? "Proyek Pembangunan Aktif" : "Kegiatan Aktif"
+                    : isProject ? "Proyek Selesai" : "Kegiatan Selesai"}
               </p>
               <h1 className="mt-1 text-2xl font-extrabold">{event.title}</h1>
               <span className="mt-2 inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-extrabold text-white ring-1 ring-white/20">{eventTypeLabel(event.event_type)}</span>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-emerald-50">
-                <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}{event.end_date && event.end_date !== event.event_date ? ` – ${formatDate(event.end_date)}` : ""}</span>
-                {timeText && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{timeText}</span>}
+                <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{isProject ? "Rencana pengerjaan: " : ""}{formatDate(event.event_date)}{event.end_date && event.end_date !== event.event_date ? ` – ${formatDate(event.end_date)}` : ""}</span>
+                {!isProject && timeText && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{timeText}</span>}
                 {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
               </div>
               {isActive && starts && (
@@ -79,38 +87,65 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
           <div className="px-5 py-4">
             <p className="text-sm leading-relaxed text-stone-600">{event.description}</p>
-            <div className="mt-4">
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-bold text-stone-500">Progres pemenuhan</span>
-                <span className="font-extrabold text-emerald-700">{progress.fulfilled} dari {progress.total} item</span>
+            {!isProject && (
+              <div className="mt-4">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-bold text-stone-500">Progres pemenuhan</span>
+                  <span className="font-extrabold text-emerald-700">{progress.fulfilled} dari {progress.total} item</span>
+                </div>
+                <ProgressBar value={progress.fulfilled} max={progress.total} />
               </div>
-              <ProgressBar value={progress.fulfilled} max={progress.total} />
-            </div>
+            )}
             <Link href={`/rekap/${event.slug}`} className="btn-secondary mt-4 w-full py-2.5 text-xs">
-              <ClipboardList className="h-4 w-4" /> Lihat Rekap Pemenuhan
+              <ClipboardList className="h-4 w-4" /> {isProject ? "Lihat Rekap Proyek" : "Lihat Rekap Pemenuhan"}
             </Link>
           </div>
         </section>
 
         {/* Tampilkan ajakan dan status lelang tepat setelah ringkasan acara agar langsung terlihat. */}
         {isActive && (
-          <section className="mt-5" aria-label="Status lelang">
-            <LelangLive
-              eventTitle={event.title}
-              startsAt={starts ? starts.toISOString() : null}
-              deadlineAt={deadline ? deadline.toISOString() : null}
-              stats={stats}
-              deadlineLabel={deadline ? formatDeadlineWIB(deadline) : ""}
-              eventStartLabel={starts ? formatWIBDateTime(starts) : ""}
-            />
+          <section className="mt-5" aria-label={isProject ? "Progres proyek pembangunan" : "Status lelang"}>
+            {isProject ? (
+              <div className="card overflow-hidden border-l-4 border-emerald-600 px-5 py-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                    <Building2 className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-700">Proyek pembangunan aktif</p>
+                    <h2 className="mt-1 text-[17px] font-extrabold leading-tight text-ink">Dukungan Material &amp; Tenaga</h2>
+                    <p className="mt-1 text-[12px] leading-relaxed text-stone-500">Pilih kebutuhan proyek sesuai kelompoknya: material/perlengkapan, konsumsi pekerja, atau tenaga/keahlian.</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-3 text-xs">
+                  <span className="font-bold text-stone-500">Kebutuhan proyek terpenuhi</span>
+                  <span className="shrink-0 font-extrabold text-emerald-700">{progress.fulfilled}/{progress.total} · {progressPct}%</span>
+                </div>
+                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-emerald-100" role="progressbar" aria-label="Progres kebutuhan proyek" aria-valuenow={progress.fulfilled} aria-valuemin={0} aria-valuemax={progress.total}>
+                  <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-700 transition-all" style={{ width: `${progressPct}%` }} />
+                </div>
+                <p className="mt-2 text-[12px] font-semibold text-stone-500">
+                  {stats.needHelp > 0 ? `${stats.needHelp} kebutuhan masih menunggu dukungan.` : "Alhamdulillah, semua kebutuhan proyek sudah terpenuhi."}
+                </p>
+              </div>
+            ) : (
+              <LelangLive
+                eventTitle={event.title}
+                startsAt={starts ? starts.toISOString() : null}
+                deadlineAt={deadline ? deadline.toISOString() : null}
+                stats={stats}
+                deadlineLabel={deadline ? formatDeadlineWIB(deadline) : ""}
+                eventStartLabel={starts ? formatWIBDateTime(starts) : ""}
+              />
+            )}
           </section>
         )}
 
         {/* Papan lelang: carousel butuh PJ + grid kartu per kategori */}
-        <section className="mt-6" aria-label="Papan lelang kebutuhan">
-          <LelangTitle />
+        <section className="mt-6" aria-label={isProject ? "Daftar kebutuhan proyek" : "Papan lelang kebutuhan"}>
+          <LelangTitle project={isProject} />
           <div className="mt-4">
-            <AuctionBoard items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} eventId={event.id} />
+            <AuctionBoard items={items} isActive={isActive} slug={event.slug} panitiaWa={panitiaWa} eventId={event.id} eventType={event.event_type} />
           </div>
         </section>
 
@@ -118,16 +153,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {isActive && (
           <section className="card mt-6 px-5 py-4">
             <p className="flex items-center gap-2 text-[13px] font-extrabold text-emerald-800">
-              <HandHeart className="h-4 w-4 text-emerald-600" /> Gotong Royong &amp; Patungan
-              <InfoHint title="Gotong Royong dan Patungan">
+              <HandHeart className="h-4 w-4 text-emerald-600" /> {isProject ? "Bantu Proyek Bersama" : "Gotong Royong & Patungan"}
+              <InfoHint title={isProject ? "Dukungan Proyek" : "Gotong Royong dan Patungan"}>
                 <p>
                   Setiap kebutuhan bisa dipenuhi bersama oleh banyak anggota. Tidak harus satu
                   orang dan boleh sebagian sesuai kemampuan.
                 </p>
-                <p>
-                  Penyerahan barang bisa bertahap sesuai kesanggupan. Koordinasikan dengan panitia.
-                  Lelang kebutuhan untuk bantuan barang dan tenaga, tanpa pembayaran uang.
-                </p>
+                {isProject ? (
+                  <p>Material, perlengkapan, konsumsi pekerja, serta tenaga/keahlian dicatat sebagai kebutuhan proyek. Koordinasikan penyerahan dengan panitia.</p>
+                ) : (
+                  <p>Penyerahan barang bisa bertahap sesuai kesanggupan. Koordinasikan dengan panitia. Lelang kebutuhan untuk bantuan barang dan tenaga, tanpa pembayaran uang.</p>
+                )}
               </InfoHint>
             </p>
             {deadline && (
@@ -143,7 +179,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <InfaqDanaLinkCard
             href={`/infaq-dana?kegiatan=${event.slug}`}
             title="Bantu dengan Infaq Dana"
-            description="Ingin berbagi dalam bentuk dana? Transfer melalui rekening yang tersedia, lalu kirim konfirmasi. Jumlah infaq tidak ditampilkan."
+            description={isProject
+              ? "Ingin membantu biaya material atau kebutuhan proyek? Salurkan Infaq Dana melalui rekening yang tersedia, lalu kirim konfirmasi."
+              : "Ingin berbagi dalam bentuk dana? Transfer melalui rekening yang tersedia, lalu kirim konfirmasi. Jumlah infaq tidak ditampilkan."}
           />
         </section>
 
@@ -156,9 +194,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {isActive && (
           <section className="mt-6">
             <div className="card px-5 py-4">
-              <h2 className="text-[15px] font-extrabold text-ink">Tidak menemukan yang kamu cari?</h2>
+              <h2 className="text-[15px] font-extrabold text-ink">{isProject ? "Ada kebutuhan proyek yang belum tercantum?" : "Tidak menemukan yang kamu cari?"}</h2>
               <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
-                Usulkan barang/kebutuhan baru. Panitia akan meninjau dan menyetujui sebelum menjadi kebutuhan resmi kegiatan.
+                {isProject
+                  ? "Usulkan material, perlengkapan, atau keahlian yang dibutuhkan. Panitia akan meninjau sebelum ditambahkan ke proyek."
+                  : "Usulkan barang/kebutuhan baru. Panitia akan meninjau dan menyetujui sebelum menjadi kebutuhan resmi kegiatan."}
               </p>
               <div className="mt-3">
                 <ProposalForm eventId={event.id} panitiaWa={panitiaWa} />
@@ -169,7 +209,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
         {!isActive && (
           <div className="card mt-6 px-5 py-4 text-center">
-            <p className="text-sm font-bold text-stone-600">{event.status === "cancelled" ? "Kegiatan ini dibatalkan oleh panitia." : "Kegiatan ini sudah selesai."}</p>
+            <p className="text-sm font-bold text-stone-600">{event.status === "cancelled"
+              ? isProject ? "Proyek ini dibatalkan oleh panitia." : "Kegiatan ini dibatalkan oleh panitia."
+              : isProject ? "Proyek ini sudah selesai." : "Kegiatan ini sudah selesai."}</p>
             {event.status !== "cancelled" && <Link href={`/arsip/${event.slug}`} className="btn-secondary mt-3">Lihat Laporan & Arsip</Link>}
           </div>
         )}

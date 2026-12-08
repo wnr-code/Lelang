@@ -116,12 +116,12 @@ memuatnya. Realokasi, alokasi, dan nominal infaq tidak ditampilkan kepada publik
 
 - Skema SQLite: `src/lib/db.ts` (versi 16; data lama diasumsikan transfer karena sebelumnya belum ada pilihan tunai).
 - Migrasi Supabase:
-  `20261206_infaq_dana_manual.sql`,
-  `20261206_realokasi_infaq.sql`,
-  `20261206_rekap_bendahara_multi_acara.sql`,
-  `20261206_zz_kunci_cakupan_dana.sql`,
-  `20261206_zzz_audit_jejak_dan_batas_realokasi.sql`, dan
-  `20261206_zzzz_infaq_dana_payment_method.sql`.
-- Berkas migrasi tersedia untuk ditinjau. **Ketersediaan berkas bukan bukti
-  bahwa migrasi sudah diterapkan atau fitur sudah live.** Deployment dan
-  penerapan migrasi dilakukan sebagai langkah terpisah setelah pemeriksaan.
+  `20261206004230_infaq_dana_manual.sql`,
+  `20261206023717_rekap_bendahara_multi_acara.sql`,
+  `20261206023727_realokasi_infaq.sql`,
+  `20261206023738_kunci_cakupan_dana.sql`,
+  `20261206025832_audit_jejak_dan_batas_realokasi.sql`, dan
+  `20261206225523_infaq_dana_payment_method.sql`.
+- Ledger Supabase proyek yang diperiksa mencatat versi-versi di atas sebagai sudah diterapkan.
+  Ledger adalah riwayat SQL, bukan snapshot kondisi runtime atau bukti fitur sudah live; deployment
+  kode dan verifikasi konfigurasi tetap dilakukan terpisah.

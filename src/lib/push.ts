@@ -3,6 +3,7 @@
 import { isSupabaseConfigured, getSupabase, loadSqliteDb, throwIfError, TABLES } from "./supabase";
 import { getActiveEvents, getAllEvents } from "./queries";
 import { eventStartsAt, eventThanksAt, reminderAt, formatEventTime, REMINDER_HOURS } from "./event-time";
+import { isProjectEvent } from "./event-type";
 import type { CigatasVoiceId } from "./cigatas-audio";
 import { generateVapidKeys, sendWebPush, type VapidKeys, type PushSubscriptionData } from "./webpush";
 
@@ -52,15 +53,22 @@ Semoga setiap kebaikan menjadi amal jariyah, dilipatgandakan pahalanya, serta me
 
 Jazakumullahu Khairan Katsiran.`;
 
+export const PROJECT_THANKS_BODY = `Alhamdulillah, proyek pembangunan telah dikonfirmasi selesai oleh panitia. Keluarga Besar Cigatas mengucapkan terima kasih kepada semua yang telah membantu melalui material, perlengkapan, konsumsi pekerja, tenaga, dan keahlian.
+
+Semoga setiap kebaikan menjadi amal jariyah, dilipatgandakan pahalanya, serta membawa keberkahan bagi kita semua.
+
+Jazakumullahu Khairan Katsiran.`;
+
 /** Payload tetap generik: tidak pernah memuat nominal atau identitas donor. */
-export function buildEventThanksPayload(event: { id: number; slug: string }): ReminderPayload {
+export function buildEventThanksPayload(event: { id: number; slug: string; event_type?: unknown }): ReminderPayload {
+  const project = isProjectEvent(event.event_type);
   return {
     type: "thanks",
     title: EVENT_THANKS_TITLE,
-    body: EVENT_THANKS_BODY,
-    url: `/kegiatan/${event.slug}`,
+    body: project ? PROJECT_THANKS_BODY : EVENT_THANKS_BODY,
+    url: project ? `/arsip/${event.slug}` : `/kegiatan/${event.slug}`,
     image: "/images/hero-mosque.webp",
-    tag: `event-thanks-${event.id}`,
+    tag: `${project ? "project" : "event"}-thanks-${event.id}`,
     eventId: event.id,
     askRsvp: false,
     voiceId: "thanks",
@@ -258,12 +266,12 @@ async function markSent(eventId: number, endpoint: string): Promise<void> {
 }
 
 /**
- * Kirim pengingat untuk semua acara aktif yang sudah masuk jendela
- * [mulai - 4 jam, mulai). Dipanggil oleh cron Worker tiap 15 menit,
- * dan bisa dipicu manual oleh panitia. Idempoten (push_reminders).
+ * Kirim pengingat RSVP untuk acara aktif yang sudah masuk jendela
+ * [mulai - 4 jam, mulai). Proyek pembangunan dikecualikan karena tidak memiliki
+ * satu waktu mulai/RSVP. Dipanggil oleh cron tiap 15 menit dan idempoten.
  */
 export async function sendDueReminders(now = new Date()): Promise<{ checked: number; sent: number; failed: number; events: string[] }> {
-  const events = await getActiveEvents();
+  const events = (await getActiveEvents()).filter((event) => !isProjectEvent(event.event_type));
   const subs = await listSubscriptions();
   const keys = await getVapidKeys();
   let sent = 0;
