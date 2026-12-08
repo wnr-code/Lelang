@@ -19,6 +19,7 @@ import {
 import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { TutorialVideoPlayer } from "@/components/tutorial-video-player";
+import { ShareBanner } from "@/components/share-banner";
 import { getActiveEvents, getItemsWithStatus } from "@/lib/queries";
 import { isProjectEvent } from "@/lib/event-type";
 import type { ItemStatus } from "@/lib/types";
@@ -26,10 +27,29 @@ import VIDEO_CONTENT from "@/lib/tutorial-video-scenes.json";
 import VIDEO_TIMELINE from "@/lib/tutorial-video-timeline.json";
 
 export const dynamic = "force-dynamic";
+const tutorialDescription =
+  "Panduan publik Lelang Kebaikan Cigatas: temukan acara atau proyek, pilih kategori kebutuhan, kirim bantuan, dan lacak statusnya.";
+
 export const metadata = {
   title: "Tutorial Anggota",
-  description:
-    "Panduan publik Lelang Kebaikan Cigatas: temukan acara atau proyek, pilih kategori kebutuhan, kirim bantuan, dan lacak statusnya.",
+  description: tutorialDescription,
+  openGraph: {
+    title: "Panduan Anggota Lelang Kebaikan Cigatas",
+    description: tutorialDescription,
+    url: "https://lelang.cgs.my.id/tutorial",
+    images: [{
+      url: "/images/tutorial-share.jpg",
+      width: 1376,
+      height: 768,
+      alt: "Ilustrasi tutorial Lelang Kebaikan Cigatas: warga berbagi melalui ponsel",
+    }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Panduan Anggota Lelang Kebaikan Cigatas",
+    description: tutorialDescription,
+    images: ["/images/tutorial-share.jpg"],
+  },
 };
 
 const STEP_IMAGES = [
@@ -214,6 +234,33 @@ export default async function TutorialPage() {
             <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-amber-200" /> Nomor WhatsApp untuk panitia</span>
             <span className="inline-flex items-center gap-1.5"><MessageCircle className="h-4 w-4 text-amber-200" /> Barang, sembako, atau tenaga</span>
           </div>
+        </section>
+
+        <section className="mt-4 flex flex-col gap-3 rounded-[22px] border border-emerald-100 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-4" aria-label="Bagikan panduan tutorial">
+          <div className="flex min-w-0 items-center gap-3">
+            <Image
+              src="/images/tutorial-share.jpg"
+              alt="Gambar tutorial Lelang Kebaikan Cigatas"
+              width={1376}
+              height={768}
+              className="h-16 w-28 shrink-0 rounded-xl object-cover"
+            />
+            <div className="min-w-0">
+              <h2 className="text-sm font-extrabold text-ink">Bagikan panduan ini</h2>
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-stone-500">
+                Kirim tautan dan gambar tutorial ke WhatsApp atau media sosial.
+              </p>
+            </div>
+          </div>
+          <ShareBanner
+            url="https://lelang.cgs.my.id/tutorial"
+            title="Panduan Anggota Lelang Kebaikan Cigatas"
+            text="Yuk pelajari cara ikut Lelang Kebaikan Cigatas—dari memilih kebutuhan, mengirim bantuan, sampai melacaknya. #UlahTinggalAngger"
+            image="/images/tutorial-share.jpg"
+            imageFilename="panduan-lelang-kebaikan-cigatas.jpg"
+            label="Bagikan ke WA / media sosial"
+            className="shrink-0 rounded-xl px-3.5 py-2.5 text-xs"
+          />
         </section>
 
         <section id="video" className="mt-7 scroll-mt-24" aria-labelledby="video-title">
