@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { CalendarPlus } from "lucide-react";
 import { isPanitia } from "@/lib/auth";
 import { getAllEvents, getItemsWithStatus } from "@/lib/queries";
+import { isPlannedEventEndDatePassed } from "@/lib/event-period";
 import { CreateEventForm, EventCard } from "@/components/panitia-events";
 import { EmptyState } from "@/components/ui";
 
@@ -29,7 +30,7 @@ export default async function KelolaKegiatanPage() {
       ) : (
         <div className="space-y-4">
           {eventItems.map(({ ev, items }) => (
-            <EventCard key={ev.id} event={ev} items={items} />
+            <EventCard key={ev.id} event={ev} items={items} plannedEndPassed={ev.status === "active" && isPlannedEventEndDatePassed(ev)} />
           ))}
         </div>
       )}

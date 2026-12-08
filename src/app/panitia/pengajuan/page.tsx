@@ -34,9 +34,8 @@ export default async function PengajuanPage({
   const requestedEventId = sp.event ? Number(sp.event) : undefined;
 
   const events = await getAllEvents();
-  const now = new Date();
   const reasonById = new Map<number, ReturnType<typeof archiveReason>>(
-    events.map((e) => [e.id, archiveReason(e, now)]),
+    events.map((e) => [e.id, archiveReason(e)]),
   );
   const isArchived = (eventId: number) => reasonById.get(eventId) != null;
 
@@ -84,8 +83,8 @@ export default async function PengajuanPage({
           <h1 className="text-xl font-extrabold text-ink">{wantArchive ? "Pengajuan Arsip" : "Kelola Pengajuan"}</h1>
           <p className="mt-0.5 text-sm text-stone-500">
             {wantArchive
-              ? "Kegiatan yang sudah lewat atau diarsipkan. Dipisah dari dasbor aktif."
-              : `${pendingCount > 0 ? `${pendingCount} menunggu konfirmasi.` : "Tidak ada yang menunggu."} Satu tombol memajukan status — kartu tetap di sini.`}
+              ? "Kegiatan yang ditandai selesai, diarsipkan, atau dibatalkan oleh panitia. Dipisah dari dasbor aktif."
+              : `${pendingCount > 0 ? `${pendingCount} menunggu konfirmasi.` : "Tidak ada yang menunggu."} Satu tombol memajukan status pengajuan; kegiatan berstatus Aktif tetap di sini sampai panitia mengubah statusnya.`}
           </p>
           <p className="mt-1 text-[12px] text-stone-400">
             Disetujui ≠ diterima fisik. Jumlah diterima hanya bertambah saat ditandai diterima.
@@ -111,8 +110,8 @@ export default async function PengajuanPage({
           title={wantArchive ? "Arsip kosong" : "Tidak ada pengajuan aktif"}
           subtitle={
             wantArchive
-              ? "Belum ada pengajuan dari kegiatan yang sudah lewat atau diarsipkan."
-              : "Pengajuan anggota dari kegiatan yang masih berjalan akan muncul di sini untuk ditinjau."
+              ? "Belum ada pengajuan dari kegiatan yang ditandai selesai, diarsipkan, atau dibatalkan."
+              : "Pengajuan dari kegiatan berstatus Aktif tetap tampil meski tanggal rencana lewat, sampai panitia mengubah status kegiatan."
           }
         />
       ) : wantArchive ? (

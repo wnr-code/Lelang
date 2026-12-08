@@ -99,7 +99,7 @@ export function CreateEventForm() {
   );
 }
 
-export function EventCard({ event, items }: { event: EventRow; items: ItemWithStatus[] }) {
+export function EventCard({ event, items, plannedEndPassed = false }: { event: EventRow; items: ItemWithStatus[]; plannedEndPassed?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -131,6 +131,13 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
           </button>
         </div>
         <p className="mt-2 text-xs font-bold text-stone-500">{fulfilled}/{items.length} item terpenuhi{event.status === "draft" ? " · belum dipublikasikan" : ` · /kegiatan/${event.slug}`}</p>
+
+        {plannedEndPassed && (
+          <div role="status" className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+            <p className="font-extrabold">Tanggal akhir rencana sudah lewat</p>
+            <p className="mt-0.5">Kegiatan tetap Aktif sampai panitia mengubah statusnya. Jika kegiatan masih berjalan, perbarui tanggal akhir; jika sudah selesai, gunakan tombol Tandai Selesai → Arsip.</p>
+          </div>
+        )}
 
         <div className="mt-3 flex flex-wrap gap-2">
           {event.status === "draft" && (

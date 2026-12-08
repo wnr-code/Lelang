@@ -916,9 +916,8 @@ export async function purgeRejectedSubmissionsAction(scope: "aktif" | "arsip", e
   if (scope !== "aktif" && scope !== "arsip") return fail("Cakupan tidak valid. Muat ulang halaman.");
   if (eventId != null && !validId(eventId)) return fail("Kegiatan tidak valid. Muat ulang halaman.");
   const events = await getAllEvents();
-  const now = new Date();
   const wantArchive = scope === "arsip";
-  const scoped = events.filter((e) => (archiveReason(e, now) != null) === wantArchive);
+  const scoped = events.filter((e) => (archiveReason(e) != null) === wantArchive);
   const targets = eventId != null ? scoped.filter((e) => e.id === Number(eventId)) : scoped;
   if (targets.length === 0) return ok("Tidak ada pengajuan ditolak pada cakupan ini.");
   const r = await purgeRejectedSubmissions(targets.map((e) => e.id));
