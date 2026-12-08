@@ -3133,9 +3133,11 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   check("palu banner beranimasi", home.includes("<AnimatedGavel") && home.includes('from "@/components/animated-gavel"'));
   check("palu banner tidak lagi gambar diam", !home.includes('src="/images/gavel.webp"\n                  alt=""'));
 
-  // --- Jarak tombol dengan kartu acara ---
-  check("kartu acara tidak lagi menempel absolut", !home.includes("absolute inset-x-4 bottom-3"));
-  check("kartu acara mengalir dengan jarak ringkas", home.includes('className="mt-4 flex items-center gap-3 rounded-2xl bg-white/95'));
+  // --- Banner ringkas; semua acara aktif hanya tampil di marquee ---
+  check("kartu kegiatan tidak diulang di dalam banner", !home.includes("Acara Terdekat") && !home.includes("Proyek Pembangunan Aktif"));
+  check("proyek tidak punya bagian khusus di beranda", !home.includes('id="proyek"') && !home.includes("home-projects-title"));
+  check("judul marquee sesuai untuk semua kegiatan", home.includes("Kegiatan Lelang Aktif") && home.includes("Acara dan proyek aktif tampil bersama di sini."));
+  check("marquee beranda menerima semua kegiatan aktif", home.includes("<EventCarousel events={events} />"));
   check("banner tidak lagi memakai tinggi paksa", !home.includes("min-h-[344px]") && !home.includes("pb-20"));
   check("baris tombol punya jarak antar tombol", home.includes('mt-4 flex flex-wrap items-center gap-2.5'));
   const newIllustrations = [
@@ -3166,11 +3168,12 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   check("daun banner tetap beranimasi", home.includes("<FloatingLeaves") && leaves.includes("leaf-sway") && css.includes("@keyframes cigatasLeafSway"));
   check("animasi daun hormati prefers-reduced-motion", css.includes("@media (prefers-reduced-motion: reduce)") && css.includes(".leaf-sway-slow"));
 
-  // --- Pita acara berjalan walau satu acara ---
+  // --- Pita kegiatan berjalan walau hanya satu kegiatan aktif ---
   check("keyframes pita acara benar-benar ada", css.includes("@keyframes cigatasMarquee") && css.includes("translateX(-50%)"));
   check("pita tidak lagi bersyarat lebih dari satu", !carousel.includes("events.length > 1 ?"));
-  check("acara tunggal digandakan agar pita penuh", carousel.includes("MIN_CARDS") && carousel.includes("Math.ceil(MIN_CARDS / agendaEvents.length)"));
-  check("pita acara mengecualikan proyek pembangunan", carousel.includes("events.filter((event) => !isProjectEvent(event.event_type))"));
+  check("kegiatan tunggal digandakan agar pita penuh", carousel.includes("MIN_CARDS") && carousel.includes("Math.ceil(MIN_CARDS / events.length)"));
+  check("pita memuat proyek aktif tanpa memfilter jenis kegiatan", !carousel.includes("events.filter((event) => !isProjectEvent") && carousel.includes("const project = isProjectEvent(ev.event_type)"));
+  check("proyek menampilkan periode rencana tanpa countdown atau RSVP", carousel.includes("starts = project ? null") && carousel.includes("projectPeriod(ev)") && carousel.includes("<Building2") && carousel.includes("<CalendarPlus"));
   check("loop digandakan dua kali agar sambungan mulus", carousel.includes("const loop = [...base, ...base]"));
   check("animasi selalu dipasang", carousel.includes("animation: `cigatasMarquee ${duration}s linear infinite`"));
   check("kecepatan pita tetap", carousel.includes("(base.length * CARD_STEP) / 40"));
