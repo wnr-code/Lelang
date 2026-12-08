@@ -2078,7 +2078,7 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   check("RPC Supabase menyelaraskan satuan saat pindah", sql.includes("case when v_moved and p_unit is not null then p_unit else s.unit end"));
   check("SQLite menyelaraskan satuan saat pindah", dm.includes("moved && targetUnit != null ? targetUnit : s.unit"));
   check("RPC hanya untuk service-role", sql.includes("grant execute on function public.panitia_update_fulfillment") && sql.includes("to service_role"));
-  const publicNameMigration = rd("supabase/migrations/20261208013000_sync_nama_publik_donatur.sql");
+  const publicNameMigration = rd("supabase/migrations/20261208132444_sync_nama_publik_donatur.sql");
   check("migrasi memulihkan nama publik bernama yang tertinggal", publicNameMigration.includes("set public_name = nickname") && publicNameMigration.includes("set public_name = person_name"));
   check("migrasi mempertahankan Hamba Allah", publicNameMigration.includes("btrim(s.public_name) <> 'Hamba Allah'"));
   check("RPC Supabase ikut menyimpan nama publik", publicNameMigration.includes("public_name = coalesce(v_public_name, '')"));
