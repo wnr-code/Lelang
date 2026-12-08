@@ -9,10 +9,13 @@ create table if not exists public.events (
   slug text not null unique,
   title text not null,
   description text not null default '',
+  event_type text not null default 'lainnya' check (event_type in ('pengajian','sosial','pembangunan','gotong_royong','lainnya')),
   event_date date,
   event_time text,
+  end_date date,
+  auto_thanks boolean not null default true,
   location text not null default '',
-  status text not null default 'draft' check (status in ('draft','active','completed','archived')),
+  status text not null default 'draft' check (status in ('draft','active','completed','archived','cancelled')),
   cover_image text,
   created_at timestamptz not null default now(),
   completed_at timestamptz
@@ -159,6 +162,35 @@ create table if not exists public.push_reminders (
   sent_at timestamptz not null default now(),
   unique (event_id, endpoint)
 );
+create table if not exists public.event_thank_jobs (
+  event_id bigint primary key references public.events(id) on delete cascade,
+  scheduled_for timestamptz,
+  status text not null default 'pending' check (status in ('pending','sent','disabled')),
+  attempts integer not null default 0,
+  sent_count integer not null default 0,
+  failed_count integer not null default 0,
+  last_attempt_at timestamptz,
+  completed_at timestamptz,
+  last_error text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.event_thank_deliveries (
+  event_id bigint not null references public.events(id) on delete cascade,
+  endpoint text not null,
+  status text not null default 'pending' check (status in ('pending','sending','sent','gone')),
+  attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  last_attempt_at timestamptz,
+  lease_until timestamptz,
+  sent_at timestamptz,
+  last_error text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (event_id, endpoint)
+);
+create index if not exists idx_event_thank_deliveries_retry
+  on public.event_thank_deliveries (event_id, status, next_attempt_at);
 create table if not exists public.app_settings (
   key text primary key,
   value text not null
@@ -177,6 +209,10 @@ alter table public.announcements enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.event_rsvps enable row level security;
 alter table public.push_reminders enable row level security;
+alter table public.event_thank_jobs enable row level security;
+alter table public.event_thank_deliveries enable row level security;
+revoke all on table public.event_thank_jobs, public.event_thank_deliveries from anon, authenticated;
+grant select, insert, update, delete on table public.event_thank_jobs, public.event_thank_deliveries to service_role;
 alter table public.app_settings enable row level security;
 
 -- ------------------------------------------------------------

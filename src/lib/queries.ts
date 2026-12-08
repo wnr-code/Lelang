@@ -95,7 +95,7 @@ export async function getAllEvents(): Promise<EventRow[]> {
   if (isSupabaseConfigured()) return sbGetAllEvents();
   const { getDb } = await loadSqliteDb();
   return getDb()
-    .prepare("SELECT * FROM events ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, event_date DESC, id DESC")
+    .prepare("SELECT * FROM events ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 WHEN 'cancelled' THEN 3 ELSE 4 END, event_date DESC, id DESC")
     .all() as unknown as EventRow[];
 }
 

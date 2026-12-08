@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin, CalendarPlus, Clock3 } from "lucide-react";
 import { EventCountdown } from "@/components/event-countdown";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
+import { eventTypeLabel } from "@/lib/event-type";
 import type { EventRow } from "@/lib/types";
 
 function dateBlock(dateStr: string | null) {
@@ -104,6 +105,7 @@ export function EventCarousel({ events }: { events: EventRow[] }) {
                   {db.dow && <span className="mt-0.5 rounded-full bg-emerald-600 px-1.5 text-[9px] font-bold text-white">{db.dow}</span>}
                 </div>
                 <div className="min-w-0 flex-1">
+                  <p className="mb-0.5 truncate text-[9px] font-extrabold uppercase tracking-wide text-amber-700">{eventTypeLabel(ev.event_type)}</p>
                   <p className="line-clamp-2 text-[14px] font-extrabold leading-tight text-ink">{ev.title}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-stone-500">
                     <MapPin className="h-3 w-3 shrink-0 text-emerald-600" />

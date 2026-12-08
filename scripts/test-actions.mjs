@@ -676,6 +676,16 @@ check("buat acara dengan jam", r.ok === true);
   const c = ET.countdownParts(starts, new Date("2026-12-23T07:00:00.000Z"));
   check("countdown 5 jam", c.hours === 5 && c.days === 0 && c.past === false);
   check("formatEventTime", ET.formatEventTime("19:00") === "19.00 WIB");
+  const thanksMidnight = ET.eventThanksAt({ event_date: "2026-12-23", end_date: "2026-12-23" });
+  check("ucapan tanggal 23 dijadwalkan 24 Des pukul 00.00 WIB", thanksMidnight.toISOString() === "2026-12-23T17:00:00.000Z");
+  const multiDayThanks = ET.eventThanksAt({ event_date: "2026-12-22", end_date: "2026-12-23" });
+  check("acara multi-hari memakai tanggal akhir", multiDayThanks.toISOString() === "2026-12-23T17:00:00.000Z");
+  check("tanpa tanggal akhir memakai tanggal mulai", ET.eventThanksAt({ event_date: "2026-12-23", end_date: null }).toISOString() === "2026-12-23T17:00:00.000Z");
+  check("tanggal akhir rusak tidak menjadwalkan ucapan", ET.eventThanksAt({ event_date: "2026-12-23", end_date: "2026-02-30" }) === null);
+  const activeProjectThanks = ET.eventThanksAt({ event_type: "pembangunan", status: "active", event_date: "2026-12-10", end_date: "2026-12-23", completed_at: null });
+  check("proyek pembangunan aktif belum menjadwalkan ucapan", activeProjectThanks === null);
+  const completedProjectThanks = ET.eventThanksAt({ event_type: "pembangunan", status: "completed", event_date: "2026-12-10", end_date: "2026-12-23", completed_at: "2026-12-26 17:05:00" });
+  check("jadwal ucapan pembangunan mengikuti konfirmasi selesai WIB, bukan tanggal perkiraan", completedProjectThanks?.toISOString() === "2026-12-27T17:00:00.000Z");
   r = await A.updateEventAction(null, fd({ id: ev.id, title: "Uji Jam Acara", description: "x", event_date: "2026-12-23", event_time: "20:30", location: "Masjid" }));
   check("ubah jam acara", r.ok === true && (await Q.getEventById(ev.id)).event_time === "20:30");
 }
@@ -3063,7 +3073,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("panel panitia tidak mengirim peran dari browser", !panel.includes("role: \"panitia\"") && panel.includes('enablePush("Panitia")'));
   check("halaman notifikasi panitia memuat panel", halNotif.includes("<PanitiaPushPanel counts={subs} log={notifyLog} />"));
   check("skema SQLite punya peran & riwayat", dbSrc.includes("role TEXT NOT NULL DEFAULT 'anggota'") && dbSrc.includes("CREATE TABLE IF NOT EXISTS notify_log"));
-  check("versi skema naik", Number(dbSrc.match(/const SCHEMA_VERSION = (\d+)/)?.[1] ?? 0) >= 13);
+  check("versi skema naik untuk jenis kegiatan", Number(dbSrc.match(/const SCHEMA_VERSION = (\d+)/)?.[1] ?? 0) >= 18);
   const prefs = rd("src/lib/member-prefs.ts");
   const memberSet = rd("src/components/member-settings.tsx");
   const settingsDisclosure = rd("src/components/settings-disclosure.tsx");
@@ -3969,6 +3979,184 @@ console.log("== Tutorial publik anggota ==");
   check("ilustrasi tidak mengunci tanggal, progres, target, atau lokasi yang berubah", !/Rabu,\s*23\s*Desember\s*2026|3\s*\/\s*21|3\s+dari\s+21\s+kebutuhan|Target:\s*1000|Masjid Cutnyakdhien/.test(slideGenerator));
   check("kode resi contoh pada ilustrasi disamarkan", !slideGenerator.includes("CGT-ABC123") && slideGenerator.includes("CGT-••••••"));
   check("tautan tutorial mudah ditemukan", rd("src/components/public-header.tsx").includes('href="/tutorial"') && rd("src/app/page.tsx").includes('href="/tutorial"') && rd("src/components/member-settings.tsx").includes('href: "/tutorial"'));
+}
+
+console.log("== Otomatisasi pengingat & ucapan acara ==");
+{
+  const testDb = getDb();
+  const originalEvents = testDb.prepare("SELECT id,status,auto_thanks,completed_at FROM events").all();
+  const testEventIds = [];
+  const testEndpoint = "https://push.example.com/event-automation-test";
+  const originalFetchForEvents = globalThis.fetch;
+  let pushCalls = 0;
+  const responseStatuses = [];
+  try {
+    // Isolasi cron dari fixture lama agar waktu uji benar-benar deterministik.
+    for (const event of originalEvents) {
+      testDb.prepare("UPDATE events SET status='draft', auto_thanks=0 WHERE id=?").run(event.id);
+    }
+    r = await A.createEventAction(null, fd({
+      title: "Uji Tanggal Akhir Terbalik",
+      event_date: "2026-12-23",
+      end_date: "2026-12-22",
+    }));
+    check("tanggal akhir sebelum tanggal mulai ditolak", r.ok === false);
+
+    const clientKeyPair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const clientPublicKey = new Uint8Array(await crypto.subtle.exportKey("raw", clientKeyPair.publicKey));
+    const clientAuth = crypto.getRandomValues(new Uint8Array(16));
+    await P.saveSubscription({
+      endpoint: testEndpoint,
+      keys: { p256dh: W.bytesToB64url(clientPublicKey), auth: W.bytesToB64url(clientAuth) },
+    }, "Perangkat Otomatisasi Uji");
+    globalThis.fetch = async (input, init) => {
+      if (String(input) === testEndpoint && init?.method === "POST") {
+        pushCalls++;
+        return new Response(null, { status: responseStatuses.shift() ?? 201 });
+      }
+      return originalFetchForEvents(input, init);
+    };
+
+    const createActiveEvent = async (title, eventDate, endDate, eventTime = "19:00", autoThanks = true, eventType = "lainnya") => {
+      const created = await A.createEventAction(null, fd({
+        title,
+        description: "Uji notifikasi acara",
+        event_type: eventType,
+        event_date: eventDate,
+        end_date: endDate,
+        event_time: eventTime,
+        location: "Cigatas",
+        ...(autoThanks ? {} : { auto_thanks: false }),
+      }));
+      if (!created.ok) throw new Error(`Gagal membuat fixture: ${created.error}`);
+      testEventIds.push(created.id);
+      const active = await A.setEventStatusAction(created.id, "active");
+      if (!active.ok) throw new Error(`Gagal mengaktifkan fixture: ${active.error}`);
+      return created.id;
+    };
+
+    const thanksEventId = await createActiveEvent("Uji Ucapan 23-24", "2026-12-23", "2026-12-23");
+    const thanksEvent = await Q.getEventById(thanksEventId);
+    check("acara baru memakai ucapan otomatis secara default", thanksEvent.auto_thanks === 1 && thanksEvent.end_date === "2026-12-23");
+    const archivedThanksId = await createActiveEvent("Uji Ucapan Arsip", "2026-12-23", "2026-12-23");
+    await A.setEventStatusAction(archivedThanksId, "archived");
+    const cancelledThanksId = await createActiveEvent("Uji Ucapan Batal", "2026-12-23", "2026-12-23");
+    await A.setEventStatusAction(cancelledThanksId, "cancelled");
+    const disabledThanksId = await createActiveEvent("Uji Ucapan Nonaktif", "2026-12-23", "2026-12-23", "19:00", false);
+    check("admin dapat menonaktifkan ucapan otomatis", (await Q.getEventById(disabledThanksId)).auto_thanks === 0);
+
+    const thanksPayload = P.buildEventThanksPayload({ id: thanksEventId, slug: thanksEvent.slug });
+    const expectedThanksBody = `Alhamdulillah, rangkaian acara telah terlaksana. Keluarga Besar Cigatas mengucapkan terima kasih kepada seluruh donatur, peserta Amal Lelang Kebaikan, dan semua pihak yang telah berpartisipasi melalui barang, dana, maupun tenaga.
+
+Semoga setiap kebaikan menjadi amal jariyah, dilipatgandakan pahalanya, serta membawa keberkahan bagi kita semua.
+
+Jazakumullahu Khairan Katsiran.`;
+    check("judul dan isi ucapan persis sesuai naskah", thanksPayload.title === "🤲 Jazakumullahu Khairan!" && thanksPayload.body === expectedThanksBody);
+    check("payload ucapan tidak memuat nama atau nominal donor", !/donor_name|public_name|amount|Rp\s?\d/i.test(JSON.stringify(thanksPayload)) && thanksPayload.askRsvp === false && thanksPayload.voiceId === "thanks");
+
+    const beforeMidnight = await P.sendDueEventThanks(new Date("2026-12-23T16:59:59.999Z"));
+    check("ucapan belum dikirim sebelum tengah malam WIB", beforeMidnight.sent === 0 && pushCalls === 0);
+    const midnight = new Date("2026-12-23T17:00:00.000Z");
+    const firstThanks = await P.sendDueEventThanks(midnight);
+    check("ucapan tanggal 23 dikirim mulai 24 pukul 00.00 WIB", firstThanks.sent === 1 && firstThanks.events.includes("Uji Ucapan 23-24") && pushCalls === 1);
+    const repeatedThanks = await P.sendDueEventThanks(midnight);
+    check("cron berulang tidak menggandakan ucapan", repeatedThanks.sent === 0 && pushCalls === 1);
+    check("arsip, batal, dan pengaturan nonaktif tidak menerima ucapan", [archivedThanksId, cancelledThanksId, disabledThanksId].every((id) =>
+      !testDb.prepare("SELECT event_id FROM event_thank_jobs WHERE event_id=?").get(id)
+    ));
+    const thanksJob = testDb.prepare("SELECT status,sent_count FROM event_thank_jobs WHERE event_id=?").get(thanksEventId);
+    check("status/riwayat ucapan tersimpan per acara dan langganan", thanksJob?.status === "sent" && thanksJob.sent_count === 1 &&
+      testDb.prepare("SELECT status FROM event_thank_deliveries WHERE event_id=? AND endpoint=?").get(thanksEventId, testEndpoint)?.status === "sent");
+
+    const retryThanksId = await createActiveEvent("Uji Ucapan Retry", "2026-12-22", "2026-12-23");
+    await A.setEventStatusAction(retryThanksId, "completed");
+    responseStatuses.push(500);
+    const failedThanks = await P.sendDueEventThanks(midnight);
+    check("kegagalan ucapan tercatat untuk retry", failedThanks.failed === 1 && pushCalls === 2 &&
+      testDb.prepare("SELECT status FROM event_thank_deliveries WHERE event_id=? AND endpoint=?").get(retryThanksId, testEndpoint)?.status === "pending");
+    const sameCronRetry = await P.sendDueEventThanks(midnight);
+    check("retry tidak berjalan sebelum jeda 15 menit", sameCronRetry.sent === 0 && pushCalls === 2);
+    responseStatuses.push(201);
+    const retriedThanks = await P.sendDueEventThanks(new Date("2026-12-23T17:15:00.000Z"));
+    check("retry berhasil tanpa mengirim ulang yang sudah sukses", retriedThanks.sent === 1 && pushCalls === 3 &&
+      testDb.prepare("SELECT status,attempts FROM event_thank_deliveries WHERE event_id=? AND endpoint=?").get(retryThanksId, testEndpoint)?.status === "sent");
+
+    const reminderEventId = await createActiveEvent("Uji Jadwal Pengingat", "2026-12-24", "2026-12-24");
+    const archivedReminderId = await createActiveEvent("Uji Pengingat Arsip", "2026-12-24", "2026-12-24");
+    await A.setEventStatusAction(archivedReminderId, "archived");
+    const cancelledReminderId = await createActiveEvent("Uji Pengingat Batal", "2026-12-24", "2026-12-24");
+    await A.setEventStatusAction(cancelledReminderId, "cancelled");
+
+    const reminderCallsBefore = pushCalls;
+    const dueReminder = await P.sendDueReminders(new Date("2026-12-24T08:00:00.000Z"));
+    check("pengingat memakai jam mulai WIB dan tidak mengirim ke arsip/batal", dueReminder.sent === 1 && dueReminder.events.includes("Uji Jadwal Pengingat") && pushCalls === reminderCallsBefore + 1 &&
+      !testDb.prepare("SELECT id FROM push_reminders WHERE event_id IN (?,?)").get(archivedReminderId, cancelledReminderId));
+    r = await A.updateEventAction(null, fd({
+      id: reminderEventId,
+      title: "Uji Jadwal Pengingat",
+      description: "Uji notifikasi acara",
+      event_date: "2026-12-24",
+      end_date: "2026-12-24",
+      event_time: "20:00",
+      location: "Cigatas",
+    }));
+    check("perubahan jam menghapus status pengingat jadwal lama", r.ok && !testDb.prepare("SELECT id FROM push_reminders WHERE event_id=?").get(reminderEventId));
+    const oldReminderTime = await P.sendDueReminders(new Date("2026-12-24T08:00:00.000Z"));
+    check("jam baru mencegah pengiriman pada jadwal lama", oldReminderTime.sent === 0 && pushCalls === reminderCallsBefore + 1);
+    const newReminderTime = await P.sendDueReminders(new Date("2026-12-24T09:00:00.000Z"));
+    check("pengingat mengikuti jam mulai yang diperbarui", newReminderTime.sent === 1 && pushCalls === reminderCallsBefore + 2);
+    const duplicateReminder = await P.sendDueReminders(new Date("2026-12-24T09:00:00.000Z"));
+    check("cron pengingat berulang tidak menggandakan push", duplicateReminder.sent === 0 && pushCalls === reminderCallsBefore + 2);
+
+    // Matikan fixture lama supaya pengujian proyek memakai jadwal tetap.
+    for (const id of testEventIds) testDb.prepare("UPDATE events SET auto_thanks=0 WHERE id=?").run(id);
+    const projectId = await createActiveEvent("Uji Proyek Pembangunan WC", "2026-12-10", "2026-12-23", "19:00", true, "pembangunan");
+    let project = await Q.getEventById(projectId);
+    const eventTypes = await import("../src/lib/event-type.ts");
+    check("jenis Pembangunan/Renovasi tersimpan pada kegiatan", project.event_type === "pembangunan" && eventTypes.eventTypeLabel(project.event_type) === "Pembangunan / Renovasi");
+    check("tanggal akhir perkiraan tidak menjadwalkan ucapan saat proyek aktif", ET.eventThanksAt(project) === null);
+    const projectCallsBefore = pushCalls;
+    const afterEstimate = await P.sendDueEventThanks(new Date("2026-12-23T17:00:00.000Z"));
+    check("proyek belum menerima ucapan setelah tanggal perkiraan lewat", afterEstimate.sent === 0 && pushCalls === projectCallsBefore && !testDb.prepare("SELECT event_id FROM event_thank_jobs WHERE event_id=?").get(projectId));
+
+    testDb.prepare("INSERT INTO event_thank_jobs (event_id,scheduled_for,status) VALUES (?,?,'pending')")
+      .run(projectId, "2026-12-23T17:00:00.000Z");
+    const projectCompleted = await A.setEventStatusAction(projectId, "completed");
+    project = await Q.getEventById(projectId);
+    const confirmedDue = ET.eventThanksAt(project);
+    const scheduledJob = testDb.prepare("SELECT scheduled_for,status FROM event_thank_jobs WHERE event_id=?").get(projectId);
+    check("konfirmasi admin mencatat selesai dan menjadwalkan ucapan setelahnya", projectCompleted.ok && project.status === "completed" && !!project.completed_at && confirmedDue && scheduledJob?.scheduled_for === confirmedDue.toISOString());
+
+    testDb.prepare("UPDATE events SET completed_at=? WHERE id=?").run("2026-12-26 17:05:00", projectId);
+    project = await Q.getEventById(projectId);
+    const fixedProjectDue = ET.eventThanksAt(project);
+    check("tanggal konfirmasi proyek dihitung dalam WIB", fixedProjectDue?.toISOString() === "2026-12-27T17:00:00.000Z");
+    const beforeProjectThanks = await P.sendDueEventThanks(new Date("2026-12-27T16:59:59.999Z"));
+    check("proyek tidak mengirim sebelum tengah malam setelah konfirmasi", beforeProjectThanks.sent === 0 && pushCalls === projectCallsBefore);
+    const confirmedProjectThanks = await P.sendDueEventThanks(new Date("2026-12-27T17:00:00.000Z"));
+    check("ucapan proyek dikirim tengah malam WIB setelah admin mengonfirmasi selesai", confirmedProjectThanks.sent === 1 && pushCalls === projectCallsBefore + 1);
+    const duplicateProjectThanks = await P.sendDueEventThanks(new Date("2026-12-27T17:00:00.000Z"));
+    check("cron berulang tidak menggandakan ucapan proyek", duplicateProjectThanks.sent === 0 && pushCalls === projectCallsBefore + 1);
+
+    const fs = await import("node:fs");
+    const thankMigration = fs.readFileSync("supabase/migrations/20261127_event_thanks.sql", "utf8");
+    check("migrasi Supabase menambah job dan riwayat pengiriman", thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_jobs") && thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_deliveries"));
+    const eventTypeMigration = fs.readFileSync("supabase/migrations/20261127_event_type_completion.sql", "utf8");
+    const freshSchema = fs.readFileSync("supabase/schema.sql", "utf8");
+    check("migrasi dan skema Supabase menyediakan lima jenis kegiatan", eventTypeMigration.includes("DEFAULT 'lainnya'") && eventTypeMigration.includes("'pembangunan'") && freshSchema.includes("event_type text not null default 'lainnya'"));
+    check("form panitia dan halaman publik menampilkan jenis kegiatan", fs.readFileSync("src/components/panitia-events.tsx", "utf8").includes("name=\"event_type\"") && fs.readFileSync("src/app/lelang/page.tsx", "utf8").includes("eventTypeLabel(event.event_type)"));
+    const pushImplementation = fs.readFileSync("src/lib/push.ts", "utf8");
+    check("ucapan hanya memproses aktif/selesai, bukan arsip/batal", pushImplementation.includes('(event.status === "active" || event.status === "completed")') && !pushImplementation.includes('event.status === "archived" &&'));
+    check("skema Supabase mengaktifkan ucapan secara default", thankMigration.includes("ADD COLUMN IF NOT EXISTS auto_thanks boolean NOT NULL DEFAULT true") && fs.readFileSync("supabase/schema.sql", "utf8").includes("auto_thanks boolean not null default true"));
+  } finally {
+    globalThis.fetch = originalFetchForEvents;
+    await P.removeSubscription(testEndpoint).catch(() => {});
+    for (const id of testEventIds) testDb.prepare("DELETE FROM events WHERE id=?").run(id);
+    for (const event of originalEvents) {
+      testDb.prepare("UPDATE events SET status=?, auto_thanks=?, completed_at=? WHERE id=?")
+        .run(event.status, event.auto_thanks, event.completed_at, event.id);
+    }
+  }
 }
 
 console.log("== Logout ==");

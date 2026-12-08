@@ -1,4 +1,6 @@
-export type EventStatus = "draft" | "active" | "completed" | "archived";
+import type { EventType } from "./event-type";
+
+export type EventStatus = "draft" | "active" | "completed" | "archived" | "cancelled";
 export type SubmissionStatus = "pending" | "approved" | "needs_confirmation" | "rejected" | "done";
 /** Status usulan item baru dari anggota (terpisah dari pengajuan infaq). */
 export type ProposalStatus = "pending" | "approved" | "rejected";
@@ -21,8 +23,11 @@ export interface EventRow {
   slug: string;
   title: string;
   description: string;
+  event_type: EventType;
   event_date: string | null;
   event_time: string | null;
+  end_date: string | null;
+  auto_thanks: number;
   location: string;
   status: EventStatus;
   cover_image: string | null;

@@ -2,6 +2,7 @@
 // Perbedaan utama: boolean (is_open/is_pic/received) -> number 0/1, dan
 // timestamptz ISO -> teks "YYYY-MM-DD HH:MM:SS" (UTC) agar kompatibel dengan
 // formatDateTime/formatDate di UI yang semula membaca format SQLite.
+import { normalizeEventType } from "./event-type";
 import type {
   EventRow,
   ItemRow,
@@ -44,8 +45,11 @@ export function mapEvent(r: Raw): EventRow {
     slug: String(r.slug),
     title: String(r.title),
     description: String(r.description ?? ""),
+    event_type: normalizeEventType(r.event_type),
     event_date: normDate(r.event_date),
     event_time: r.event_time == null || r.event_time === "" ? null : String(r.event_time).slice(0, 5),
+    end_date: normDate(r.end_date),
+    auto_thanks: r.auto_thanks === false || r.auto_thanks === 0 ? 0 : 1,
     location: String(r.location ?? ""),
     status: r.status as EventRow["status"],
     cover_image: r.cover_image == null ? null : String(r.cover_image),

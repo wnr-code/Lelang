@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { sendDueReminders, getCronSecret } from "@/lib/push";
+import { sendDueEventThanks, sendDueReminders, getCronSecret } from "@/lib/push";
 import { isPanitia } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Pemicu pengingat 4 jam sebelum acara.
- * - Cloudflare cron (scheduled) memanggil dengan header x-cron-key = CRON_SECRET.
+ * Pemicu pengingat 4 jam sebelum acara dan ucapan setelah tanggal akhir.
+ * - Supabase pg_cron memanggil route ini dengan header x-cron-key = CRON_SECRET.
  * - Panitia bisa memicu manual lewat cookie sesi (tombol di halaman notifikasi).
  */
 async function run(req: Request) {
@@ -18,8 +18,10 @@ async function run(req: Request) {
     return NextResponse.json({ error: "Tidak diizinkan." }, { status: 401 });
   }
   try {
-    const res = await sendDueReminders();
-    return NextResponse.json({ ok: true, ...res, at: new Date().toISOString() });
+    const reminders = await sendDueReminders();
+    const thanks = await sendDueEventThanks();
+    // Field lama tetap di root agar tombol panitia pengingat tidak berubah.
+    return NextResponse.json({ ok: true, ...reminders, reminders, thanks, at: new Date().toISOString() });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Gagal mengirim pengingat." }, { status: 500 });
   }

@@ -18,6 +18,7 @@ import { GavelBrandIcon } from "@/components/gavel-brand-icon";
 import { getActiveEvents, getItemsWithStatus } from "@/lib/queries";
 import { summarizeAuction } from "@/lib/item-status";
 import { formatEventTime } from "@/lib/event-time";
+import { eventTypeLabel } from "@/lib/event-type";
 
 export const dynamic = "force-dynamic";
 
@@ -173,6 +174,9 @@ export default async function LelangPage() {
                               </span>
                               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
                                 Kegiatan lelang
+                              </span>
+                              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-extrabold text-amber-800">
+                                {eventTypeLabel(event.event_type)}
                               </span>
                             </div>
                             <h3 className="mt-1 break-words text-[16px] font-extrabold leading-snug text-ink">

@@ -6,7 +6,9 @@ import { newTrackCode, newProposalCode, slugify } from "./auth";
 import { mapPhoto } from "./mappers";
 import { parseTargetQty as parseQty } from "./qty";
 import { wibToday } from "./infaq-dana";
-import type { CashDonationMethod } from "./types";
+import { eventThanksAt } from "./event-time";
+import { normalizeEventType, type EventType } from "./event-type";
+import type { EventStatus, CashDonationMethod } from "./types";
 
 type Res = { ok: true; message?: string; code?: string; id?: number } | { ok: false; error: string };
 const ok = (message?: string, extra?: { code?: string; id?: number }): Res => ({ ok: true, message, ...extra });
@@ -67,9 +69,12 @@ export async function sbSubmitHelp(p: {
 export async function sbCreateEvent(p: {
   title: string;
   description: string;
+  eventType: EventType;
   eventDate: string;
+  endDate: string;
   location: string;
   eventTime: string | null;
+  autoThanks: boolean;
 }): Promise<Res> {
   const sb = getSupabase();
   let slug = slugify(p.title);
@@ -85,9 +90,12 @@ export async function sbCreateEvent(p: {
       slug,
       title: p.title,
       description: p.description,
+      event_type: p.eventType,
       event_date: p.eventDate || null,
-      location: p.location,
       event_time: p.eventTime,
+      end_date: p.endDate || null,
+      auto_thanks: p.autoThanks,
+      location: p.location,
       status: "draft",
     })
     .select("id")
@@ -100,31 +108,83 @@ export async function sbUpdateEvent(p: {
   id: number;
   title: string;
   description: string;
+  eventType: EventType;
   eventDate: string;
+  endDate: string;
   location: string;
   eventTime: string | null;
+  autoThanks: boolean;
+  scheduledFor: string | null;
+  resetReminders: boolean;
 }): Promise<Res> {
-  const { data, error } = await getSupabase()
+  const sb = getSupabase();
+  const { data, error } = await sb
     .from(TABLES.events)
-    .update({ title: p.title, description: p.description, event_date: p.eventDate || null, location: p.location, event_time: p.eventTime })
+    .update({
+      title: p.title,
+      description: p.description,
+      event_type: p.eventType,
+      event_date: p.eventDate || null,
+      event_time: p.eventTime,
+      end_date: p.endDate || null,
+      auto_thanks: p.autoThanks,
+      location: p.location,
+    })
     .eq("id", p.id)
     .select("id");
   throwIfError(error, "updateEvent");
   if (!data || data.length === 0) return fail("Kegiatan sudah tidak ada. Muat ulang halaman.");
+
+  if (p.resetReminders) {
+    const { error: reminderError } = await sb.from(TABLES.push_reminders).delete().eq("event_id", p.id);
+    throwIfError(reminderError, "updateEvent(reset reminders)");
+  }
+  const { error: jobError } = await sb
+    .from(TABLES.event_thank_jobs)
+    .update({ scheduled_for: p.scheduledFor, status: p.autoThanks ? "pending" : "disabled", updated_at: nowISO() })
+    .eq("event_id", p.id)
+    .neq("status", "sent");
+  throwIfError(jobError, "updateEvent(thank schedule)");
   return ok("Kegiatan diperbarui.");
 }
 
 export async function sbSetEventStatus(id: number, status: string): Promise<Res> {
   const sb = getSupabase();
-  if (status === "completed" || status === "archived") {
-    const { data, error } = await sb.from(TABLES.events).select("completed_at").eq("id", id).maybeSingle();
-    throwIfError(error, "setEventStatus(baca)");
-    const completedAt = data?.completed_at ? String(data.completed_at) : nowISO();
-    const { error: upErr } = await sb.from(TABLES.events).update({ status, completed_at: completedAt }).eq("id", id);
-    throwIfError(upErr, "setEventStatus");
-  } else {
-    const { error } = await sb.from(TABLES.events).update({ status, completed_at: null }).eq("id", id);
-    throwIfError(error, "setEventStatus");
+  const { data: event, error: readError } = await sb.from(TABLES.events)
+    .select("event_type,event_date,end_date,auto_thanks,status,completed_at")
+    .eq("id", id)
+    .maybeSingle();
+  throwIfError(readError, "setEventStatus(baca)");
+  if (!event) return fail("Kegiatan sudah tidak ada. Muat ulang halaman.");
+
+  const now = nowISO();
+  const completedAt = status === "completed"
+    ? (event.status === "completed" ? (event.completed_at ? String(event.completed_at) : now) : now)
+    : status === "archived"
+      ? (event.completed_at ? String(event.completed_at) : now)
+      : null;
+  const { data: updated, error: updateError } = await sb.from(TABLES.events)
+    .update({ status, completed_at: completedAt })
+    .eq("id", id)
+    .select("id");
+  throwIfError(updateError, "setEventStatus");
+  if (!updated?.length) return fail("Kegiatan sudah tidak ada. Muat ulang halaman.");
+
+  const eventType = normalizeEventType(event.event_type);
+  if (eventType === "pembangunan") {
+    const scheduledFor = eventThanksAt({
+      event_date: event.event_date == null ? null : String(event.event_date),
+      end_date: event.end_date == null ? null : String(event.end_date),
+      event_type: eventType,
+      status: status as EventStatus,
+      completed_at: completedAt,
+    })?.toISOString() ?? null;
+    const jobStatus = event.auto_thanks === false || event.auto_thanks === 0 ? "disabled" : "pending";
+    const { error: jobError } = await sb.from(TABLES.event_thank_jobs)
+      .update({ scheduled_for: scheduledFor, status: jobStatus, updated_at: nowISO() })
+      .eq("event_id", id)
+      .neq("status", "sent");
+    throwIfError(jobError, "setEventStatus(thank schedule)");
   }
   return ok("Status kegiatan diperbarui.");
 }

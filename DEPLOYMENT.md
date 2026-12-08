@@ -173,6 +173,12 @@ fungsi yang diminta. Ukuran ini normal untuk aplikasi Next.js + OpenNext dengan 
 
 ## 8. Supabase (sudah siap)
 
+- Sebelum deploy otomasi ucapan dan kategori kegiatan, terapkan berurutan
+  `supabase/migrations/20261127_event_thanks.sql` lalu
+  `supabase/migrations/20261127_event_type_completion.sql` pada proyek yang sudah ada.
+  Migrasi pertama menambah tanggal akhir, status batal, flag auto-ucapan, dan tabel riwayat;
+  migrasi kedua menambah jenis kegiatan. Untuk proyek pembangunan/renovasi, ucapan menunggu
+  panitia menandai status selesai dan dijadwalkan setelah tanggal konfirmasi selesai.
 - Migrasi fondasi `supabase/migrations/20261128_barang_tenaga_status.sql` sudah
   diterapkan ke proyek asli. Untuk proyek baru cukup jalankan `schema.sql` terbaru.
 - Migrasi atomik `supabase/migrations/20261206_audit_admin_atomic_rate_limit.sql` sudah
@@ -227,12 +233,21 @@ Liko Akbar 23 Des 2026 mulai **19:00** → pengingat otomatis **15:00** (4 jam s
 `POST https://lelang.appwnr.workers.dev/api/cron/reminders` tiap **15 menit** dengan header
 `x-cron-key` = `app_settings.cron_secret`. Route memvalidasi kunci (atau cookie panitia),
 lalu mengirim pengingat untuk acara yang masuk jendela `[mulai − 4 jam, mulai)`.
-Idempoten lewat tabel `push_reminders` (tidak kirim ganda). Panitia juga bisa memicu
-manual lewat tombol **Kirim Pengingat Sekarang** di `/panitia/notifikasi`.
+Idempoten lewat tabel `push_reminders` (tidak kirim ganda). Route yang sama juga
+memproses ucapan terima kasih pada pukul **00.00 WIB sehari setelah tanggal akhir**;
+status per acara dan per langganan tersimpan di `event_thank_jobs` dan
+`event_thank_deliveries`, dengan retry 15 menit saat pengiriman gagal. Acara arsip/batal
+serta acara yang ucapan otomatisnya dinonaktifkan tidak menerima ucapan push. Khusus
+Pembangunan/Renovasi, tanggal akhir hanya perkiraan: ucapan menunggu admin menandai
+kegiatan selesai, lalu dijadwalkan tengah malam WIB sehari setelah konfirmasi.
+Panitia juga bisa memicu pemeriksaan manual lewat tombol **Kirim Pengingat Sekarang** di
+`/panitia/notifikasi`.
 
 > Catatan: cron berjalan di sisi Supabase, jadi tidak perlu mengubah build command
-> Workers Builds maupun menambah `scheduled` handler di Worker. Selama route
-> `/api/cron/reminders` sudah ter-deploy, pengingat aktif otomatis.
+> Workers Builds maupun menambah `scheduled` handler atau cron baru di Worker. Sebelum
+> deploy kode, terapkan migrasi `supabase/migrations/20261127_event_thanks.sql` dan
+> `supabase/migrations/20261127_event_type_completion.sql`. Selama route
+> `/api/cron/reminders` sudah ter-deploy, pengingat dan ucapan yang jatuh tempo diproses otomatis.
 >
 > **Penting:** URL cron memakai domain `*.workers.dev` (bukan domain kustom
 > `lelang.cgs.my.id`) karena domain kustom dilindungi Cloudflare Bot Fight Mode /

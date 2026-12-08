@@ -3,6 +3,7 @@ import { Archive, ArrowLeft, CalendarDays, PackageCheck, Recycle, Camera } from 
 import { PublicFooter, formatDate, EmptyState } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { getArchivedEvents, getItemsWithStatus, getSurplus, getPhotos } from "@/lib/queries";
+import { eventTypeLabel } from "@/lib/event-type";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,10 @@ export default async function ArchivePage() {
                 <Link key={ev.id} href={`/arsip/${ev.slug}`} className="card block px-5 py-4 transition hover:shadow-md">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className="text-base font-extrabold text-ink">{ev.title}</h2>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-extrabold text-ink">{ev.title}</h2>
+                        <span className="chip bg-amber-50 text-amber-800">{eventTypeLabel(ev.event_type)}</span>
+                      </div>
                       <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-stone-400">
                         <CalendarDays className="h-3.5 w-3.5" /> {formatDate(ev.event_date)}
                       </p>
