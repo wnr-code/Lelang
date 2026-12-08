@@ -20,6 +20,7 @@ import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { TutorialVideoPlayer } from "@/components/tutorial-video-player";
 import { getActiveEvents, getItemsWithStatus } from "@/lib/queries";
+import { isProjectEvent } from "@/lib/event-type";
 import type { ItemStatus } from "@/lib/types";
 import VIDEO_CONTENT from "@/lib/tutorial-video-scenes.json";
 import VIDEO_TIMELINE from "@/lib/tutorial-video-timeline.json";
@@ -28,7 +29,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Tutorial Anggota",
   description:
-    "Panduan publik Lelang Kebaikan Cigatas: temukan lelang, kirim bantuan barang atau tenaga, simpan kode, dan lacak statusnya.",
+    "Panduan publik Lelang Kebaikan Cigatas: temukan acara atau proyek, pilih kategori kebutuhan, kirim bantuan, dan lacak statusnya.",
 };
 
 const STEP_IMAGES = [
@@ -66,7 +67,7 @@ const OTHER_FEATURES = [
     icon: CalendarCheck2,
     href: "event",
     title: "Konfirmasi kehadiran",
-    description: "Di halaman kegiatan, pilih Hadir atau Tidak. Jawaban tersimpan di perangkat dan bisa diubah nanti.",
+    description: "Khusus acara dan pengajian, pilih Hadir atau Tidak. Proyek pembangunan tidak memakai RSVP atau hitung mundur acara.",
   },
   {
     icon: ClipboardList,
@@ -84,13 +85,13 @@ const OTHER_FEATURES = [
     icon: BellRing,
     href: "/informasi",
     title: "Informasi & agenda",
-    description: "Baca pengumuman, jadwal kegiatan aktif, dan agenda pengajian rutin.",
+    description: "Baca pengumuman dan agenda acara; proyek pembangunan tampil di kelompok terpisah dari pengajian rutin.",
   },
   {
     icon: SearchCheck,
     href: "/pengaturan",
     title: "Data diri & notifikasi",
-    description: "Simpan nama dan nomor WhatsApp di HP ini agar formulir lebih cepat. Atur juga kabar lelang dan pengingat acara.",
+    description: "Simpan nama dan nomor WhatsApp di HP ini agar formulir lebih cepat. Pengingat 4 jam sebelum mulai hanya untuk acara, bukan proyek pembangunan.",
   },
   {
     icon: Archive,
@@ -108,7 +109,8 @@ const OTHER_FEATURES = [
 
 export default async function TutorialPage() {
   const events = await getActiveEvents();
-  const exampleEvent = events[0] ?? null;
+  const exampleEvent = events.find((event) => !isProjectEvent(event.event_type)) ?? events[0] ?? null;
+  const exampleIsProject = exampleEvent ? isProjectEvent(exampleEvent.event_type) : false;
   const exampleItems = exampleEvent ? await getItemsWithStatus(exampleEvent.id, "public") : [];
   const exampleItem = exampleItems.find((item) => item.status === "open")
     ?? exampleItems.find((item) => item.status === "process")
@@ -122,21 +124,25 @@ export default async function TutorialPage() {
     },
     {
       title: "Pilih menu Lelang",
-      description: "Ketuk Lelang di navigasi bawah atau Jelajahi Kegiatan. Daftar menampilkan kegiatan yang sedang aktif beserta progres dan kebutuhan yang masih menunggu bantuan.",
-      tip: "Kalau belum ada kegiatan aktif, buka Informasi untuk melihat agenda berikutnya.",
+      description: "Ketuk Lelang Kebaikan untuk melihat acara/pengajian dan proyek pembangunan pada kelompok terpisah. Progres serta kategori kebutuhan ditampilkan di dalam konteks masing-masing.",
+      tip: "Kalau belum ada acara atau proyek aktif, buka Informasi untuk melihat agenda berikutnya.",
     },
     {
-      title: "Buka kegiatan yang ingin dibantu",
+      title: "Buka acara atau proyek yang ingin dibantu",
       description: exampleEvent
-        ? `Contoh kegiatan aktif sekarang: ${exampleEvent.title}. Periksa tanggal${exampleEvent.location ? ` dan lokasi ${exampleEvent.location}` : ""}, lalu ketuk kartunya untuk melihat kebutuhan.`
-        : "Pilih satu kegiatan aktif dari daftar untuk melihat jadwal, progres, dan kebutuhan yang tersedia.",
-      tip: "Video menampilkan kegiatan yang aktif saat perekaman; daftar kegiatan dapat berubah."
+        ? exampleIsProject
+          ? `Contoh proyek aktif sekarang: ${exampleEvent.title}. Periksa periode rencana ${formatDate(exampleEvent.event_date)}${exampleEvent.end_date && exampleEvent.end_date !== exampleEvent.event_date ? ` – ${formatDate(exampleEvent.end_date)}` : ""}, lalu buka kartunya untuk melihat kategori kebutuhan proyek.`
+          : `Contoh acara aktif sekarang: ${exampleEvent.title}. Periksa tanggal${exampleEvent.location ? ` dan lokasi ${exampleEvent.location}` : ""}, lalu ketuk kartunya untuk melihat kebutuhan.`
+        : "Pilih acara untuk melihat jadwal, atau proyek untuk melihat periode rencana dan kategori kebutuhannya.",
+      tip: exampleIsProject ? "Proyek tidak memakai hitung mundur atau konfirmasi kehadiran acara." : "Video menampilkan kegiatan yang aktif saat perekaman; daftar kegiatan dapat berubah."
     },
     {
       title: "Pilih kebutuhan yang tersedia",
       description: exampleItem
-        ? `Cari status Dibuka atau Dalam proses. Contoh kebutuhan yang terlihat sekarang: ${exampleItem.name}. Kebutuhan Dalam proses masih dapat menerima bantuan sebagian.`
-        : "Pilih status Dibuka atau Dalam proses, lalu gunakan kategori Sembako, Barang, atau Bantuan Tenaga untuk mencari kebutuhan.",
+        ? `Cari status Dibuka atau Dalam proses. Contoh kebutuhan yang terlihat sekarang: ${exampleItem.name}. ${exampleIsProject ? "Kategori material/perlengkapan, konsumsi pekerja, dan tenaga/keahlian adalah bagian dari proyek yang sama." : "Kebutuhan Dalam proses masih dapat menerima bantuan sebagian."}`
+        : exampleIsProject
+          ? "Pilih status Dibuka atau Dalam proses. Di proyek, gunakan kategori Material & Perlengkapan, Konsumsi Pekerja, atau Tenaga & Keahlian."
+          : "Pilih status Dibuka atau Dalam proses, lalu gunakan kategori Sembako, Barang, atau Bantuan Tenaga untuk mencari kebutuhan.",
       tip: "Terpenuhi dan Ditutup tidak menerima pengajuan baru.",
     },
     {
@@ -156,7 +162,9 @@ export default async function TutorialPage() {
     },
     {
       title: "Gunakan fitur anggota lainnya",
-      description: "Kamu juga dapat mengusulkan kebutuhan, konfirmasi kehadiran, membagikan tautan kegiatan, membaca rekap, mengikuti agenda, dan mengatur notifikasi.",
+      description: exampleIsProject
+        ? "Kamu juga dapat mengusulkan kebutuhan proyek, membagikan tautan, membaca rekap proyek, mengikuti agenda acara, dan mengatur notifikasi. Konfirmasi kehadiran hanya tersedia untuk acara/pengajian."
+        : "Kamu juga dapat mengusulkan kebutuhan, konfirmasi kehadiran acara, membagikan tautan, membaca rekap, mengikuti agenda, dan mengatur notifikasi.",
       tip: "Infaq Dana terpisah dari lelang barang/tenaga: transfer sesuai petunjuk dan konfirmasi lewat WhatsApp.",
     },
   ];

@@ -1,10 +1,4 @@
 -- Realokasi resmi Infaq umum <-> satu acara.
---
--- Realokasi BUKAN donasi baru dan BUKAN pengeluaran. Ia hanya memindahkan
--- daya guna saldo agar penggunaan infaq umum untuk acara tetap punya jejak.
--- Acara ke acara sengaja tidak diizinkan: salah satu sisi wajib infaq umum.
--- Baris tidak diedit/dihapus; koreksi memakai status void + alasan + pelaku.
-
 create table if not exists public.cash_reallocations (
   id bigint generated always as identity primary key,
   from_event_id bigint references public.events(id) on delete restrict,

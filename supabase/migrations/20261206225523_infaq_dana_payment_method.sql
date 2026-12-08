@@ -1,6 +1,3 @@
--- Pisahkan penerimaan tunai langsung dan transfer pada buku Infaq Dana.
--- Baris lama tetap dianggap transfer karena sebelum kolom ini seluruh form
--- hanya mencatat transfer yang dicocokkan dengan mutasi rekening.
 alter table public.cash_donations
   add column if not exists payment_method text not null default 'transfer';
 

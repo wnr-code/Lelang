@@ -1,11 +1,12 @@
-// Daftar notifikasi nyata untuk anggota: acara mendatang, pengajian rutin, arsip baru.
+// Notifikasi anggota: acara terjadwal, proyek pembangunan aktif, pengajian rutin, dan arsip.
 // Dipakai oleh lonceng (badge) dan halaman /notifikasi.
 import { getActiveEvents, getArchivedEvents } from "./queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "./routine";
-import { eventStartsAt, formatEventTime, countdownLabel } from "./event-time";
+import { eventStartsAt, formatEventTime, countdownLabel, formatWIBDate } from "./event-time";
+import { isProjectEvent } from "./event-type";
 import { relativeTime } from "./time-label";
 
-export type NotifKind = "acara" | "pengajian" | "arsip";
+export type NotifKind = "acara" | "proyek" | "pengajian" | "arsip";
 
 export interface NotifItem {
   id: string;
@@ -25,23 +26,36 @@ function short(text: string, max = 110): string {
   return t.length > max ? t.slice(0, max - 1) + "…" : t;
 }
 
+function projectPeriod(event: { event_date: string | null; end_date: string | null }): string {
+  const start = formatWIBDate(event.event_date);
+  const end = event.end_date && event.end_date !== event.event_date
+    ? ` – ${formatWIBDate(event.end_date)}`
+    : "";
+  return `${start}${end}`;
+}
+
 export async function getMemberNotifications(): Promise<NotifItem[]> {
   const [active, archived] = await Promise.all([getActiveEvents(), getArchivedEvents()]);
   const items: NotifItem[] = [];
 
   for (const ev of active) {
-    const starts = eventStartsAt(ev);
-    const timeText = formatEventTime(ev.event_time);
+    const project = isProjectEvent(ev.event_type);
+    const starts = project ? null : eventStartsAt(ev);
+    const timeText = project ? "" : formatEventTime(ev.event_time);
     items.push({
-      id: `acara-${ev.id}`,
-      kind: "acara",
+      id: `${project ? "proyek" : "acara"}-${ev.id}`,
+      kind: project ? "proyek" : "acara",
       title: ev.title,
-      desc: short(ev.description || "Kegiatan Cigatas — buka untuk melihat kebutuhan & menawarkan bantuan."),
-      time: starts ? starts.toISOString() : ev.created_at,
-      timeLabel: starts
-        ? `${starts.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}${timeText ? ` · ${timeText}` : ""} · ${countdownLabel(starts)}`
-        : `Diumumkan ${relativeTime(ev.created_at)}`,
-      image: ev.cover_image || "/images/hero-mosque.webp",
+      desc: short(ev.description || (project
+        ? "Proyek pembangunan aktif. Dukung material, perlengkapan, konsumsi pekerja, atau tenaga dan keahlian."
+        : "Kegiatan Cigatas — buka untuk melihat kebutuhan dan menawarkan bantuan.")),
+      time: project ? ev.created_at : starts ? starts.toISOString() : ev.created_at,
+      timeLabel: project
+        ? `Rencana pengerjaan ${projectPeriod(ev)}`
+        : starts
+          ? `${starts.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}${timeText ? ` · ${timeText}` : ""} · ${countdownLabel(starts)}`
+          : `Diumumkan ${relativeTime(ev.created_at)}`,
+      image: ev.cover_image || (project ? null : "/images/hero-mosque.webp"),
       href: `/kegiatan/${ev.slug}`,
       fresh: true,
     });
@@ -61,14 +75,19 @@ export async function getMemberNotifications(): Promise<NotifItem[]> {
   });
 
   for (const ev of archived.slice(0, 3)) {
+    const project = isProjectEvent(ev.event_type);
     items.push({
-      id: `arsip-${ev.id}`,
-      kind: "arsip",
-      title: `Laporan: ${ev.title}`,
-      desc: short(ev.description || "Kegiatan selesai. Lihat laporan, dokumentasi, dan sisa barang."),
+      id: `${project ? "proyek-arsip" : "arsip"}-${ev.id}`,
+      kind: project ? "proyek" : "arsip",
+      title: project ? `Proyek selesai: ${ev.title}` : `Laporan: ${ev.title}`,
+      desc: short(ev.description || (project
+        ? "Panitia telah mengonfirmasi proyek selesai. Lihat rekap pemenuhan dan dokumentasinya."
+        : "Kegiatan selesai. Lihat laporan, dokumentasi, dan sisa barang.")),
       time: ev.completed_at || ev.created_at,
-      timeLabel: `Selesai ${relativeTime(ev.completed_at || ev.created_at)}`,
-      image: ev.cover_image || "/images/footer-leaves.webp",
+      timeLabel: project
+        ? `Proyek selesai ${relativeTime(ev.completed_at || ev.created_at)}`
+        : `Selesai ${relativeTime(ev.completed_at || ev.created_at)}`,
+      image: ev.cover_image || (project ? null : "/images/footer-leaves.webp"),
       href: `/arsip/${ev.slug}`,
       fresh: false,
     });
@@ -83,7 +102,7 @@ export async function getMemberNotifications(): Promise<NotifItem[]> {
   return items;
 }
 
-/** Jumlah badge lonceng anggota = informasi aktif (acara + pengajian). */
+/** Jumlah badge lonceng anggota = acara, proyek aktif, dan pengajian rutin. */
 export async function getMemberNotifCount(): Promise<number> {
   const items = await getMemberNotifications();
   return items.filter((i) => i.fresh).length;

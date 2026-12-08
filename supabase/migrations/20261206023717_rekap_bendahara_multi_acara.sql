@@ -1,15 +1,4 @@
 -- Rekap Bendahara + penguatan multi-acara + pilihan nama publik.
---
--- Tiga hal dipisah tegas:
---   * cash_donations   = uang masuk (transfer yang sudah cocok di rekening)
---   * cash_allocations = uang disisihkan / digunakan (bukan penerimaan baru)
---   * fulfillments     = barang/tenaga yang benar-benar diterima
---
--- Barang hasil pembelian Infaq Dana hanya ditautkan lewat cash_allocation_id.
--- Nominal tidak pernah disalin ke fulfillments dan tidak mengubah progres
--- kebutuhan kecuali panitia memang menandai barangnya sudah diterima.
-
--- 1) Pilihan nama publik untuk pengajuan & catatan pemenuhan.
 alter table public.submissions
   add column if not exists public_name text not null default '',
   add column if not exists show_public boolean not null default true;
@@ -26,7 +15,6 @@ update public.fulfillments
 set public_name = person_name
 where show_public = true and public_name = '';
 
--- 2) Buku penggunaan/alokasi uang. Tidak ada relasi ke submissions.
 create table if not exists public.cash_allocations (
   id bigint generated always as identity primary key,
   event_id bigint references public.events(id) on delete restrict,
@@ -46,7 +34,6 @@ create index if not exists idx_cash_allocations_event on public.cash_allocations
 create index if not exists idx_cash_allocations_status
   on public.cash_allocations(status, allocated_on desc);
 
--- 3) Tautan penerimaan barang ke alokasi (metadata saja, tanpa nominal).
 alter table public.fulfillments
   add column if not exists cash_allocation_id bigint
     references public.cash_allocations(id) on delete set null;
@@ -54,8 +41,6 @@ alter table public.fulfillments
 create index if not exists idx_fulfillments_cash_allocation
   on public.fulfillments(cash_allocation_id);
 
--- 4) Salinan pilihan nama dari pengajuan ke pemenuhan. RPC lama tetap aman
--- karena trigger mengisi kolom baru saat baris dibuat.
 create or replace function public.fulfillments_copy_public_name() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -89,8 +74,6 @@ create trigger trg_submissions_sync_public_name
   after update of public_name, show_public on public.submissions
   for each row execute function public.submissions_sync_public_name();
 
--- 5) Catatan uang tidak boleh berpindah diam-diam menjadi infaq umum ketika
--- kegiatan dihapus. Arsipkan kegiatan; koreksi isi dengan pembatalan beralasan.
 alter table public.cash_donations
   drop constraint if exists cash_donations_event_id_fkey;
 alter table public.cash_donations
@@ -103,16 +86,10 @@ alter table public.cash_allocations
   add constraint cash_allocations_event_id_fkey
   foreign key (event_id) references public.events(id) on delete restrict;
 
--- 6) RLS: semua buku uang hanya untuk service role (server panitia).
 alter table public.cash_allocations enable row level security;
 revoke all on public.cash_allocations from public, anon, authenticated;
 grant select, insert, update on public.cash_allocations to service_role;
 
-notify pgrst, 'reload schema';
-
--- 7) Penjaga silang-tabel: barang hasil pembelian hanya boleh ditautkan ke
--- alokasi yang sudah digunakan pada kegiatan yang sama. Mencegah satu acara
--- memakai uang acara lain walau ada penulisan langsung ke database.
 create or replace function public.fulfillments_check_cash_allocation() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -169,7 +146,6 @@ create trigger trg_cash_allocations_lock_status
   before update of status on public.cash_allocations
   for each row execute function public.cash_allocations_lock_status();
 
--- Cakupan donasi dan buku uang tidak dihapus/dipindah tanpa jejak.
 create or replace function public.cash_donations_lock_event() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin

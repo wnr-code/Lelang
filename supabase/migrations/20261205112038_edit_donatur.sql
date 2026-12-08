@@ -79,6 +79,9 @@ begin
       where id = f.submission_id;
       insert into public.status_logs (entity_type, entity_id, status, note, actor)
       values ('submission', f.submission_id, s.status, left(coalesce(p_audit, ''), 300), 'panitia');
+    else
+      insert into public.status_logs (entity_type, entity_id, status, note, actor)
+      values ('fulfillment', p_id, 'disunting', left(coalesce(p_audit, ''), 300), 'panitia');
     end if;
   else
     insert into public.status_logs (entity_type, entity_id, status, note, actor)
@@ -126,7 +129,6 @@ begin
   select * into f from public.fulfillments where submission_id = p_id for update;
   if found then
     if f.received then
-      -- Sudah diterima fisik: jumlah terverifikasi tetap, hanya nama yang ikut.
       update public.fulfillments set person_name = btrim(p_nickname) where id = f.id;
     else
       update public.fulfillments

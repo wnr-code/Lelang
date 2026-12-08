@@ -644,7 +644,7 @@ console.log("== Rekap publik: unduh PDF tanpa login ==");
 
   const fs = await import("node:fs");
   const limiter = fs.readFileSync("src/lib/spam.ts", "utf8");
-  const migration = fs.readFileSync("supabase/migrations/20261206_audit_admin_atomic_rate_limit.sql", "utf8");
+  const migration = fs.readFileSync("supabase/migrations/20261206113007_audit_admin_atomic_rate_limit.sql", "utf8");
   check("Supabase rate limit memakai RPC atomik", limiter.includes('.rpc("consume_rate_limit"') && migration.includes("ON CONFLICT (key) DO UPDATE"));
   check("RPC rate limit hanya dapat dipanggil service_role", migration.includes("TO service_role") && migration.includes("FROM PUBLIC, anon, authenticated"));
 }
@@ -2018,7 +2018,7 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   check("SQLite memakai aturan sinkron yang sama", dm.includes("maySyncQty(f.received === 1)"));
   check("SQLite menjaga transaksi", dm.includes("BEGIN IMMEDIATE") && dm.includes("ROLLBACK"));
   check("pindah kebutuhan melepas PJ", dm.includes("moved ? 0 : f.is_pic"));
-  const sql = rd("supabase/migrations/20261127_edit_donatur.sql");
+  const sql = rd("supabase/migrations/20261205112038_edit_donatur.sql");
   check("RPC Supabase menjaga jumlah terverifikasi", sql.includes("v_sync_qty := not f.received"));
   check("RPC Supabase melepas PJ saat pindah", sql.includes("case when v_moved then false else f.is_pic end"));
   check("RPC Supabase membatasi pindah satu kegiatan", sql.includes("v_event_asal is distinct from v_event_tujuan"));
@@ -2295,7 +2295,7 @@ console.log("== Tab status (Semua & sudah diterima) + tombol usulan ringkas ==")
   check("pesan kosong spesifik per status", board.includes('fulfilled: { title: "Belum ada yang terpenuhi"'));
   check("keterangan status hanya saat disaring", board.includes('status !== "all" &&'));
   check("kategori jatuh ke yang tersedia saat disaring", board.includes("available.includes(active) ? active : available[0] ?? active"));
-  check("tab kategori memakai kategori aktif hasil fallback", board.includes("const isActiveTab = c === activeCat") && board.includes("{DESC[activeCat]}"));
+  check("tab kategori memakai kategori aktif hasil fallback", board.includes("const isActiveTab = c === activeCat") && board.includes("categoryDescription(activeCat, isProject)"));
   check("hitungan kategori menyesuaikan saringan", board.includes('status === "all" ? `${butuh}/${list.length}` : list.length'));
   check("warna titik status sama dengan badge", board.includes("fulfilled: \"bg-emerald-500\"") && board.includes("process: \"bg-amber-500\""));
 
@@ -2318,7 +2318,8 @@ console.log("== Tab status (Semua & sudah diterima) + tombol usulan ringkas ==")
   // 3. Fitur lama papan tetap utuh.
   check("carousel butuh PJ tetap ada", board.includes("snap-x snap-mandatory") && board.includes("w-[190px] shrink-0 snap-start"));
   check("grid 2 kolom tetap ada", board.includes("grid grid-cols-2 gap-3"));
-  check("tab kategori tetap 4 kategori", board.includes("ITEM_CATEGORY_ORDER.filter((c) => (groups.get(c)?.length ?? 0) > 0)"));
+  const projectNeedTypes = rd("src/lib/types.ts");
+  check("tab kategori acara dan proyek memakai urutan kategori masing-masing", board.includes("categoryOrder.filter((c) => (groups.get(c)?.length ?? 0) > 0)") && board.includes("PROJECT_ITEM_CATEGORY_ORDER") && projectNeedTypes.includes("PROJECT_ITEM_CATEGORY_ORDER"));
   check("kartu tetap dikirim slug & WA panitia", board.includes("slug={slug} panitiaWa={panitiaWa}"));
 }
 
@@ -2439,7 +2440,7 @@ console.log("== Hapus massal pengajuan DITOLAK (ikon sampah) ==");
 
   // Struktur: dua backend memakai aturan yang sama.
   const sm = rd("src/lib/submission-mutations.ts");
-  const sql = rd("supabase/migrations/20261128_hapus_ditolak.sql");
+  const sql = rd("supabase/migrations/20261205130343_hapus_ditolak.sql");
   const comp = rd("src/components/purge-rejected.tsx");
   const page = rd("src/app/panitia/pengajuan/page.tsx");
   check("SQLite hanya menyentuh status rejected", sm.includes("WHERE s.status='rejected' AND s.event_id IN") && sm.includes("DELETE FROM submissions WHERE id=? AND status='rejected'"));
@@ -2715,7 +2716,7 @@ console.log("== Laporan transparan: angka jujur, WIB, lampiran & jejak audit =="
   const auditComp = rd("src/components/audit-trail.tsx");
   const routeAdm = rd("src/app/api/export/route.ts");
   const routePub = rd("src/app/api/rekap/export/route.ts");
-  const mig = rd("supabase/migrations/20261128_laporan_transparan.sql");
+  const mig = rd("supabase/migrations/20261205134913_laporan_transparan.sql");
   check("ekspor memakai saringan cakupan bersama", exp.includes("filterForReportScope(items, scope)"));
   check("ekspor memakai ringkasan publik", exp.includes("summarizeAuction(items)"));
   check("ekspor tidak lagi memakai slice tanggal UTC", !exp.includes("received_at.slice(0, 10)"));
@@ -3001,7 +3002,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   const panel = rd("src/components/panitia-push-panel.tsx");
   const halNotif = rd("src/app/panitia/notifikasi/page.tsx");
   const dbSrc = rd("src/lib/db.ts");
-  const migN = rd("supabase/migrations/20261205_notif_aktivitas.sql");
+  const migN = rd("supabase/migrations/20261205154352_notif_aktivitas.sql");
   const pwaClient = rd("src/lib/pwa-client.ts");
   const audioBridge = rd("src/components/notification-audio-bridge.tsx");
   const audioIdentity = rd("src/lib/cigatas-audio.ts");
@@ -3168,7 +3169,8 @@ console.log("== Banner beranda: jarak, tombol Tentang, palu animasi, pita acara 
   // --- Pita acara berjalan walau satu acara ---
   check("keyframes pita acara benar-benar ada", css.includes("@keyframes cigatasMarquee") && css.includes("translateX(-50%)"));
   check("pita tidak lagi bersyarat lebih dari satu", !carousel.includes("events.length > 1 ?"));
-  check("acara tunggal digandakan agar pita penuh", carousel.includes("MIN_CARDS") && carousel.includes("Math.ceil(MIN_CARDS / events.length)"));
+  check("acara tunggal digandakan agar pita penuh", carousel.includes("MIN_CARDS") && carousel.includes("Math.ceil(MIN_CARDS / agendaEvents.length)"));
+  check("pita acara mengecualikan proyek pembangunan", carousel.includes("events.filter((event) => !isProjectEvent(event.event_type))"));
   check("loop digandakan dua kali agar sambungan mulus", carousel.includes("const loop = [...base, ...base]"));
   check("animasi selalu dipasang", carousel.includes("animation: `cigatasMarquee ${duration}s linear infinite`"));
   check("kecepatan pita tetap", carousel.includes("(base.length * CARD_STEP) / 40"));
@@ -3348,11 +3350,11 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("cara penerimaan tidak dikenal ditolak", (await A.createCashDonationAction(null, fd({ donor_name: "X", amount: "1000", donated_on: "2026-12-06", payment_method: "kartu" }))).ok === false);
 
   // Struktur: tabel & halaman terpisah, nominal tidak ditampilkan publik.
-  const schema = rd("supabase/migrations/20261206_infaq_dana_manual.sql");
+  const schema = rd("supabase/migrations/20261206004230_infaq_dana_manual.sql");
   const pub = rd("src/app/infaq-dana/page.tsx");
   const q = rd("src/lib/queries.ts");
   check("skema infaq dana terpisah", rd("src/lib/db.ts").includes("CREATE TABLE IF NOT EXISTS cash_donations"));
-  const methodMigration = rd("supabase/migrations/20261206_zzzz_infaq_dana_payment_method.sql");
+  const methodMigration = rd("supabase/migrations/20261206225523_infaq_dana_payment_method.sql");
   check("skema membedakan penerimaan tunai dan transfer", methodMigration.includes("payment_method") && methodMigration.includes("'cash'") && methodMigration.includes("'transfer'") && rd("src/lib/db.ts").includes("payment_method TEXT NOT NULL DEFAULT 'transfer'"));
   check("form panitia dapat memilih tunai langsung atau transfer", rd("src/components/panitia-cash-donations.tsx").includes('name="payment_method"') && rd("src/components/panitia-cash-donations.tsx").includes("Tunai langsung") && rd("src/components/panitia-cash-donations.tsx").includes("Transfer bank"));
   check("migrasi melindungi nominal dari anon", schema.includes("revoke all on public.cash_donations from public, anon, authenticated") && schema.includes("amount bigint not null"));
@@ -3841,23 +3843,23 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   check("halaman semua acara tidak menampilkan saldo operasional gabungan", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("Saldo per Kegiatan") && rd("src/components/panitia-cash-recap.tsx").includes("Saldo operasional tidak digabung"));
   check("penerimaan realokasi disebut bukan donasi", rd("src/components/panitia-cash-reallocation.tsx").includes("Penerimaan realokasi") && rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("penerimaan realokasi"));
   check("rekening bendahara memuat nama dan amanah", ID.INFAQ_BANK_ACCOUNT === "0540911088" && ID.INFAQ_BANK_HOLDER === "Jono Sujono, Bendahara Cigatas");
-  const realokasiMigration = rd("supabase/migrations/20261206_realokasi_infaq.sql");
+  const realokasiMigration = rd("supabase/migrations/20261206023727_realokasi_infaq.sql");
   check("migrasi realokasi tersedia", realokasiMigration.includes("cash_reallocations_scope_check"));
   check("realokasi menjaga kegiatan dari penghapusan", (realokasiMigration.match(/references public\.events\(id\) on delete restrict/g) || []).length === 2);
   const freshSchema = rd("supabase/schema.sql");
   check("skema pemasangan baru juga menjaga realokasi", (freshSchema.match(/(?:from|to)_event_id bigint references public\.events\(id\) on delete restrict/g) || []).length === 2);
-  const migrationOrder = fs.readdirSync("supabase/migrations").filter((f) => f.startsWith("20261206_") && f.endsWith(".sql")).sort();
+  const migrationOrder = fs.readdirSync("supabase/migrations").filter((f) => f.startsWith("20261206") && f.endsWith(".sql")).sort();
   const migrationAt = (name) => migrationOrder.indexOf(name);
   const before = (a, b) => migrationAt(a) >= 0 && migrationAt(a) < migrationAt(b);
   check(
     "urutan pemasangan baru menyediakan tabel sebelum penjaga dan pengunci terakhir",
-    before("20261206_infaq_dana_manual.sql", "20261206_rekap_bendahara_multi_acara.sql")
-      && before("20261206_realokasi_infaq.sql", "20261206_zz_kunci_cakupan_dana.sql")
-      && before("20261206_rekap_bendahara_multi_acara.sql", "20261206_zz_kunci_cakupan_dana.sql")
-      && before("20261206_zz_kunci_cakupan_dana.sql", "20261206_zzz_audit_jejak_dan_batas_realokasi.sql")
+    before("20261206004230_infaq_dana_manual.sql", "20261206023717_rekap_bendahara_multi_acara.sql")
+      && before("20261206023727_realokasi_infaq.sql", "20261206023738_kunci_cakupan_dana.sql")
+      && before("20261206023717_rekap_bendahara_multi_acara.sql", "20261206023738_kunci_cakupan_dana.sql")
+      && before("20261206023738_kunci_cakupan_dana.sql", "20261206025832_audit_jejak_dan_batas_realokasi.sql")
   );
-  check("migrasi pengunci cakupan tersedia", rd("supabase/migrations/20261206_zz_kunci_cakupan_dana.sql").includes("cash_donations_lock_event") && rd("supabase/migrations/20261206_zz_kunci_cakupan_dana.sql").includes("cash_allocations_lock_status"));
-  check("migrasi audit jejak dan batas realokasi tersedia", rd("supabase/migrations/20261206_zzz_audit_jejak_dan_batas_realokasi.sql").includes("cash_reallocations_guard_balance") && rd("supabase/migrations/20261206_zzz_audit_jejak_dan_batas_realokasi.sql").includes("cash_reallocations_prevent_repost"));
+  check("migrasi pengunci cakupan tersedia", rd("supabase/migrations/20261206023738_kunci_cakupan_dana.sql").includes("cash_donations_lock_event") && rd("supabase/migrations/20261206023738_kunci_cakupan_dana.sql").includes("cash_allocations_lock_status"));
+  check("migrasi audit jejak dan batas realokasi tersedia", rd("supabase/migrations/20261206025832_audit_jejak_dan_batas_realokasi.sql").includes("cash_reallocations_guard_balance") && rd("supabase/migrations/20261206025832_audit_jejak_dan_batas_realokasi.sql").includes("cash_reallocations_prevent_repost"));
 
   // Dokumen publik tidak membawa nama asli untuk pilihan anonim/tanpa nama.
   const ev1 = await Q.getEventById(1);
@@ -3872,8 +3874,8 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   // Struktur, RLS, filosofi, dan halaman rekap.
   check("halaman rekap bendahara tersedia", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("CashAllocationManager"));
   check("buku penggunaan memakai query khusus", rd("src/lib/queries.ts").includes("getCashAllocations"));
-  check("migrasi membuat buku penggunaan", rd("supabase/migrations/20261206_rekap_bendahara_multi_acara.sql").includes("create table if not exists public.cash_allocations"));
-  check("migrasi melindungi buku penggunaan", rd("supabase/migrations/20261206_rekap_bendahara_multi_acara.sql").includes("revoke all on public.cash_allocations from public, anon, authenticated"));
+  check("migrasi membuat buku penggunaan", rd("supabase/migrations/20261206023717_rekap_bendahara_multi_acara.sql").includes("create table if not exists public.cash_allocations"));
+  check("migrasi melindungi buku penggunaan", rd("supabase/migrations/20261206023717_rekap_bendahara_multi_acara.sql").includes("revoke all on public.cash_allocations from public, anon, authenticated"));
   const H = await import("../src/lib/hikam.ts");
   check("lima prinsip hikam", H.HIKAM_PRINCIPLES.map((p) => p.name).join(",") === "Ikhlas,Tawadhu,Ta’awun,Syukur,Amanah");
   check("pesan hikmah bergantian", H.HIKMAH_MESSAGES.length >= 3);
@@ -3940,9 +3942,10 @@ console.log("== Navigasi daftar lelang ==");
   check("ikon palu memakai aset resmi Lelang Cigatas", brandIcon.includes('src="/images/gavel.webp"'));
   check("tab Lelang tetap aktif saat membuka detail acara", nav.includes('pathname.startsWith("/kegiatan")'));
   check("daftar hanya mengambil kegiatan aktif", list.includes("getActiveEvents") && !list.includes("getArchivedEvents"));
-  check("kartu kegiatan memakai ilustrasi lelang Majelis", list.includes('src="/images/hero-illustration-lelang-majelis.webp"'));
-  check("progres kebutuhan punya nilai aksesibel", list.includes('role="progressbar"') && list.includes("aria-valuenow={summary.fulfilled}"));
-  check("setiap kartu daftar membuka detail acara yang sesuai", list.includes('href={`/kegiatan/${event.slug}`}'));
+  const eventCard = rd("src/components/public-event-card.tsx");
+  check("kartu acara biasa memakai palu brand dan proyek memakai ikon pembangunan", eventCard.includes("<GavelBrandIcon") && eventCard.includes("<Building2"));
+  check("progres kebutuhan punya nilai aksesibel", eventCard.includes('role="progressbar"') && eventCard.includes("aria-valuenow={summary.fulfilled}"));
+  check("setiap kartu daftar membuka detail acara/proyek yang sesuai", eventCard.includes('href={`/kegiatan/${event.slug}`}') && list.includes("<PublicEventCard"));
   check("detail acara kembali ke daftar lelang", detail.includes('href="/lelang"') && detail.includes("Kembali ke daftar lelang"));
 }
 
@@ -4113,7 +4116,23 @@ Jazakumullahu Khairan Katsiran.`;
     const projectId = await createActiveEvent("Uji Proyek Pembangunan WC", "2026-12-10", "2026-12-23", "19:00", true, "pembangunan");
     let project = await Q.getEventById(projectId);
     const eventTypes = await import("../src/lib/event-type.ts");
+    const projectCategories = await import("../src/lib/types.ts");
     check("jenis Pembangunan/Renovasi tersimpan pada kegiatan", project.event_type === "pembangunan" && eventTypes.eventTypeLabel(project.event_type) === "Pembangunan / Renovasi");
+    const publicGroups = eventTypes.groupPublicEvents([
+      { event_type: "pengajian" },
+      { event_type: "sosial" },
+      { event_type: "pembangunan" },
+      { event_type: "gotong_royong" },
+      { event_type: "lainnya" },
+    ]);
+    check("agenda publik memisahkan proyek dari semua acara non-proyek", publicGroups.projects.length === 1 && publicGroups.events.length === 4);
+    check("tenaga tetap kategori kebutuhan, bukan jenis kegiatan", !eventTypes.isEventType("tenaga") && projectCategories.PROJECT_ITEM_CATEGORY_LABEL.tenaga === "Tenaga & Keahlian");
+    check("kategori proyek memuat material, konsumsi pekerja, dan tenaga", projectCategories.PROJECT_ITEM_CATEGORY_LABEL.barang === "Material & Perlengkapan" && projectCategories.PROJECT_ITEM_CATEGORY_LABEL.sembako === "Konsumsi Pekerja" && projectCategories.PROJECT_ITEM_CATEGORY_LABEL.tenaga === "Tenaga & Keahlian");
+    const projectReminderCallsBefore = pushCalls;
+    const projectReminder = await P.sendDueReminders(new Date("2026-12-10T08:00:00.000Z"));
+    check("pengingat RSVP tidak dikirim untuk proyek pembangunan", projectReminder.sent === 0 && !projectReminder.events.includes(project.title) && pushCalls === projectReminderCallsBefore && !testDb.prepare("SELECT id FROM push_reminders WHERE event_id=?").get(projectId));
+    const projectNotification = (await N.getMemberNotifications()).find((item) => item.id === `proyek-${projectId}`);
+    check("notifikasi proyek menampilkan periode rencana tanpa countdown acara", projectNotification?.kind === "proyek" && projectNotification.timeLabel.startsWith("Rencana pengerjaan ") && !projectNotification.timeLabel.includes("lagi"));
     check("tanggal akhir perkiraan tidak menjadwalkan ucapan saat proyek aktif", ET.eventThanksAt(project) === null);
     const projectCallsBefore = pushCalls;
     const afterEstimate = await P.sendDueEventThanks(new Date("2026-12-23T17:00:00.000Z"));
@@ -4126,6 +4145,8 @@ Jazakumullahu Khairan Katsiran.`;
     const confirmedDue = ET.eventThanksAt(project);
     const scheduledJob = testDb.prepare("SELECT scheduled_for,status FROM event_thank_jobs WHERE event_id=?").get(projectId);
     check("konfirmasi admin mencatat selesai dan menjadwalkan ucapan setelahnya", projectCompleted.ok && project.status === "completed" && !!project.completed_at && confirmedDue && scheduledJob?.scheduled_for === confirmedDue.toISOString());
+    const projectThanksPayload = P.buildEventThanksPayload(project);
+    check("ucapan proyek menyebut dukungan proyek dan menuju arsip tanpa RSVP", projectThanksPayload.title === P.EVENT_THANKS_TITLE && projectThanksPayload.body === P.PROJECT_THANKS_BODY && projectThanksPayload.url === `/arsip/${project.slug}` && projectThanksPayload.tag === `project-thanks-${projectId}` && projectThanksPayload.askRsvp === false);
 
     testDb.prepare("UPDATE events SET completed_at=? WHERE id=?").run("2026-12-26 17:05:00", projectId);
     project = await Q.getEventById(projectId);
@@ -4139,12 +4160,14 @@ Jazakumullahu Khairan Katsiran.`;
     check("cron berulang tidak menggandakan ucapan proyek", duplicateProjectThanks.sent === 0 && pushCalls === projectCallsBefore + 1);
 
     const fs = await import("node:fs");
-    const thankMigration = fs.readFileSync("supabase/migrations/20261127_event_thanks.sql", "utf8");
+    const thankMigration = fs.readFileSync("supabase/migrations/20261208002927_event_thanks_automation.sql", "utf8");
     check("migrasi Supabase menambah job dan riwayat pengiriman", thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_jobs") && thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_deliveries"));
-    const eventTypeMigration = fs.readFileSync("supabase/migrations/20261127_event_type_completion.sql", "utf8");
+    const eventTypeMigration = fs.readFileSync("supabase/migrations/20261208002933_event_type_completion_gate.sql", "utf8");
     const freshSchema = fs.readFileSync("supabase/schema.sql", "utf8");
     check("migrasi dan skema Supabase menyediakan lima jenis kegiatan", eventTypeMigration.includes("DEFAULT 'lainnya'") && eventTypeMigration.includes("'pembangunan'") && freshSchema.includes("event_type text not null default 'lainnya'"));
-    check("form panitia dan halaman publik menampilkan jenis kegiatan", fs.readFileSync("src/components/panitia-events.tsx", "utf8").includes("name=\"event_type\"") && fs.readFileSync("src/app/lelang/page.tsx", "utf8").includes("eventTypeLabel(event.event_type)"));
+    const publicEventCard = fs.readFileSync("src/components/public-event-card.tsx", "utf8");
+    check("form panitia dan kartu publik menampilkan jenis kegiatan", fs.readFileSync("src/components/panitia-events.tsx", "utf8").includes("name=\"event_type\"") && publicEventCard.includes("eventTypeLabel(event.event_type)"));
+    check("API RSVP menolak proyek pembangunan", fs.readFileSync("src/app/api/rsvp/route.ts", "utf8").includes("isProjectEvent(ev.event_type)") && fs.readFileSync("src/app/api/rsvp/route.ts", "utf8").includes("bukan proyek pembangunan"));
     const pushImplementation = fs.readFileSync("src/lib/push.ts", "utf8");
     check("ucapan hanya memproses aktif/selesai, bukan arsip/batal", pushImplementation.includes('(event.status === "active" || event.status === "completed")') && !pushImplementation.includes('event.status === "archived" &&'));
     check("skema Supabase mengaktifkan ucapan secara default", thankMigration.includes("ADD COLUMN IF NOT EXISTS auto_thanks boolean NOT NULL DEFAULT true") && fs.readFileSync("supabase/schema.sql", "utf8").includes("auto_thanks boolean not null default true"));

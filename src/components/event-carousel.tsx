@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MapPin, CalendarPlus, Clock3 } from "lucide-react";
 import { EventCountdown } from "@/components/event-countdown";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
-import { eventTypeLabel } from "@/lib/event-type";
+import { eventTypeLabel, isProjectEvent } from "@/lib/event-type";
 import type { EventRow } from "@/lib/types";
 
 function dateBlock(dateStr: string | null) {
@@ -48,12 +48,14 @@ export function EventCarousel({ events }: { events: EventRow[] }) {
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  if (events.length === 0) return null;
+  const agendaEvents = events.filter((event) => !isProjectEvent(event.event_type));
+  if (agendaEvents.length === 0) return null;
 
+  // Proyek berjangka tidak dimasukkan ke carousel jadwal acara/pengajian.
   // Gandakan bila acara sedikit supaya pita tetap penuh dan bisa berjalan.
-  const repeats = Math.max(1, Math.ceil(MIN_CARDS / events.length));
+  const repeats = Math.max(1, Math.ceil(MIN_CARDS / agendaEvents.length));
   const base: EventRow[] = [];
-  for (let i = 0; i < repeats; i++) base.push(...events);
+  for (let i = 0; i < repeats; i++) base.push(...agendaEvents);
   const loop = [...base, ...base];
   // Kecepatan tetap ±40 px/dtk agar terasa sama berapapun jumlah acara.
   const duration = Math.round((base.length * CARD_STEP) / 40);

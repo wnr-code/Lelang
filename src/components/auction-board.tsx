@@ -11,10 +11,13 @@ import {
   ITEM_CATEGORY_LABEL,
   ITEM_CATEGORY_ORDER,
   ITEM_STATUS_LABEL,
+  PROJECT_ITEM_CATEGORY_LABEL,
+  PROJECT_ITEM_CATEGORY_ORDER,
   type ItemCategory,
   type ItemStatus,
   type ItemWithStatus,
 } from "@/lib/types";
+import { isProjectEvent, type EventType } from "@/lib/event-type";
 
 const ICONS: Record<ItemCategory, React.ComponentType<{ className?: string }>> = {
   sembako: ShoppingBasket,
@@ -29,6 +32,21 @@ const DESC: Record<ItemCategory, string> = {
   tenaga: "Bantuan waktu & tenaga: juru parkir, masak, bongkar-angkut, kebersihan, penerima tamu, dokumentasi. Sebutkan waktu ketersediaan Anda.",
   lainnya: "Bantuan lain yang bermanfaat, sesuai arahan panitia.",
 };
+
+const PROJECT_DESC: Record<ItemCategory, string> = {
+  sembako: "Konsumsi untuk pekerja dan relawan yang membantu proyek.",
+  barang: "Material dan perlengkapan yang diperlukan untuk menyelesaikan proyek ini.",
+  tenaga: "Bantuan tenaga atau keahlian, seperti tukang bangunan dan pengangkut material.",
+  lainnya: "Dukungan lain yang relevan dengan pembangunan atau renovasi ini.",
+};
+
+function categoryLabel(category: ItemCategory, isProject: boolean): string {
+  return isProject ? PROJECT_ITEM_CATEGORY_LABEL[category] : ITEM_CATEGORY_LABEL[category];
+}
+
+function categoryDescription(category: ItemCategory, isProject: boolean): string {
+  return isProject ? PROJECT_DESC[category] : DESC[category];
+}
 
 /** Saringan status — "Semua" selalu ada, plus tab barang yang sudah diterima. */
 const STATUS_ORDER: ItemStatus[] = ["open", "process", "fulfilled", "closed"];
@@ -63,6 +81,7 @@ export function AuctionBoard({
   slug,
   panitiaWa = "",
   eventId,
+  eventType = "lainnya",
 }: {
   items: ItemWithStatus[];
   isActive: boolean;
@@ -70,7 +89,10 @@ export function AuctionBoard({
   panitiaWa?: string;
   /** Bila ada & kegiatan aktif, tombol usulan item ringkas ditampilkan. */
   eventId?: number;
+  eventType?: EventType;
 }) {
+  const isProject = isProjectEvent(eventType);
+  const categoryOrder = isProject ? PROJECT_ITEM_CATEGORY_ORDER : ITEM_CATEGORY_ORDER;
   const [status, setStatus] = useState<StatusFilter>("all");
 
   const statusCounts = useMemo(() => countItemStatuses(items), [items]);
@@ -78,13 +100,13 @@ export function AuctionBoard({
 
   const groups = useMemo(() => {
     const map = new Map<ItemCategory, ItemWithStatus[]>();
-    for (const c of ITEM_CATEGORY_ORDER) map.set(c, []);
+    for (const c of categoryOrder) map.set(c, []);
     for (const it of filtered) (map.get(it.category) ?? map.get("lainnya")!).push(it);
     for (const [c, list] of map) map.set(c, auctionSort(list));
     return map;
-  }, [filtered]);
+  }, [filtered, categoryOrder]);
 
-  const available = ITEM_CATEGORY_ORDER.filter((c) => (groups.get(c)?.length ?? 0) > 0);
+  const available = categoryOrder.filter((c) => (groups.get(c)?.length ?? 0) > 0);
   const [active, setActive] = useState<ItemCategory>(available[0] ?? "barang");
   // Kategori yang sedang dipilih bisa kosong setelah saringan status berubah →
   // jatuh ke kategori pertama yang ada, bukan menampilkan panel kosong.
@@ -98,7 +120,12 @@ export function AuctionBoard({
   );
 
   if (items.length === 0) {
-    return <EmptyState title="Belum ada kebutuhan" subtitle="Panitia sedang menyiapkan daftar kebutuhan untuk kegiatan ini." />;
+    return (
+      <EmptyState
+        title={isProject ? "Belum ada kebutuhan proyek" : "Belum ada kebutuhan"}
+        subtitle={isProject ? "Panitia sedang menyiapkan kategori material, perlengkapan, konsumsi pekerja, dan tenaga/keahlian." : "Panitia sedang menyiapkan daftar kebutuhan untuk kegiatan ini."}
+      />
+    );
   }
 
   const showButuh = isActive && needCoordinator.length > 0;
@@ -216,7 +243,7 @@ export function AuctionBoard({
                   }`}
                 >
                   <Icon className={`h-4 w-4 ${isActiveTab ? "text-gold" : "text-emerald-600"}`} />
-                  {ITEM_CATEGORY_LABEL[c]}
+                  {categoryLabel(c, isProject)}
                   <span className={`rounded-full px-1.5 py-0.5 text-[12px] font-extrabold tabular-nums ${isActiveTab ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"}`}>
                     {status === "all" ? `${butuh}/${list.length}` : list.length}
                   </span>
@@ -225,7 +252,7 @@ export function AuctionBoard({
             })}
           </div>
 
-          <p className="mt-3 text-[13px] leading-relaxed text-stone-500">{DESC[activeCat]}</p>
+          <p className="mt-3 text-[13px] leading-relaxed text-stone-500">{categoryDescription(activeCat, isProject)}</p>
           {status !== "all" && (
             <p className="mt-1 flex items-center gap-1.5 text-[12px] font-bold text-emerald-700">
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[status as ItemStatus]}`} />

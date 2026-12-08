@@ -424,6 +424,16 @@ export const ITEM_CATEGORY_LABEL: Record<ItemCategory, string> = {
 
 export const ITEM_CATEGORY_ORDER: ItemCategory[] = ["sembako", "barang", "tenaga", "lainnya"];
 
+/** Label kategori kebutuhan khusus proyek; kategori tetap berada di dalam event. */
+export const PROJECT_ITEM_CATEGORY_LABEL: Record<ItemCategory, string> = {
+  sembako: "Konsumsi Pekerja",
+  barang: "Material & Perlengkapan",
+  tenaga: "Tenaga & Keahlian",
+  lainnya: "Lainnya",
+};
+
+export const PROJECT_ITEM_CATEGORY_ORDER: ItemCategory[] = ["barang", "tenaga", "sembako", "lainnya"];
+
 /** Contoh bantuan tenaga untuk panduan panitia & anggota. */
 export const TENAGA_EXAMPLES = [
   "Juru Parkir",

@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Bell, ArrowRight, CalendarDays, BookOpen, Archive } from "lucide-react";
+import { Bell, ArrowRight, CalendarDays, BookOpen, Archive, Building2 } from "lucide-react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import type { NotifItem, NotifKind } from "@/lib/notifications";
 
-const KIND_LABEL: Record<NotifKind, string> = { acara: "Acara", pengajian: "Pengajian", arsip: "Laporan" };
+const KIND_LABEL: Record<NotifKind, string> = { acara: "Acara", proyek: "Proyek", pengajian: "Pengajian", arsip: "Laporan" };
 const KIND_ICON: Record<NotifKind, React.ComponentType<{ className?: string }>> = {
   acara: CalendarDays,
+  proyek: Building2,
   pengajian: BookOpen,
   arsip: Archive,
 };

@@ -93,11 +93,12 @@ saldo per acara ada di [Rekap Bendahara](REKAP-BENDAHARA.md).
 ## Berkas terkait
 
 - Skema SQLite: `src/lib/db.ts` (versi 15)
-- Migrasi Supabase: `supabase/migrations/20261206_infaq_dana_manual.sql`,
-  `supabase/migrations/20261206_rekap_bendahara_multi_acara.sql`,
-  `supabase/migrations/20261206_realokasi_infaq.sql`,
-  `supabase/migrations/20261206_zz_kunci_cakupan_dana.sql`, dan
-  `supabase/migrations/20261206_zzz_audit_jejak_dan_batas_realokasi.sql`
+- Migrasi Supabase: `supabase/migrations/20261206004230_infaq_dana_manual.sql`,
+  `supabase/migrations/20261206023717_rekap_bendahara_multi_acara.sql`,
+  `supabase/migrations/20261206023727_realokasi_infaq.sql`,
+  `supabase/migrations/20261206023738_kunci_cakupan_dana.sql`,
+  `supabase/migrations/20261206025832_audit_jejak_dan_batas_realokasi.sql`, dan
+  `supabase/migrations/20261206225523_infaq_dana_payment_method.sql`.
 - Konstanta & validasi: `src/lib/infaq-dana.ts`
 - Kueri aman: `src/lib/queries.ts`
 - Aksi manual: `src/lib/actions.ts`
