@@ -32,7 +32,7 @@ const PURPOSES = [
   { icon: HandCoins, title: "Berbagi dalam bentuk dana", desc: "Warga yang ingin membantu dengan uang dapat transfer dan mengirim konfirmasi. Jumlah infaq tidak ditampilkan." },
   { icon: ClipboardList, title: "Progres yang jujur", desc: "Terlihat mana yang Dibuka, Dalam proses, Terpenuhi, atau Ditutup. Janji bantuan belum dihitung terpenuhi sampai barang benar-benar diterima." },
   { icon: Recycle, title: "Mengelola sisa barang", desc: "Barang sisa atau berlebih dicatat dan diputuskan panitia: disimpan, dipakai kegiatan berikutnya, ditukar, dijual, atau disalurkan." },
-  { icon: Archive, title: "Arsip kebaikan", desc: "Kegiatan yang sudah lewat tersimpan rapi sebagai riwayat, terpisah dari dasbor agar tidak tercampur." },
+  { icon: Archive, title: "Arsip kebaikan", desc: "Kegiatan yang ditandai selesai, diarsipkan, atau dibatalkan oleh panitia tersimpan rapi sebagai riwayat, terpisah dari dasbor aktif." }
 ];
 
 const STEPS = [

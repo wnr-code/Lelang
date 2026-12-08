@@ -14,7 +14,7 @@ Papan gotong royong digital untuk komunitas Cigatas — bukan marketplace, bukan
 | Keputusan | Anggota mengajukan, panitia yang menetapkan penerima & penanggung jawab |
 | Kegiatan | Setiap kegiatan punya link sendiri (`/kegiatan/<slug>`) untuk dibagikan ke WhatsApp |
 | Sisa barang | Dicatat dengan keputusan (disimpan/ditukar/dijual/didonasikan/dll), riwayat permanen |
-| Arsip | Kegiatan selesai otomatis masuk arsip lengkap dengan laporan & foto |
+| Arsip | Kegiatan masuk arsip setelah panitia menandai selesai, diarsipkan, atau dibatalkan; tanggal akhir hanya rencana |
 | Foto | Upload + kompres otomatis ke WebP (maks. 1600px) via `photon` (WASM, jalan di Worker & Node) |
 | PWA | Manifest + ikon, bisa dipasang di homescreen Android (opsional) |
 

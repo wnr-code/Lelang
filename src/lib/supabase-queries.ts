@@ -402,7 +402,7 @@ export async function sbGetDashboardCounts(): Promise<{
   const [pending, active, archived, unresolvedSurplus, items, proposalsPending, nicknames] = await Promise.all([
     countOf(TABLES.submissions, (q) => q.eq("status", "pending")),
     countOf(TABLES.events, (q) => q.eq("status", "active")),
-    countOf(TABLES.events, (q) => q.in("status", ["completed", "archived"])),
+    countOf(TABLES.events, (q) => q.in("status", ["completed", "archived", "cancelled"])),
     countOf(TABLES.surplus, (q) => q.eq("outcome", "")),
     countOf(TABLES.items, (q) => q),
     countOf(TABLES.item_proposals, (q) => q.eq("status", "pending")),

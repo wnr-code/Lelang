@@ -246,7 +246,7 @@ export async function getEventProgress(eventId: number): Promise<{ total: number
 
 /**
  * Antrean kerja panitia: pengajuan yang menuntut tindakan pada kegiatan yang
- * MASIH AKTIF (bukan arsip).
+ * statusnya belum final (belum selesai, dibatalkan, atau diarsipkan).
  *
  * Dulu badge navigasi memakai jumlah semua pengajuan menunggu termasuk kegiatan
  * arsip, padahal halaman Pengajuan menyembunyikan arsip sejak pemisahan cakupan.
@@ -255,8 +255,7 @@ export async function getEventProgress(eventId: number): Promise<{ total: number
  */
 export async function getActionQueue(): Promise<{ active: number; archived: number; rows: SubmissionJoined[] }> {
   const [events, all] = await Promise.all([getAllEvents(), getSubmissions(undefined, "all")]);
-  const now = new Date();
-  const arsip = new Set(events.filter((e) => isEventArchived(e, now)).map((e) => e.id));
+  const arsip = new Set(events.filter((e) => isEventArchived(e)).map((e) => e.id));
   const rows: SubmissionJoined[] = [];
   let archived = 0;
   for (const s of all) {
@@ -309,7 +308,7 @@ export async function getDashboardCounts(): Promise<{
   const db = getDb();
   const pending = (db.prepare("SELECT COUNT(*) AS c FROM submissions WHERE status = 'pending'").get() as { c: number }).c;
   const active = (db.prepare("SELECT COUNT(*) AS c FROM events WHERE status = 'active'").get() as { c: number }).c;
-  const archived = (db.prepare("SELECT COUNT(*) AS c FROM events WHERE status IN ('completed','archived')").get() as { c: number }).c;
+  const archived = (db.prepare("SELECT COUNT(*) AS c FROM events WHERE status IN ('completed','archived','cancelled')").get() as { c: number }).c;
   const unresolvedSurplus = (db.prepare("SELECT COUNT(*) AS c FROM surplus WHERE outcome = ''").get() as { c: number }).c;
   // Samakan dengan Supabase: nama dihitung unik setelah trim + huruf kecil.
   const members = (db.prepare("SELECT COUNT(DISTINCT LOWER(TRIM(nickname))) AS c FROM submissions").get() as { c: number }).c;

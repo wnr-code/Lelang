@@ -34,7 +34,7 @@ export function ArchiveNoticeCard({ total, waiting }: { total: number; waiting: 
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-extrabold text-ink">Arsip kegiatan</span>
         <span className="block text-[11.5px] leading-snug text-stone-500">
-          {total} pengajuan dari kegiatan yang sudah lewat disimpan di bagian Arsip.
+          {total} pengajuan dari kegiatan yang ditandai selesai, diarsipkan, atau dibatalkan disimpan di bagian Arsip.
         </span>
         {waiting > 0 && (
           <span className="mt-1 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
@@ -58,7 +58,7 @@ export function ArchiveBanner({ total, waiting }: { total: number; waiting: numb
         <ArsipStamp width={206} rotate={-6} />
       </div>
       <p className="mt-5 text-center text-[12px] leading-relaxed text-stone-600">
-        Kegiatan sudah lewat atau diarsipkan. {total} pengajuan dipisah ke sini supaya dasbor aktif tidak campur aduk.
+        Kegiatan ditandai selesai, diarsipkan, atau dibatalkan. {total} pengajuan dipisah ke sini supaya dasbor aktif tidak campur aduk.
       </p>
       {waiting > 0 && (
         <p className="mt-2.5 flex items-center justify-center gap-1.5 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[11.5px] font-extrabold text-amber-900">
