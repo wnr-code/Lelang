@@ -1,12 +1,12 @@
 // Kapan sebuah kegiatan dianggap "arsip" untuk dasbor panitia.
 //
-// Dua sebab: (1) statusnya sudah selesai/diarsipkan, atau (2) tanggal acaranya
-// sudah lewat. Perbandingan memakai HARI dalam WIB, bukan jam mulai — acara
-// hari ini masih tetap tampil di dasbor aktif karena panitia justru sedang
-// sibuk menerimanya. Kegiatan tanpa tanggal tidak dianggap lewat.
+// Dua sebab: (1) statusnya sudah selesai/diarsipkan, atau (2) seluruh periode
+// kegiatan sudah lewat. Untuk acara/proyek multi-hari, tanggal akhir yang menjadi
+// batas arsip; tanggal mulai saja tidak cukup. Perbandingan memakai HARI dalam
+// WIB, sehingga kegiatan yang berakhir hari ini tetap aktif sampai hari berganti.
 import type { EventRow } from "./types";
 
-export type EventArchiveInfo = Pick<EventRow, "status" | "event_date">;
+export type EventArchiveInfo = Pick<EventRow, "status" | "event_date"> & Partial<Pick<EventRow, "end_date">>;
 
 export type ArchiveReason = "completed" | "archived" | "cancelled" | "lewat";
 
@@ -25,8 +25,15 @@ export function archiveReason(ev: EventArchiveInfo, now: Date = new Date()): Arc
   if (ev.status === "completed") return "completed";
   if (ev.status === "archived") return "archived";
   if (ev.status === "cancelled") return "cancelled";
-  const date = String(ev.event_date ?? "").slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date < wibToday(now)) return "lewat";
+  const startDate = String(ev.event_date ?? "").slice(0, 10);
+  const endDate = String(ev.end_date ?? "").slice(0, 10);
+  const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+  // End date must be valid and cannot predate a valid start date. If legacy or
+  // damaged data has no valid period end, fall back to the start date safely.
+  const date = validDate(endDate) && (!validDate(startDate) || endDate >= startDate)
+    ? endDate
+    : startDate;
+  if (validDate(date) && date < wibToday(now)) return "lewat";
   return null;
 }
 
@@ -44,7 +51,7 @@ export function archiveReasonLabel(reason: ArchiveReason | null): string {
     case "cancelled":
       return "Kegiatan dibatalkan";
     case "lewat":
-      return "Tanggal acara sudah lewat";
+      return "Periode kegiatan sudah berakhir";
     default:
       return "";
   }

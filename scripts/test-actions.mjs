@@ -1556,22 +1556,53 @@ console.log("== Pengajuan: arsip dipisah dari dasbor aktif ==");
   const EA = await import("../src/lib/event-archive.ts");
 
   const hariIni = EA.wibToday();
-  const besok = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const kemarin = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const shiftDate = (date, days) => {
+    const d = new Date(`${date}T00:00:00.000Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const besok = shiftDate(hariIni, 1);
+  const kemarin = shiftDate(hariIni, -1);
 
   check("status completed = arsip", EA.isEventArchived({ status: "completed", event_date: besok }));
   check("status archived = arsip", EA.isEventArchived({ status: "archived", event_date: besok }));
-  check("tanggal lewat = arsip walau status active", EA.isEventArchived({ status: "active", event_date: kemarin }));
-  check("acara hari ini TETAP aktif", !EA.isEventArchived({ status: "active", event_date: hariIni }));
+  check("tanggal lewat tanpa tanggal akhir = arsip walau status active", EA.isEventArchived({ status: "active", event_date: kemarin }));
+  check("kegiatan multi-hari tetap aktif sebelum akhir periode", !EA.isEventArchived({ status: "active", event_date: kemarin, end_date: besok }));
+  check("kegiatan yang berakhir hari ini tetap aktif sampai WIB berganti", !EA.isEventArchived({ status: "active", event_date: kemarin, end_date: hariIni }));
+  check("kegiatan multi-hari masuk arsip setelah akhir periode", EA.isEventArchived({ status: "active", event_date: kemarin, end_date: kemarin }));
+  check("tanggal mulai hari ini tetap aktif", !EA.isEventArchived({ status: "active", event_date: hariIni }));
   check("acara besok tetap aktif", !EA.isEventArchived({ status: "active", event_date: besok }));
   check("tanpa tanggal tidak dianggap lewat", !EA.isEventArchived({ status: "active", event_date: null }));
   check("draft tanpa tanggal tetap aktif", !EA.isEventArchived({ status: "draft", event_date: null }));
   check("tanggal rusak tidak bikin arsip", !EA.isEventArchived({ status: "active", event_date: "bukan-tanggal" }));
+  check("end date rusak aman dan pakai tanggal mulai", EA.isEventArchived({ status: "active", event_date: kemarin, end_date: "bukan-tanggal" }));
+  check("end date sebelum mulai tidak mempercepat arsip", !EA.isEventArchived({ status: "active", event_date: hariIni, end_date: kemarin }));
   check("sebab arsip: selesai", EA.archiveReason({ status: "completed", event_date: null }) === "completed");
-  check("sebab arsip: lewat", EA.archiveReason({ status: "active", event_date: kemarin }) === "lewat");
-  check("label sebab terbaca manusia", EA.archiveReasonLabel("lewat") === "Tanggal acara sudah lewat");
+  check("sebab arsip: periode lewat", EA.archiveReason({ status: "active", event_date: kemarin }) === "lewat");
+  check("label sebab terbaca manusia", EA.archiveReasonLabel("lewat") === "Periode kegiatan sudah berakhir");
   check("wibToday format YYYY-MM-DD", /^\d{4}-\d{2}-\d{2}$/.test(hariIni));
   check("status menunggu tindakan lengkap", EA.NEEDS_ACTION.has("pending") && EA.NEEDS_ACTION.has("needs_confirmation") && !EA.NEEDS_ACTION.has("done"));
+
+  // Reproduksi laporan: proyek mulai kemarin, masih berstatus aktif, akhir periode besok.
+  const database = getDb();
+  const queueBefore = await Q.getActionQueue();
+  const testSlug = `uji-periode-aktif-${Date.now()}`;
+  const testEventId = Number(database.prepare(
+    "INSERT INTO events (slug,title,event_type,event_date,end_date,location,status) VALUES (?,?, 'pembangunan', ?, ?, 'Cigatas', 'active')",
+  ).run(testSlug, "Uji Proyek Multi-Hari", kemarin, besok).lastInsertRowid);
+  const testItemId = Number(database.prepare(
+    "INSERT INTO items (event_id,kind,category,name,target_qty,target_label,unit,sort_order,is_open) VALUES (?,'barang','barang','Material uji',1,'1 Pcs','Pcs',0,1)",
+  ).run(testEventId).lastInsertRowid);
+  const testSubmissionId = Number(database.prepare(
+    "INSERT INTO submissions (event_id,item_id,nickname,qty,qty_label,contact,status,track_code) VALUES (?,?, 'Anggota Uji',1,'1 Pcs','081200000991','pending',?)",
+  ).run(testEventId, testItemId, `CGT-UJI-${Date.now()}`).lastInsertRowid);
+  const activePeriodQueue = await Q.getActionQueue();
+  check("pengajuan proyek yang periodenya masih berjalan muncul di antrean aktif admin", activePeriodQueue.rows.some((s) => s.id === testSubmissionId));
+  check("pengajuan proyek live tidak dihitung sebagai arsip", activePeriodQueue.archived === queueBefore.archived);
+  database.prepare("UPDATE events SET end_date=? WHERE id=?").run(kemarin, testEventId);
+  const endedPeriodQueue = await Q.getActionQueue();
+  check("pengajuan baru masuk arsip setelah periode benar-benar berakhir", !endedPeriodQueue.rows.some((s) => s.id === testSubmissionId) && endedPeriodQueue.archived === activePeriodQueue.archived + 1);
+  database.prepare("DELETE FROM events WHERE id=?").run(testEventId);
 
   const page = rd("src/app/panitia/pengajuan/page.tsx");
   check("halaman membagi aktif vs arsip", page.includes("isArchived(s.event_id) === wantArchive"));
@@ -1583,6 +1614,7 @@ console.log("== Pengajuan: arsip dipisah dari dasbor aktif ==");
   check("kartu pintu arsip di dasbor aktif", page.includes("{!wantArchive && <ArchiveNoticeCard"));
   check("satu kueri saja (jumlah tab & daftar cocok)", (page.match(/await getSubmissions\(/g) || []).length === 1);
   check("grup arsip per kegiatan + sebab", page.includes("archiveReasonLabel") && page.includes("<ArsipGroupBadge />"));
+  check("header arsip menampilkan rentang tanggal kegiatan", page.includes("event.end_date && event.end_date !== event.event_date"));
 
   const ars = rd("src/components/pengajuan-arsip.tsx");
   check("kartu arsip menuju ?arsip=1", ars.includes('href="/panitia/pengajuan?arsip=1"'));
