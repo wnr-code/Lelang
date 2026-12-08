@@ -80,7 +80,7 @@ export function GoodsBoard({
           )}
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          {([["semua", "Semua"], ["belum", "Belum diterima"], ["cukup", "Sudah cukup"]] as Array<[Filter, string]>).map(([k, label]) => (
+          {([["semua", "Semua item"], ["belum", "Ada penyerahan menunggu"], ["cukup", "Sudah cukup"]] as Array<[Filter, string]>).map(([k, label]) => (
             <button
               key={k}
               onClick={() => setFilter(k)}
@@ -108,6 +108,8 @@ export function GoodsBoard({
           <div className="mt-2 space-y-1.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[11.5px] font-semibold leading-relaxed text-emerald-800">
             <p>• Satu item bisa dipenuhi banyak orang (patungan). Semua donatur tetap tercatat.</p>
             <p>• Penyerahan boleh bertahap — donatur yang sama boleh dicatat lagi untuk tiap penyerahan.</p>
+            <p>• Buka “Rincian &amp; penyerahan” pada item untuk melihat daftar orang dan aksinya.</p>
+            <p>• Filter “Ada penyerahan menunggu” hanya menampilkan item dengan catatan yang belum diterima; item tanpa donatur tetap ada di “Semua item”.</p>
             <p>• Tandai diterima satu per satu. PJ (Penanggung Jawab) hanya penghubung, bukan pembatas jumlah donatur.</p>
             <p>• Emas = komitmen (janji), hijau = sudah diterima fisik. Janji ≠ diterima.</p>
           </div>
@@ -210,20 +212,25 @@ export function GoodsItemCard({
         )}
         {pendingCount > 0 && (
           <span className="inline-flex items-center gap-1 font-bold text-amber-700">
-            <Clock3 className="h-3.5 w-3.5" /> {pendingCount} belum
+            <Clock3 className="h-3.5 w-3.5" /> {pendingCount} menunggu
           </span>
+        )}
+        {tanpaAngka > 0 && (
+          <span className="font-bold text-rose-600">{tanpaAngka} diterima tanpa jumlah</span>
         )}
         {receivedCount > 0 && (
           <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
             <PackageCheck className="h-3.5 w-3.5" /> {receivedCount} diterima
           </span>
         )}
+        {fulfillments.length === 0 && <span className="font-semibold text-stone-400">Belum ada penyerahan</span>}
         <button
           onClick={() => setDetail((v) => !v)}
           aria-expanded={detail}
+          aria-controls={`penyerahan-${item.id}`}
           className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-bold text-stone-500 hover:bg-stone-100"
         >
-          Rincian
+          {detail ? "Tutup rincian" : `Rincian & penyerahan (${fulfillments.length})`}
           <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ${detail ? "rotate-180" : ""}`} />
         </button>
       </div>
@@ -243,8 +250,8 @@ export function GoodsItemCard({
         </dl>
       )}
 
-      {/* Daftar donatur / penyerahan */}
-      <div className="mt-2.5 space-y-1.5">
+      {/* Daftar donatur dan semua aksi per penyerahan dibuka hanya saat diminta. */}
+      <div id={`penyerahan-${item.id}`} hidden={!detail} className="mt-2.5 space-y-1.5">
         {tanpaAngka > 0 && (
           <p className="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] font-bold leading-relaxed text-amber-800 ring-1 ring-amber-200">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

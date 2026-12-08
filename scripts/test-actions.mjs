@@ -2062,6 +2062,9 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   // Aturan sinkron jumlah: hanya sebelum diterima fisik.
   check("belum diterima -> jumlah boleh diselaraskan", DE.maySyncQty(false) === true);
   check("sudah diterima -> jumlah terverifikasi tidak ditimpa", DE.maySyncQty(true) === false);
+  check("nama publik bernama ikut koreksi nama", DE.publicNameAfterEdit(1, "Nama Lama", "Nama Baru") === "Nama Baru");
+  check("nama anonim tetap Hamba Allah", DE.publicNameAfterEdit(1, "Hamba Allah", "Nama Privat") === "Hamba Allah");
+  check("pilihan tersembunyi tetap tersembunyi", DE.publicNameAfterEdit(0, "", "Nama Privat") === "");
 
   // Satu sumber aturan untuk kedua backend.
   const dm = rd("src/lib/donor-mutations.ts");
@@ -2075,9 +2078,20 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   check("RPC Supabase menyelaraskan satuan saat pindah", sql.includes("case when v_moved and p_unit is not null then p_unit else s.unit end"));
   check("SQLite menyelaraskan satuan saat pindah", dm.includes("moved && targetUnit != null ? targetUnit : s.unit"));
   check("RPC hanya untuk service-role", sql.includes("grant execute on function public.panitia_update_fulfillment") && sql.includes("to service_role"));
+  const publicNameMigration = rd("supabase/migrations/20261208013000_sync_nama_publik_donatur.sql");
+  check("migrasi memulihkan nama publik bernama yang tertinggal", publicNameMigration.includes("set public_name = nickname") && publicNameMigration.includes("set public_name = person_name"));
+  check("migrasi mempertahankan Hamba Allah", publicNameMigration.includes("btrim(s.public_name) <> 'Hamba Allah'"));
+  check("RPC Supabase ikut menyimpan nama publik", publicNameMigration.includes("public_name = coalesce(v_public_name, '')"));
   const gx = rd("src/components/panitia-goods.tsx");
   check("panel Barang punya tombol edit donatur", gx.includes("<EditTrigger onClick={() => setEditFor(f)} />"));
   check("form edit di-remount per donatur", gx.includes("key={editFor.id}"));
+  check("daftar penyerahan dan aksi dibuka per item", gx.includes("aria-controls={`penyerahan-${item.id}`}") && gx.includes("hidden={!detail}"));
+  check("filter dibatasi jelas ke penyerahan menunggu", gx.includes("Ada penyerahan menunggu") && gx.includes("item tanpa donatur tetap ada di “Semua item”"));
+  const donorEdit = rd("src/components/donor-edit.tsx");
+  check("form pengajuan hanya menampilkan waktu untuk tenaga", donorEdit.includes("{isTenaga && (") && donorEdit.includes("Waktu tersedia"));
+  check("form edit menjelaskan beda kesediaan dan penerimaan", donorEdit.includes("Jumlah diterima") && donorEdit.includes("Jumlah kesediaan") && donorEdit.includes("Jumlah janji awal"));
+  check("form edit menunjukkan izin nama publik yang dipertahankan", donorEdit.includes("PublicVisibilitySummary") && donorEdit.includes("Nama pada catatan publik"));
+  check("form edit menunjukkan sumber alokasi tanpa mengubah buku uang", donorEdit.includes("Barang dari Infaq Dana?") && donorEdit.includes("buku uang"));
   const sx = rd("src/components/panitia-submissions.tsx");
   check("kartu pengajuan punya edit atas nama donatur", sx.includes('label="Edit atas nama donatur"'));
 }
@@ -2096,20 +2110,27 @@ console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
 
   const sub = await A.submitHelpAction(null, fd({ item_id: beras.id, nickname: "Nama Salah", qty: 20, unit: "Kg", contact: "081234567890" }));
   check("pengajuan uji terkirim", sub.ok === true);
+  // Data barang seharusnya tidak menampilkan kolom waktu tersedia, tetapi nilai
+  // lama tetap dipertahankan jika ada.
+  getDb().prepare("UPDATE submissions SET availability=? WHERE id=?").run("Data lama", sub.id);
 
   // Sunting pengajuan SEBELUM disetujui: nama & jumlah berubah, belum ada pemenuhan.
   let e = await A.updateSubmissionAction(null, fd({ id: sub.id, nickname: "Nama Benar", qty: 25, qty_label: "25 Kg", unit: "Kg", contact: "081299998888", message: "diantar Sabtu" }));
   check("edit pengajuan menunggu berhasil", e.ok === true);
   let tracked = await Q.getSubmissionByCode(sub.code);
   check("nama pengajuan diperbarui", tracked.nickname === "Nama Benar");
+  check("nama publik pengajuan ikut diperbarui", tracked.public_name === "Nama Benar");
   check("jumlah pengajuan diperbarui", tracked.qty === 25);
   check("kontak pengajuan diperbarui", tracked.contact === "081299998888");
+  check("edit barang mempertahankan waktu tersedia lama", tracked.availability === "Data lama");
 
   // Setujui -> catatan pemenuhan dibuat dari data terbaru.
   await A.decideSubmissionAction(sub.id, "approved", "");
   let f = (await Q.getFulfillments(beras.id))[0];
   check("pemenuhan memakai nama terbaru", f.person_name === "Nama Benar");
   check("pemenuhan memakai jumlah terbaru", f.qty === 25);
+  let publicRows = await Q.getItemsWithStatus(ev.id, "public");
+  check("nama donatur tampak di kartu publik", publicRows.find((i) => i.id === beras.id).donors.some((d) => d.name === "Nama Benar"));
 
   // Edit catatan donatur SEBELUM diterima: jumlah ikut ke pengajuan (masih satu angka kesediaan).
   e = await A.updateFulfillmentAction(null, fd({ id: f.id, person_name: "Nama Final", qty: 30, qty_label: "30 Kg", note: "diantar 10 Des", contact: "081211112222", item_id: beras.id }));
@@ -2117,6 +2138,9 @@ console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
   f = (await Q.getFulfillments(beras.id))[0];
   tracked = await Q.getSubmissionByCode(sub.code);
   check("nama selaras ke pengajuan", f.person_name === "Nama Final" && tracked.nickname === "Nama Final");
+  check("nama publik fulfillment ikut koreksi", f.public_name === "Nama Final" && tracked.public_name === "Nama Final");
+  publicRows = await Q.getItemsWithStatus(ev.id, "public");
+  check("nama baru langsung keluar pada data halaman publik", publicRows.find((i) => i.id === beras.id).donors.some((d) => d.name === "Nama Final"));
   check("kontak selaras ke pengajuan", tracked.contact === "081211112222");
   check("jumlah selaras sebelum diterima", f.qty === 30 && tracked.qty === 30);
   check("catatan panitia tersimpan", f.note === "diantar 10 Des");
@@ -2138,6 +2162,7 @@ console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
   check("edit pengajuan selesai berhasil", e.ok === true);
   f = (await Q.getFulfillments(beras.id))[0];
   check("nama ikut ke catatan penerimaan", f.person_name === "Nama Resi");
+  check("nama publik ikut setelah edit pengajuan diterima", f.public_name === "Nama Resi" && (await Q.getSubmissionByCode(sub.code)).public_name === "Nama Resi");
   check("jumlah terverifikasi tidak ditimpa janji", f.qty === 12);
   rows = await Q.getItemsWithStatus(ev.id);
   check("progres tetap 12 Kg", rows.find((i) => i.id === beras.id).received_label === "12 Kg");
@@ -2193,6 +2218,9 @@ console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
   check("catatan manual bisa disunting", e.ok === true);
   const manualAfter = (await Q.getFulfillments(gula.id)).find((x) => x.id === manual.id);
   check("nama manual diperbarui", manualAfter.person_name === "Manual Benar" && manualAfter.qty === 4);
+  check("nama publik catatan manual ikut koreksi", manualAfter.public_name === "Manual Benar");
+  publicRows = await Q.getItemsWithStatus(ev.id, "public");
+  check("nama manual yang dikoreksi terlihat di halaman publik", publicRows.find((i) => i.id === gula.id).donors.some((d) => d.name === "Manual Benar"));
   const mlogs = await SL.getStatusLogs("fulfillment", manual.id);
   check("catatan manual punya jejak audit sendiri", mlogs.length > 0 && mlogs[0].actor === "panitia");
 
@@ -3465,6 +3493,20 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   let publik = (await Q.getItemsWithStatus(1, "public")).find((i) => i.id === 6);
   check("anonim tampil sebagai Hamba Allah", !!publik && publik.donors.some((d) => d.name === "Hamba Allah"));
   check("nama asli anonim tidak bocor", !!publik && !JSON.stringify(publik).includes("Nama Rahasia Anonim"));
+  r = await A.updateSubmissionAction(null, fd({
+    id: anonSub.id,
+    nickname: "Nama Privat Anonim Diedit",
+    qty: anonSub.qty,
+    qty_label: anonSub.qty_label,
+    unit: anonSub.unit,
+    availability: anonSub.availability,
+    message: anonSub.message,
+    contact: anonSub.contact,
+  }));
+  check("edit nama pengajuan anonim berhasil", r.ok === true);
+  publik = (await Q.getItemsWithStatus(1, "public")).find((i) => i.id === 6);
+  check("anonim tetap Hamba Allah setelah koreksi nama", !!publik && publik.donors.some((d) => d.name === "Hamba Allah"));
+  check("nama baru anonim tidak bocor", !!publik && !JSON.stringify(publik).includes("Nama Privat Anonim Diedit"));
 
   r = await A.submitHelpAction(null, fd({
     item_id: 6,
@@ -3481,11 +3523,22 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   const hiddenFul = (await Q.getFulfillments(6)).find((f) => f.submission_id === hiddenSub.id);
   r = await A.toggleReceivedAction(hiddenFul.id, true);
   check("pengajuan tanpa nama dapat diterima", r.ok === true);
+  const hiddenAfterReceive = (await Q.getFulfillments(6)).find((f) => f.id === hiddenFul.id);
+  r = await A.updateFulfillmentAction(null, fd({
+    id: hiddenFul.id,
+    person_name: "Nama Privat Tanpa Nama Diedit",
+    qty: hiddenAfterReceive.qty,
+    qty_label: hiddenAfterReceive.qty_label,
+    note: hiddenAfterReceive.note,
+    contact: hiddenSub.contact,
+    item_id: 6,
+  }));
+  check("edit catatan tersembunyi berhasil", r.ok === true);
   publik = (await Q.getItemsWithStatus(1, "public")).find((i) => i.id === 6);
   check("tanpa nama tidak masuk daftar publik", !!publik && !publik.donors.some((d) => d.name === "Nama Rahasia Tersembunyi"));
   check("tanpa nama tetap dihitung sebagai orang", !!publik && publik.hidden_donor_count >= 1 && publik.donor_count > publik.donors.length);
   check("keterangan tanpa nama tidak bocor", !!publik && !publik.received_labels.some((x) => x.includes("Team Rahasia")));
-  check("payload publik tanpa nama tidak memuat identitas", !!publik && !JSON.stringify(publik).includes("Nama Rahasia Tersembunyi"));
+  check("payload publik tanpa nama tidak memuat identitas", !!publik && !JSON.stringify(publik).includes("Nama Rahasia Tersembunyi") && !JSON.stringify(publik).includes("Nama Privat Tanpa Nama Diedit"));
 
   // Buku uang masuk dan keluar dipisah per kegiatan; alokasi bukan penerimaan.
   const before1 = R.summarizeCashRecap(await Q.getCashDonations(1), await Q.getCashAllocations(1));
