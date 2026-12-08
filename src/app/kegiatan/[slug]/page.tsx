@@ -13,6 +13,7 @@ import { getEventBySlug, getItemsWithStatus, getPanitiaWa } from "@/lib/queries"
 import { ProposalForm } from "@/components/proposal-form";
 import { eventStartsAt, formatEventTime, formatWIBDateTime, fulfillmentDeadline, formatDeadlineWIB, FULFILLMENT_DEADLINE_LABEL } from "@/lib/event-time";
 import { summarizeAuction } from "@/lib/item-status";
+import { eventTypeLabel } from "@/lib/event-type";
 import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
 import { InfoHint } from "@/components/info-hint";
 import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
@@ -58,6 +59,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 {event.status === "cancelled" ? "Kegiatan Dibatalkan" : isActive ? "Kegiatan Aktif" : "Kegiatan Selesai"}
               </p>
               <h1 className="mt-1 text-2xl font-extrabold">{event.title}</h1>
+              <span className="mt-2 inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-extrabold text-white ring-1 ring-white/20">{eventTypeLabel(event.event_type)}</span>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-emerald-50">
                 <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(event.event_date)}{event.end_date && event.end_date !== event.event_date ? ` – ${formatDate(event.end_date)}` : ""}</span>
                 {timeText && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{timeText}</span>}

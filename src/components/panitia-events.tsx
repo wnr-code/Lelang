@@ -6,6 +6,7 @@ import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Globe, EyeOff, 
 import { createEventAction, updateEventAction, setEventStatusAction } from "@/lib/actions";
 import type { EventRow, ItemWithStatus } from "@/lib/types";
 import { formatEventTime } from "@/lib/event-time";
+import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "@/lib/event-type";
 import { formatDate } from "@/components/ui";
 import { EventDangerZone } from "@/components/event-danger-zone";
 import { reportActionError } from "@/lib/action-error";
@@ -58,6 +59,12 @@ export function CreateEventForm() {
         <input name="title" required maxLength={150} placeholder="mis. Persiapan Acara Cigatas" className="input" />
       </div>
       <div>
+        <label className="label">Jenis kegiatan</label>
+        <select name="event_type" defaultValue="pengajian" className="input">
+          {EVENT_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </div>
+      <div>
         <label className="label">Deskripsi</label>
         <textarea name="description" maxLength={4000} rows={2} placeholder="Ajakan singkat untuk anggota" className="input resize-none" />
       </div>
@@ -79,11 +86,11 @@ export function CreateEventForm() {
           <input name="location" maxLength={150} placeholder="mis. Balai Warga" className="input" />
         </div>
       </div>
-      <p className="text-[12px] leading-relaxed text-stone-400">Tanggal akhir opsional; kosong berarti satu hari. Pengingat dikirim 4 jam sebelum mulai, ucapan terima kasih tengah malam WIB setelah tanggal akhir.</p>
+      <p className="text-[12px] leading-relaxed text-stone-400">Pengingat memakai tanggal dan jam mulai. Untuk kegiatan biasa, ucapan dikirim tengah malam WIB setelah tanggal akhir (kosong memakai tanggal mulai). Untuk Pembangunan/Renovasi, tanggal akhir hanya perkiraan; ucapan menunggu konfirmasi selesai dari panitia.</p>
       <label className="flex items-start gap-2 text-xs font-semibold text-stone-600">
         <input type="hidden" name="auto_thanks" value="off" />
         <input type="checkbox" name="auto_thanks" value="on" defaultChecked className="mt-0.5 accent-emerald-700" />
-        <span>Kirim ucapan terima kasih otomatis setelah kegiatan</span>
+        <span>Aktifkan ucapan terima kasih otomatis</span>
       </label>
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
       <button type="submit" disabled={pending} className="btn-primary w-full">{pending ? "Menyimpan..." : "Simpan sebagai Draft"}</button>
@@ -114,6 +121,7 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-extrabold text-ink">{event.title}</h3>
+              <span className="chip bg-amber-50 text-amber-800">{eventTypeLabel(event.event_type)}</span>
               {statusChip}
             </div>
             <p className="mt-0.5 text-xs text-stone-400">{formatDate(event.event_date)}{event.end_date && event.end_date !== event.event_date ? ` – ${formatDate(event.end_date)}` : ""}{formatEventTime(event.event_time) ? ` · ${formatEventTime(event.event_time)}` : ""}{event.location ? ` · ${event.location}` : ""}</p>
@@ -132,8 +140,15 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
           )}
           {event.status === "active" && (
             <>
-              <button disabled={pending} onClick={() => run(() => setEventStatusAction(event.id, "completed"))} className="btn-secondary px-3 py-1.5 text-xs">
-                <Archive className="h-3.5 w-3.5" /> Tandai Selesai → Arsip
+              <button
+                disabled={pending}
+                onClick={() => {
+                  if (event.event_type === "pembangunan" && !window.confirm("Konfirmasi proyek pembangunan ini benar-benar selesai? Setelah dikonfirmasi, kegiatan masuk arsip dan ucapan otomatis dijadwalkan setelah tengah malam WIB berikutnya.")) return;
+                  run(() => setEventStatusAction(event.id, "completed"));
+                }}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                <Archive className="h-3.5 w-3.5" /> {event.event_type === "pembangunan" ? "Konfirmasi Proyek Selesai → Arsip" : "Tandai Selesai → Arsip"}
               </button>
               <button
                 disabled={pending}
@@ -201,6 +216,12 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
             <input name="title" defaultValue={event.title} required maxLength={150} className="input" />
           </div>
           <div>
+            <label className="label">Jenis kegiatan</label>
+            <select name="event_type" defaultValue={event.event_type} className="input">
+              {EVENT_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </div>
+          <div>
             <label className="label">Deskripsi</label>
             <textarea name="description" defaultValue={event.description} maxLength={4000} rows={2} className="input resize-none" />
           </div>
@@ -222,10 +243,11 @@ export function EventCard({ event, items }: { event: EventRow; items: ItemWithSt
               <input name="location" defaultValue={event.location} maxLength={150} className="input" />
             </div>
           </div>
+          <p className="text-[12px] leading-relaxed text-stone-400">Untuk Pembangunan/Renovasi, tanggal akhir hanya perkiraan; ucapan otomatis menunggu panitia mengonfirmasi proyek benar-benar selesai.</p>
           <label className="flex items-start gap-2 text-xs font-semibold text-stone-600">
             <input type="hidden" name="auto_thanks" value="off" />
             <input type="checkbox" name="auto_thanks" value="on" defaultChecked={event.auto_thanks !== 0} className="mt-0.5 accent-emerald-700" />
-            <span>Kirim ucapan terima kasih otomatis setelah kegiatan</span>
+            <span>Aktifkan ucapan terima kasih otomatis</span>
           </label>
           <div className="flex gap-2">
             <button type="submit" disabled={pending} className="btn-primary px-4 py-2 text-xs"><Check className="h-3.5 w-3.5" /> Simpan</button>

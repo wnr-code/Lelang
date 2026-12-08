@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 17;
+const SCHEMA_VERSION = 18;
 
 function eventsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -43,6 +43,7 @@ function eventsDDL(name: string): string {
     slug TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
+    event_type TEXT NOT NULL DEFAULT 'lainnya' CHECK (event_type IN ('pengajian','sosial','pembangunan','gotong_royong','lainnya')),
     event_date TEXT,
     event_time TEXT,
     end_date TEXT,
@@ -175,6 +176,7 @@ function rebuild(db: DatabaseSync, table: string, ddl: (n: string) => string, ma
 function upgrade(db: DatabaseSync) {
   const v = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   if (v >= SCHEMA_VERSION) return;
+  addColumn(db, "events", "event_type", "TEXT NOT NULL DEFAULT 'lainnya' CHECK (event_type IN ('pengajian','sosial','pembangunan','gotong_royong','lainnya'))");
   addColumn(db, "events", "end_date", "TEXT");
   addColumn(db, "events", "auto_thanks", "INTEGER NOT NULL DEFAULT 1 CHECK (auto_thanks IN (0,1))");
   rebuild(db, "events", eventsDDL, "'cancelled'");

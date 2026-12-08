@@ -17,9 +17,10 @@ export function reminderAt(startsAt: Date): Date {
   return new Date(startsAt.getTime() - REMINDER_HOURS * 3600_000);
 }
 
-/** Tengah malam WIB sehari setelah tanggal akhir acara (atau tanggal mulai bila satu hari). */
-export function eventThanksAt(ev: Pick<EventRow, "event_date" | "end_date">): Date | null {
-  const date = ev.end_date || ev.event_date;
+type EventThanksInput = Pick<EventRow, "event_date" | "end_date"> &
+  Partial<Pick<EventRow, "event_type" | "status" | "completed_at">>;
+
+function thanksAtAfterWibDate(date: string | null): Date | null {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const [year, month, day] = date.split("-").map(Number);
   const calendarDate = new Date(Date.UTC(year, month - 1, day));
@@ -30,6 +31,19 @@ export function eventThanksAt(ev: Pick<EventRow, "event_date" | "end_date">): Da
   ) return null;
   const endDayStart = new Date(`${date}T00:00:00${WIB_OFFSET}`);
   return Number.isNaN(endDayStart.getTime()) ? null : new Date(endDayStart.getTime() + 86_400_000);
+}
+
+/**
+ * Jadwal ucapan: tengah malam WIB setelah tanggal akhir (atau tanggal mulai).
+ * Proyek pembangunan menunggu konfirmasi admin; jadwalnya sehari setelah tanggal
+ * selesai yang tercatat di `completed_at`, bukan tanggal akhir perkiraan.
+ */
+export function eventThanksAt(ev: EventThanksInput): Date | null {
+  if (ev.event_type === "pembangunan") {
+    if (ev.status !== "completed" || !ev.completed_at) return null;
+    return thanksAtAfterWibDate(wibDateKey(ev.completed_at));
+  }
+  return thanksAtAfterWibDate(ev.end_date || ev.event_date);
 }
 
 /**

@@ -682,6 +682,10 @@ check("buat acara dengan jam", r.ok === true);
   check("acara multi-hari memakai tanggal akhir", multiDayThanks.toISOString() === "2026-12-23T17:00:00.000Z");
   check("tanpa tanggal akhir memakai tanggal mulai", ET.eventThanksAt({ event_date: "2026-12-23", end_date: null }).toISOString() === "2026-12-23T17:00:00.000Z");
   check("tanggal akhir rusak tidak menjadwalkan ucapan", ET.eventThanksAt({ event_date: "2026-12-23", end_date: "2026-02-30" }) === null);
+  const activeProjectThanks = ET.eventThanksAt({ event_type: "pembangunan", status: "active", event_date: "2026-12-10", end_date: "2026-12-23", completed_at: null });
+  check("proyek pembangunan aktif belum menjadwalkan ucapan", activeProjectThanks === null);
+  const completedProjectThanks = ET.eventThanksAt({ event_type: "pembangunan", status: "completed", event_date: "2026-12-10", end_date: "2026-12-23", completed_at: "2026-12-26 17:05:00" });
+  check("jadwal ucapan pembangunan mengikuti konfirmasi selesai WIB, bukan tanggal perkiraan", completedProjectThanks?.toISOString() === "2026-12-27T17:00:00.000Z");
   r = await A.updateEventAction(null, fd({ id: ev.id, title: "Uji Jam Acara", description: "x", event_date: "2026-12-23", event_time: "20:30", location: "Masjid" }));
   check("ubah jam acara", r.ok === true && (await Q.getEventById(ev.id)).event_time === "20:30");
 }
@@ -3069,7 +3073,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("panel panitia tidak mengirim peran dari browser", !panel.includes("role: \"panitia\"") && panel.includes('enablePush("Panitia")'));
   check("halaman notifikasi panitia memuat panel", halNotif.includes("<PanitiaPushPanel counts={subs} log={notifyLog} />"));
   check("skema SQLite punya peran & riwayat", dbSrc.includes("role TEXT NOT NULL DEFAULT 'anggota'") && dbSrc.includes("CREATE TABLE IF NOT EXISTS notify_log"));
-  check("versi skema naik", Number(dbSrc.match(/const SCHEMA_VERSION = (\d+)/)?.[1] ?? 0) >= 13);
+  check("versi skema naik untuk jenis kegiatan", Number(dbSrc.match(/const SCHEMA_VERSION = (\d+)/)?.[1] ?? 0) >= 18);
   const prefs = rd("src/lib/member-prefs.ts");
   const memberSet = rd("src/components/member-settings.tsx");
   const settingsDisclosure = rd("src/components/settings-disclosure.tsx");
@@ -4013,10 +4017,11 @@ console.log("== Otomatisasi pengingat & ucapan acara ==");
       return originalFetchForEvents(input, init);
     };
 
-    const createActiveEvent = async (title, eventDate, endDate, eventTime = "19:00", autoThanks = true) => {
+    const createActiveEvent = async (title, eventDate, endDate, eventTime = "19:00", autoThanks = true, eventType = "lainnya") => {
       const created = await A.createEventAction(null, fd({
         title,
         description: "Uji notifikasi acara",
+        event_type: eventType,
         event_date: eventDate,
         end_date: endDate,
         event_time: eventTime,
@@ -4103,9 +4108,43 @@ Jazakumullahu Khairan Katsiran.`;
     const duplicateReminder = await P.sendDueReminders(new Date("2026-12-24T09:00:00.000Z"));
     check("cron pengingat berulang tidak menggandakan push", duplicateReminder.sent === 0 && pushCalls === reminderCallsBefore + 2);
 
+    // Matikan fixture lama supaya pengujian proyek memakai jadwal tetap.
+    for (const id of testEventIds) testDb.prepare("UPDATE events SET auto_thanks=0 WHERE id=?").run(id);
+    const projectId = await createActiveEvent("Uji Proyek Pembangunan WC", "2026-12-10", "2026-12-23", "19:00", true, "pembangunan");
+    let project = await Q.getEventById(projectId);
+    const eventTypes = await import("../src/lib/event-type.ts");
+    check("jenis Pembangunan/Renovasi tersimpan pada kegiatan", project.event_type === "pembangunan" && eventTypes.eventTypeLabel(project.event_type) === "Pembangunan / Renovasi");
+    check("tanggal akhir perkiraan tidak menjadwalkan ucapan saat proyek aktif", ET.eventThanksAt(project) === null);
+    const projectCallsBefore = pushCalls;
+    const afterEstimate = await P.sendDueEventThanks(new Date("2026-12-23T17:00:00.000Z"));
+    check("proyek belum menerima ucapan setelah tanggal perkiraan lewat", afterEstimate.sent === 0 && pushCalls === projectCallsBefore && !testDb.prepare("SELECT event_id FROM event_thank_jobs WHERE event_id=?").get(projectId));
+
+    testDb.prepare("INSERT INTO event_thank_jobs (event_id,scheduled_for,status) VALUES (?,?,'pending')")
+      .run(projectId, "2026-12-23T17:00:00.000Z");
+    const projectCompleted = await A.setEventStatusAction(projectId, "completed");
+    project = await Q.getEventById(projectId);
+    const confirmedDue = ET.eventThanksAt(project);
+    const scheduledJob = testDb.prepare("SELECT scheduled_for,status FROM event_thank_jobs WHERE event_id=?").get(projectId);
+    check("konfirmasi admin mencatat selesai dan menjadwalkan ucapan setelahnya", projectCompleted.ok && project.status === "completed" && !!project.completed_at && confirmedDue && scheduledJob?.scheduled_for === confirmedDue.toISOString());
+
+    testDb.prepare("UPDATE events SET completed_at=? WHERE id=?").run("2026-12-26 17:05:00", projectId);
+    project = await Q.getEventById(projectId);
+    const fixedProjectDue = ET.eventThanksAt(project);
+    check("tanggal konfirmasi proyek dihitung dalam WIB", fixedProjectDue?.toISOString() === "2026-12-27T17:00:00.000Z");
+    const beforeProjectThanks = await P.sendDueEventThanks(new Date("2026-12-27T16:59:59.999Z"));
+    check("proyek tidak mengirim sebelum tengah malam setelah konfirmasi", beforeProjectThanks.sent === 0 && pushCalls === projectCallsBefore);
+    const confirmedProjectThanks = await P.sendDueEventThanks(new Date("2026-12-27T17:00:00.000Z"));
+    check("ucapan proyek dikirim tengah malam WIB setelah admin mengonfirmasi selesai", confirmedProjectThanks.sent === 1 && pushCalls === projectCallsBefore + 1);
+    const duplicateProjectThanks = await P.sendDueEventThanks(new Date("2026-12-27T17:00:00.000Z"));
+    check("cron berulang tidak menggandakan ucapan proyek", duplicateProjectThanks.sent === 0 && pushCalls === projectCallsBefore + 1);
+
     const fs = await import("node:fs");
     const thankMigration = fs.readFileSync("supabase/migrations/20261127_event_thanks.sql", "utf8");
     check("migrasi Supabase menambah job dan riwayat pengiriman", thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_jobs") && thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_deliveries"));
+    const eventTypeMigration = fs.readFileSync("supabase/migrations/20261127_event_type_completion.sql", "utf8");
+    const freshSchema = fs.readFileSync("supabase/schema.sql", "utf8");
+    check("migrasi dan skema Supabase menyediakan lima jenis kegiatan", eventTypeMigration.includes("DEFAULT 'lainnya'") && eventTypeMigration.includes("'pembangunan'") && freshSchema.includes("event_type text not null default 'lainnya'"));
+    check("form panitia dan halaman publik menampilkan jenis kegiatan", fs.readFileSync("src/components/panitia-events.tsx", "utf8").includes("name=\"event_type\"") && fs.readFileSync("src/app/lelang/page.tsx", "utf8").includes("eventTypeLabel(event.event_type)"));
     const pushImplementation = fs.readFileSync("src/lib/push.ts", "utf8");
     check("ucapan hanya memproses aktif/selesai, bukan arsip/batal", pushImplementation.includes('(event.status === "active" || event.status === "completed")') && !pushImplementation.includes('event.status === "archived" &&'));
     check("skema Supabase mengaktifkan ucapan secara default", thankMigration.includes("ADD COLUMN IF NOT EXISTS auto_thanks boolean NOT NULL DEFAULT true") && fs.readFileSync("supabase/schema.sql", "utf8").includes("auto_thanks boolean not null default true"));

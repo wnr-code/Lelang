@@ -66,7 +66,7 @@ import {
 } from "./supabase-actions";
 import { isWorkerd } from "./storage";
 import { SUBMISSION_DECISIONS, SURPLUS_DECISION_LABEL } from "./types";
-import type { SubmissionStatus, SurplusDecision, ItemCategory, ProposalStatus } from "./types";
+import type { EventStatus, SubmissionStatus, SurplusDecision, ItemCategory, ProposalStatus } from "./types";
 import { transitionSubmission, setFulfillmentReceived, deleteFulfillmentConsistent, purgeRejectedSubmissions } from "./submission-mutations";
 import { archiveReason } from "./event-archive";
 import { getAllEvents } from "./queries";
@@ -76,6 +76,8 @@ import { decisionToAction } from "./submission-flow";
 import { isDateOnly, parseRupiah } from "./infaq-dana";
 import { wibToday } from "./infaq-dana";
 import { eventThanksAt } from "./event-time";
+import { isEventType } from "./event-type";
+import type { EventType } from "./event-type";
 import { summarizeCashRecap } from "./cash-recap";
 import {
   parsePublicVisibility,
@@ -590,6 +592,7 @@ export async function createEventAction(_prev: unknown, formData: FormData): Pro
   const endDate = String(formData.get("end_date") || "").trim();
   const location = String(formData.get("location") || "").trim().slice(0, 150);
   const eventTime = parseEventTime(formData);
+  const eventType = parseEventType(formData);
   const autoThanks = parseAutoThanks(formData);
   if (!title) return fail("Nama kegiatan wajib diisi.");
   if (eventDate && !isDateOnly(eventDate)) return fail("Tanggal mulai kegiatan tidak valid.");
@@ -598,7 +601,7 @@ export async function createEventAction(_prev: unknown, formData: FormData): Pro
   if (eventDate && endDate && endDate < eventDate) return fail("Tanggal akhir tidak boleh sebelum tanggal mulai.");
 
   if (isSupabaseConfigured()) {
-    const r = await sbCreateEvent({ title, description, eventDate, endDate, location, eventTime, autoThanks });
+    const r = await sbCreateEvent({ title, description, eventType, eventDate, endDate, location, eventTime, autoThanks });
     revalidateAll();
     return r;
   }
@@ -608,8 +611,8 @@ export async function createEventAction(_prev: unknown, formData: FormData): Pro
   let slug = slugify(title);
   while (db.prepare("SELECT 1 FROM events WHERE slug = ?").get(slug)) slug = `${slug}-${crypto.randomBytes(2).toString("hex")}`;
   const res = db
-    .prepare("INSERT INTO events (slug,title,description,event_date,event_time,end_date,auto_thanks,location,status) VALUES (?,?,?,?,?,?,?,?,'draft')")
-    .run(slug, title, description, eventDate || null, eventTime, endDate || null, autoThanks ? 1 : 0, location);
+    .prepare("INSERT INTO events (slug,title,description,event_type,event_date,event_time,end_date,auto_thanks,location,status) VALUES (?,?,?,?,?,?,?,?,?,'draft')")
+    .run(slug, title, description, eventType, eventDate || null, eventTime, endDate || null, autoThanks ? 1 : 0, location);
   revalidateAll();
   return ok("Kegiatan dibuat sebagai draft.", { id: Number(res.lastInsertRowid) });
 }
@@ -628,24 +631,31 @@ export async function updateEventAction(_prev: unknown, formData: FormData): Pro
   if (!validId(id)) return fail("Kegiatan tidak valid. Muat ulang halaman lalu coba lagi.");
   const existingEvent = await getEventById(id);
   if (!existingEvent) return fail("Kegiatan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
+  const eventType = parseEventType(formData, existingEvent.event_type);
   if (eventDate && !isDateOnly(eventDate)) return fail("Tanggal mulai kegiatan tidak valid.");
   if (endDate && !isDateOnly(endDate)) return fail("Tanggal akhir kegiatan tidak valid.");
   if (endDate && !eventDate) return fail("Isi tanggal mulai sebelum menentukan tanggal akhir.");
   if (eventDate && endDate && endDate < eventDate) return fail("Tanggal akhir tidak boleh sebelum tanggal mulai.");
   const scheduleChanged = eventDate !== (existingEvent.event_date || "") || eventTime !== existingEvent.event_time;
+  const scheduledFor = eventThanksAt({
+    event_date: eventDate || null,
+    end_date: endDate || null,
+    event_type: eventType,
+    status: existingEvent.status,
+    completed_at: existingEvent.completed_at,
+  })?.toISOString() ?? null;
 
   if (isSupabaseConfigured()) {
-    const r = await sbUpdateEvent({ id, title, description, eventDate, endDate, location, eventTime, autoThanks, resetReminders: scheduleChanged });
+    const r = await sbUpdateEvent({ id, title, description, eventType, eventDate, endDate, location, eventTime, autoThanks, scheduledFor, resetReminders: scheduleChanged });
     revalidateAll();
     return r;
   }
 
   const { getDb } = await loadSqliteDb();
   const db = getDb();
-  db.prepare("UPDATE events SET title=?, description=?, event_date=?, event_time=?, end_date=?, auto_thanks=?, location=? WHERE id=?")
-    .run(title, description, eventDate || null, eventTime, endDate || null, autoThanks ? 1 : 0, location, id);
+  db.prepare("UPDATE events SET title=?, description=?, event_type=?, event_date=?, event_time=?, end_date=?, auto_thanks=?, location=? WHERE id=?")
+    .run(title, description, eventType, eventDate || null, eventTime, endDate || null, autoThanks ? 1 : 0, location, id);
   if (scheduleChanged) db.prepare("DELETE FROM push_reminders WHERE event_id=?").run(id);
-  const scheduledFor = eventThanksAt({ event_date: eventDate || null, end_date: endDate || null })?.toISOString() ?? null;
   if (autoThanks) {
     db.prepare("UPDATE event_thank_jobs SET scheduled_for=?, status=CASE WHEN status='disabled' THEN 'pending' ELSE status END, updated_at=datetime('now') WHERE event_id=? AND status!='sent'")
       .run(scheduledFor, id);
@@ -661,7 +671,8 @@ export async function setEventStatusAction(id: number, status: string): Promise<
   if (!(await guard())) return fail("Sesi panitia berakhir. Silakan login ulang.");
   if (!["draft", "active", "completed", "archived", "cancelled"].includes(status)) return fail("Status tidak valid.");
   if (!validId(id)) return fail("Kegiatan tidak valid. Muat ulang halaman lalu coba lagi.");
-  if (!(await getEventById(id))) return fail("Kegiatan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
+  const existingEvent = await getEventById(id);
+  if (!existingEvent) return fail("Kegiatan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
 
   if (isSupabaseConfigured()) {
     const r = await sbSetEventStatus(id, status);
@@ -671,11 +682,27 @@ export async function setEventStatusAction(id: number, status: string): Promise<
 
   const { getDb } = await loadSqliteDb();
   const db = getDb();
-  if (status === "completed" || status === "archived") {
-    db.prepare("UPDATE events SET status=?, completed_at=COALESCE(completed_at, datetime('now')) WHERE id=?").run(status, id);
-  } else {
-    db.prepare("UPDATE events SET status=?, completed_at=NULL WHERE id=?").run(status, id);
+  const nextStatus = status as EventStatus;
+  const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+  const completedAt = status === "completed"
+    ? (existingEvent.status === "completed" ? existingEvent.completed_at || now : now)
+    : status === "archived"
+      ? existingEvent.completed_at || now
+      : null;
+  db.prepare("UPDATE events SET status=?, completed_at=? WHERE id=?").run(status, completedAt, id);
+
+  if (existingEvent.event_type === "pembangunan") {
+    const scheduledFor = eventThanksAt({
+      ...existingEvent,
+      status: nextStatus,
+      completed_at: completedAt,
+    })?.toISOString() ?? null;
+    const jobStatus = existingEvent.auto_thanks === 0 ? "disabled" : "pending";
+    db.prepare(`UPDATE event_thank_jobs
+      SET scheduled_for=?, status=CASE WHEN status='sent' THEN 'sent' ELSE ? END, updated_at=datetime('now')
+      WHERE event_id=?`).run(scheduledFor, jobStatus, id);
   }
+
   revalidateAll();
   return ok("Status kegiatan diperbarui.");
 }
@@ -719,6 +746,11 @@ function parseEventTime(formData: FormData): string | null {
   const m = raw.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
   if (!m) return null;
   return `${m[1].padStart(2, "0")}:${m[2]}`;
+}
+
+function parseEventType(formData: FormData, fallback: EventType = "lainnya"): EventType {
+  const value = formData.get("event_type");
+  return isEventType(value) ? value : fallback;
 }
 
 /** Bila form lama tidak mengirim checkbox, pengaturan tetap pada nilai default aktif. */

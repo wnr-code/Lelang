@@ -9,6 +9,7 @@ create table if not exists public.events (
   slug text not null unique,
   title text not null,
   description text not null default '',
+  event_type text not null default 'lainnya' check (event_type in ('pengajian','sosial','pembangunan','gotong_royong','lainnya')),
   event_date date,
   event_time text,
   end_date date,
