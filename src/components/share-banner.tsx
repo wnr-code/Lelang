@@ -4,15 +4,16 @@ import { useState } from "react";
 import { Share2, Check, Loader2 } from "lucide-react";
 
 /**
- * Tombol "Bagikan" untuk media sosial. Berusaha membagikan GAMBAR banner + tautan
- * lewat share sheet bawaan Android (WhatsApp, IG, dll). Bila browser tidak mendukung
- * berbagi file, jatuh ke berbagi tautan, lalu ke salin tautan.
+ * Tombol "Bagikan" untuk media sosial. Berusaha membagikan gambar yang dipilih + tautan
+ * lewat share sheet bawaan perangkat (WhatsApp, Instagram, dll). Bila browser tidak
+ * mendukung berbagi file, jatuh ke berbagi tautan, lalu ke salin tautan.
  */
 export function ShareBanner({
   url = "/",
   title = "Lelang Kebaikan Bersama Cigatas",
   text = "Satu Kepedulian, Banyak Kebaikan. Yuk ikut lelang kebaikan! #UlahTinggalAngger",
   image = "/images/banner-lelang-kebaikan.png",
+  imageFilename = "lelang-kebaikan-cigatas.png",
   label = "Bagikan",
   className = "",
 }: {
@@ -20,6 +21,7 @@ export function ShareBanner({
   title?: string;
   text?: string;
   image?: string;
+  imageFilename?: string;
   label?: string;
   className?: string;
 }) {
@@ -40,7 +42,7 @@ export function ShareBanner({
         const res = await fetch(image);
         if (res.ok) {
           const blob = await res.blob();
-          file = new File([blob], "lelang-kebaikan-cigatas.png", { type: blob.type || "image/png" });
+          file = new File([blob], imageFilename, { type: blob.type || "image/png" });
         }
       } catch {}
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
