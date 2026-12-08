@@ -2,11 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MapPin, CalendarPlus, Clock3 } from "lucide-react";
+import { MapPin, CalendarDays, CalendarPlus, Clock3, Building2 } from "lucide-react";
 import { EventCountdown } from "@/components/event-countdown";
 import { eventStartsAt, formatEventTime } from "@/lib/event-time";
 import { eventTypeLabel, isProjectEvent } from "@/lib/event-type";
 import type { EventRow } from "@/lib/types";
+
+function shortDate(dateStr: string | null) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr + (dateStr.length === 10 ? "T00:00:00" : ""));
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function projectPeriod(event: Pick<EventRow, "event_date" | "end_date">) {
+  const start = shortDate(event.event_date);
+  if (!start) return "Periode rencana menyusul";
+  const end = event.end_date && event.end_date !== event.event_date ? shortDate(event.end_date) : "";
+  return `Rencana ${start}${end ? ` – ${end}` : ""}`;
+}
 
 function dateBlock(dateStr: string | null) {
   if (!dateStr) return { day: "—", mon: "", dow: "" };
@@ -25,9 +39,9 @@ const CARD_STEP = 260;
 const MIN_CARDS = 6;
 
 /**
- * Daftar kegiatan berjalan otomatis (marquee horizontal), bukan list ke bawah.
+ * Semua acara dan proyek aktif berjalan otomatis dalam marquee horizontal.
  *
- * Tetap berjalan walau hanya ada SATU acara: kartunya digandakan sampai cukup
+ * Tetap berjalan walau hanya ada SATU kegiatan: kartunya digandakan sampai cukup
  * mengisi layar, lalu set itu diulang dua kali supaya sambungan loop mulus
  * (animasi digeser -50%). Berhenti saat disentuh, di-hover, atau difokuskan
  * agar mudah diklik, dan mati bila perangkat memilih "kurangi animasi".
@@ -48,14 +62,13 @@ export function EventCarousel({ events }: { events: EventRow[] }) {
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  const agendaEvents = events.filter((event) => !isProjectEvent(event.event_type));
-  if (agendaEvents.length === 0) return null;
+  if (events.length === 0) return null;
 
-  // Proyek berjangka tidak dimasukkan ke carousel jadwal acara/pengajian.
-  // Gandakan bila acara sedikit supaya pita tetap penuh dan bisa berjalan.
-  const repeats = Math.max(1, Math.ceil(MIN_CARDS / agendaEvents.length));
+  // Semua jenis kegiatan aktif ikut marquee; proyek tidak memakai RSVP/countdown.
+  // Gandakan bila kegiatan sedikit supaya pita tetap penuh dan bisa berjalan.
+  const repeats = Math.max(1, Math.ceil(MIN_CARDS / events.length));
   const base: EventRow[] = [];
-  for (let i = 0; i < repeats; i++) base.push(...agendaEvents);
+  for (let i = 0; i < repeats; i++) base.push(...events);
   const loop = [...base, ...base];
   // Kecepatan tetap ±40 px/dtk agar terasa sama berapapun jumlah acara.
   const duration = Math.round((base.length * CARD_STEP) / 40);
@@ -88,7 +101,8 @@ export function EventCarousel({ events }: { events: EventRow[] }) {
       >
         {loop.map((ev, idx) => {
           const db = dateBlock(ev.event_date);
-          const starts = eventStartsAt(ev);
+          const project = isProjectEvent(ev.event_type);
+          const starts = project ? null : eventStartsAt(ev);
           // Hanya set pertama yang bisa difokus; duplikatnya dekoratif agar
           // navigasi keyboard tidak mengulang kartu yang sama berkali-kali.
           const duplicate = idx >= base.length;
@@ -107,7 +121,7 @@ export function EventCarousel({ events }: { events: EventRow[] }) {
                   {db.dow && <span className="mt-0.5 rounded-full bg-emerald-600 px-1.5 text-[9px] font-bold text-white">{db.dow}</span>}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="mb-0.5 truncate text-[9px] font-extrabold uppercase tracking-wide text-amber-700">{eventTypeLabel(ev.event_type)}</p>
+                  <p className={`mb-0.5 truncate text-[9px] font-extrabold uppercase tracking-wide ${project ? "text-emerald-700" : "text-amber-700"}`}>{eventTypeLabel(ev.event_type)}</p>
                   <p className="line-clamp-2 text-[14px] font-extrabold leading-tight text-ink">{ev.title}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-stone-500">
                     <MapPin className="h-3 w-3 shrink-0 text-emerald-600" />
@@ -115,17 +129,28 @@ export function EventCarousel({ events }: { events: EventRow[] }) {
                   </p>
                 </div>
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                {starts ? (
+              <div className="mt-2 flex items-start justify-between gap-2">
+                {project ? (
+                  <span className="inline-flex min-w-0 items-start gap-1 text-[10px] font-bold leading-4 text-emerald-700">
+                    <CalendarDays className="mt-0.5 h-3 w-3 shrink-0" />
+                    <span className="line-clamp-2">{projectPeriod(ev)}</span>
+                  </span>
+                ) : starts ? (
                   <EventCountdown startsAt={starts.toISOString()} compact />
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
                     <Clock3 className="h-3 w-3" /> {formatEventTime(ev.event_time) || "Jadwal menyusul"}
                   </span>
                 )}
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-[10px] font-extrabold text-white">
-                  <CalendarPlus className="h-3 w-3" /> Ikut
-                </span>
+                {project ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800">
+                    <Building2 className="h-3 w-3" /> Detail
+                  </span>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-[10px] font-extrabold text-white">
+                    <CalendarPlus className="h-3 w-3" /> Ikut
+                  </span>
+                )}
               </div>
             </Link>
           );
