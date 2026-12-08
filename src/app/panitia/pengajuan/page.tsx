@@ -125,7 +125,7 @@ export default async function PengajuanPage({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-extrabold leading-tight text-ink">{event.title}</p>
                   <p className="mt-0.5 text-[11px] leading-snug text-stone-400">
-                    {formatDate(event.event_date)} · {archiveReasonLabel(reasonById.get(event.id) ?? null)} · {rows.length} pengajuan
+                    {formatDate(event.event_date)}{event.end_date && event.end_date !== event.event_date ? ` – ${formatDate(event.end_date)}` : ""} · {archiveReasonLabel(reasonById.get(event.id) ?? null)} · {rows.length} pengajuan
                   </p>
                 </div>
               </div>
