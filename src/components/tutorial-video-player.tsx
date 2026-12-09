@@ -133,7 +133,9 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
       const errorName = error instanceof Error ? error.name : "";
       setPlaybackError(errorName === "NotAllowedError"
         ? "Browser menahan pemutaran otomatis. Tekan Putar pada kontrol video."
-        : "Video belum dapat diputar. Periksa koneksi lalu coba lagi.");
+        : errorName.startsWith("TutorialSeek") || errorName === "InvalidStateError"
+          ? "Video belum berhasil melompat ke adegan pilihan. Periksa koneksi lalu coba lagi."
+          : "Video belum dapat diputar. Periksa koneksi lalu coba lagi.");
     });
     video.focus({ preventScroll: true });
     video.scrollIntoView({ behavior: "auto", block: "start" });

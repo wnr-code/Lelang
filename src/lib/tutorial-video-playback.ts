@@ -1,4 +1,6 @@
 const HAVE_METADATA = 1;
+const SEEK_TIMEOUT_MS = 15_000;
+const SEEK_TOLERANCE_SECONDS = 0.5;
 
 export function playTutorialVideoAt(
   video: HTMLVideoElement,
@@ -6,10 +8,16 @@ export function playTutorialVideoAt(
   isCurrentRequest: () => boolean,
   onPlaybackError?: (error: unknown) => void,
 ): void {
+  const reportError = (error: unknown) => {
+    if (isCurrentRequest()) onPlaybackError?.(error);
+  };
+
   const requestPlayback = () => {
-    void video.play().catch((error: unknown) => {
-      if (isCurrentRequest()) onPlaybackError?.(error);
-    });
+    try {
+      void video.play().catch(reportError);
+    } catch (error) {
+      reportError(error);
+    }
   };
 
   const seekAndPlay = (keepPendingPlayback = false) => {
@@ -21,14 +29,50 @@ export function playTutorialVideoAt(
       : requestedStart;
     const targetSeconds = Math.min(requestedStart, lastSeekableStart);
 
-    // Preserve the click's playback permission while metadata is loading. Once metadata is
-    // ready, seeking before play prevents playback from restarting at the beginning.
-    if (!keepPendingPlayback) video.pause();
-    if (Math.abs(video.currentTime - targetSeconds) > 0.05) {
-      video.currentTime = targetSeconds;
+    if (Math.abs(video.currentTime - targetSeconds) <= 0.05) {
+      if (!keepPendingPlayback || video.paused) requestPlayback();
+      return;
     }
-    if (!keepPendingPlayback || video.paused) {
-      requestPlayback();
+
+    // On an already-loaded video, wait for the seek to finish before resuming playback.
+    // This avoids mobile browsers continuing from the old position after a rapid pause/seek/play.
+    if (!keepPendingPlayback) video.pause();
+
+    let seekTimeout: ReturnType<typeof setTimeout> | null = null;
+    const cleanup = () => {
+      if (seekTimeout !== null) clearTimeout(seekTimeout);
+      video.removeEventListener("seeked", finishSeek);
+    };
+    const finishSeek = () => {
+      cleanup();
+      if (!isCurrentRequest()) return;
+      if (Math.abs(video.currentTime - targetSeconds) > SEEK_TOLERANCE_SECONDS) {
+        const error = new Error("The video did not reach the requested scene.");
+        error.name = "TutorialSeekError";
+        reportError(error);
+        return;
+      }
+      if (!keepPendingPlayback || video.paused) requestPlayback();
+    };
+
+    video.addEventListener("seeked", finishSeek, { once: true });
+    seekTimeout = setTimeout(() => {
+      video.removeEventListener("seeked", finishSeek);
+      if (!isCurrentRequest()) return;
+      if (Math.abs(video.currentTime - targetSeconds) > SEEK_TOLERANCE_SECONDS) {
+        const error = new Error("The video seek timed out before reaching the requested scene.");
+        error.name = "TutorialSeekTimeoutError";
+        reportError(error);
+        return;
+      }
+      if (!keepPendingPlayback || video.paused) requestPlayback();
+    }, SEEK_TIMEOUT_MS);
+
+    try {
+      video.currentTime = targetSeconds;
+    } catch (error) {
+      cleanup();
+      reportError(error);
     }
   };
 
