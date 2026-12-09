@@ -74,7 +74,7 @@ export function PanitiaPushPanel({
           <BellRing className="h-4 w-4 text-emerald-700" /> Notifikasi di Perangkat Panitia
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-stone-500">
-          Aktifkan pada browser web atau PWA di perangkat yang Anda gunakan agar pengajuan item baru dan kesediaan anggota langsung diberitahukan.
+          Aktifkan Web Push pada browser atau PWA yang didukung perangkat ini untuk menerima kabar pengajuan item baru dan kesediaan anggota. Notifikasi memerlukan izin dan dapat dipengaruhi koneksi serta setelan browser/perangkat.
           Perangkat ini ditandai sebagai <b>panitia</b> oleh server selama Anda login.
         </p>
 

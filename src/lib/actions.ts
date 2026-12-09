@@ -8,6 +8,7 @@ import {
   getEventById,
   getItemById,
   getItemsWithStatus,
+  getFulfillments,
   getPanitiaWa,
   surplusExists,
   announcementExists,
@@ -70,7 +71,7 @@ import type { EventStatus, SubmissionStatus, SurplusDecision, ItemCategory, Prop
 import { transitionSubmission, setFulfillmentReceived, deleteFulfillmentConsistent, purgeRejectedSubmissions } from "./submission-mutations";
 import { archiveReason } from "./event-archive";
 import { getAllEvents } from "./queries";
-import { parseFulfillmentEdit, parseSubmissionEdit, describeEdit, fulfillmentChanges, submissionChanges } from "./donor-edit";
+import { parseFulfillmentEdit, parseSubmissionEdit, describeEdit, fulfillmentChanges, submissionChanges, rebaseGeneratedQtyLabel } from "./donor-edit";
 import { updateFulfillmentConsistent, updateSubmissionConsistent, getFulfillmentById, getSubmissionById, getItemEvent } from "./donor-mutations";
 import { decisionToAction } from "./submission-flow";
 import { isDateOnly, parseRupiah } from "./infaq-dana";
@@ -820,6 +821,10 @@ export async function updateItemAction(_prev: unknown, formData: FormData): Prom
   if (siblings.some((i) => i.id !== id && i.name.trim().toLowerCase() === name.toLowerCase())) {
     return fail(`Kebutuhan "${name}" sudah ada di kegiatan ini. Pakai nama lain agar tidak kembar.`);
   }
+  const currentSummary = siblings.find((i) => i.id === id);
+  if (kind !== existing.kind && currentSummary && (currentSummary.delivery_count > 0 || currentSummary.submitted_count > 0)) {
+    return fail("Jenis kebutuhan tidak bisa diubah setelah ada pengajuan atau penyerahan. Buat kebutuhan baru dengan jenis yang benar.");
+  }
   const targetQty = parseTargetQty(targetLabel);
   const unit = rawUnit || guessUnit(targetLabel);
 
@@ -856,13 +861,24 @@ export async function deleteItemAction(id: number): Promise<ActionResult> {
   if (!Number.isFinite(id) || id <= 0) return fail("Kebutuhan tidak valid. Muat ulang halaman lalu coba lagi.");
   const existing = await getItemById(id);
   if (!existing) return fail("Kebutuhan sudah tidak ada (mungkin dihapus panitia lain). Muat ulang halaman.");
+  const fulfillments = await getFulfillments(id);
+  if (fulfillments.some((f) => f.cash_allocation_id != null)) {
+    return fail("Masih ada catatan penyerahan tertaut ke Infaq Dana. Lepas tautan dengan alasan dari panel Barang sebelum menghapus kebutuhan.");
+  }
   if (isSupabaseConfigured()) {
     const r = await sbDeleteItem(id);
     revalidateAll();
     return r;
   }
   const { getDb } = await loadSqliteDb();
-  getDb().prepare("DELETE FROM items WHERE id=?").run(id);
+  try {
+    getDb().prepare("DELETE FROM items WHERE id=?").run(id);
+  } catch (e) {
+    if (String(e).includes("Infaq Dana")) {
+      return fail("Masih ada catatan penyerahan tertaut ke Infaq Dana. Lepas tautan dengan alasan dari panel Barang sebelum menghapus kebutuhan.");
+    }
+    throw e;
+  }
   revalidateAll();
   return ok(`Kebutuhan "${existing.name}" dihapus.`);
 }
@@ -957,10 +973,13 @@ export async function addFulfillmentAction(_prev: unknown, formData: FormData): 
   let qty: number | null = null;
   if (qtyRaw) {
     qty = parseQty(qtyRaw);
-    if (qty == null || qty < 0) return fail("Jumlah tidak valid.");
+    if (qty == null || qty <= 0) return fail("Jumlah harus lebih dari 0. Jika belum bisa dihitung, kosongkan angka dan isi keterangannya.");
   }
-  // Tanpa jumlah positif DAN tanpa label, catatan jadi kosong (dulu qty 0 lolos).
-  if ((qty == null || qty <= 0) && !qtyLabel) {
+  if (qty == null && qtyLabel && parseQty(qtyLabel) === 0) {
+    return fail("Keterangan jumlah tidak boleh menyatakan 0. Isi bantuan yang benar-benar diserahkan.");
+  }
+  // Tanpa jumlah positif DAN tanpa label, catatan jadi kosong.
+  if (qty == null && !qtyLabel) {
     return fail("Isi jumlah lebih dari 0, atau tulis keterangan jumlah (mis. 2 karung).");
   }
   const label = qtyLabel || (qty != null ? `${qty}${item.unit ? " " + item.unit : ""}` : "");
@@ -1010,35 +1029,46 @@ export async function unlinkCashAllocationAction(
   if (!validId(fulfillmentId)) return fail("Catatan penerimaan tidak valid.");
   const cleanReason = String(reason || "").trim().slice(0, 300);
   if (!cleanReason) return fail("Alasan pelepasan tautan wajib diisi.");
-  const fulfillment = await getFulfillmentById(fulfillmentId);
-  if (!fulfillment) return fail("Catatan penerimaan sudah tidak ada. Muat ulang halaman.");
-  if (fulfillment.cash_allocation_id == null) {
-    return fail("Penerimaan ini tidak sedang menautkan alokasi dana.");
-  }
-  const allocationId = fulfillment.cash_allocation_id;
-
   if (isSupabaseConfigured()) {
-    const r = await sbUnlinkCashAllocation(fulfillmentId);
+    const r = await sbUnlinkCashAllocation(fulfillmentId, cleanReason);
     if (!r.ok) return r;
   } else {
     const { getDb } = await loadSqliteDb();
-    getDb()
-      .prepare("UPDATE fulfillments SET cash_allocation_id=NULL WHERE id=? AND cash_allocation_id IS NOT NULL")
-      .run(fulfillmentId);
+    const db = getDb();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const fulfillment = db.prepare("SELECT cash_allocation_id FROM fulfillments WHERE id=?").get(fulfillmentId) as
+        | { cash_allocation_id: number | null }
+        | undefined;
+      if (!fulfillment) {
+        db.exec("ROLLBACK");
+        return fail("Catatan penerimaan sudah tidak ada. Muat ulang halaman.");
+      }
+      if (fulfillment.cash_allocation_id == null) {
+        db.exec("ROLLBACK");
+        return fail("Penerimaan ini tidak sedang menautkan alokasi dana.");
+      }
+      const allocationId = fulfillment.cash_allocation_id;
+      const updated = db.prepare("UPDATE fulfillments SET cash_allocation_id=NULL WHERE id=? AND cash_allocation_id=?")
+        .run(fulfillmentId, allocationId);
+      if (Number(updated.changes) === 0) {
+        db.exec("ROLLBACK");
+        return fail("Tautan alokasi sudah berubah. Muat ulang halaman.");
+      }
+      db.prepare("INSERT INTO status_logs (entity_type,entity_id,status,note,actor) VALUES ('fulfillment',?,'tautan-infaq-dilepas',?,'panitia')")
+        .run(fulfillmentId, `Alokasi #${allocationId} dilepas: ${cleanReason}`.slice(0, 300));
+      db.exec("COMMIT");
+    } catch (e) {
+      try { db.exec("ROLLBACK"); } catch {}
+      throw e;
+    }
   }
 
-  // Pelepasan adalah bagian dari jejak pemeriksaan: status uang tidak berubah,
-  // tetapi siapa/alasan tautan dibuka tetap tercatat pada riwayat penerimaan.
-  await logStatus(
-    "fulfillment",
-    fulfillmentId,
-    "tautan-infaq-dilepas",
-    `Alokasi #${allocationId} dilepas: ${cleanReason}`,
-    "panitia"
-  );
+  // Supabase memakai RPC dan SQLite transaksi: pelepasan tautan dan alasan
+  // audit selalu tersimpan atau gagal sebagai satu unit.
   revalidateCashAllocation();
   revalidateAll();
-  return ok("Tautan alokasi dilepas. Status penggunaan dana kini dapat diperbaiki.", { id: allocationId });
+  return ok("Tautan alokasi dilepas. Status penggunaan dana kini dapat diperbaiki.");
 }
 
 /**
@@ -1068,9 +1098,11 @@ export async function setFulfillmentQtyAction(id: number, qtyRaw: string): Promi
 
   const { getDb } = await loadSqliteDb();
   const db = getDb();
-  const row = db.prepare("SELECT id, item_id FROM fulfillments WHERE id = ?").get(id) as { id: number; item_id: number } | undefined;
+  const row = db.prepare("SELECT id, item_id, received FROM fulfillments WHERE id = ?").get(id) as { id: number; item_id: number; received: number } | undefined;
   if (!row) return fail("Catatan pemenuhan tidak ditemukan (mungkin dihapus panitia lain).");
-  db.prepare("UPDATE fulfillments SET qty = ? WHERE id = ?").run(qty, id);
+  if (!row.received) return fail("Jumlah nyata hanya dapat dicatat setelah penyerahan ditandai diterima fisik.");
+  const updated = db.prepare("UPDATE fulfillments SET qty = ? WHERE id = ? AND received = 1").run(qty, id);
+  if (Number(updated.changes) === 0) return fail("Catatan pemenuhan berubah atau sudah dihapus. Muat ulang halaman.");
   await notifyItemIfFulfilled(row.item_id);
   revalidateAll();
   return ok(`Jumlah dicatat: ${fmtQty(qty)}. Progres diperbarui.`);
@@ -1157,6 +1189,9 @@ export async function updateFulfillmentAction(_prev: unknown, formData: FormData
     if (tujuan.event_id !== item.event_id) {
       return fail("Donatur hanya bisa dipindah ke kebutuhan lain pada kegiatan yang sama.");
     }
+    if (tujuan.kind !== item.kind) {
+      return fail("Penyerahan tidak bisa dipindah antara kebutuhan barang dan tenaga; jenis datanya berbeda.");
+    }
     target = tujuan;
     itemLabel = tujuan.name;
   }
@@ -1174,6 +1209,7 @@ export async function updateFulfillmentAction(_prev: unknown, formData: FormData
   );
   if (!parsed.ok) return fail(parsed.error);
   const { patch, contact } = parsed.value;
+  if (itemLabel) patch.qty_label = rebaseGeneratedQtyLabel(patch.qty_label, patch.qty, item.unit, target.unit);
 
   const sub = f.submission_id != null ? await getSubmissionById(f.submission_id) : null;
   const changes = fulfillmentChanges(f, patch, { itemLabel, contactBefore: sub?.contact ?? "", contactAfter: contact });

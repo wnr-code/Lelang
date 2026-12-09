@@ -124,7 +124,7 @@ export function GoodsBoard({
           eventTitle={eventTitle}
           eventId={eventId}
           cashAllocations={cashAllocations}
-          siblingItems={rows.map((r) => ({ id: r.item.id, name: r.item.name }))}
+          siblingItems={rows.filter((r) => r.item.kind === item.kind).map((r) => ({ id: r.item.id, name: r.item.name, unit: r.item.unit }))}
         />
       ))}
 
@@ -150,7 +150,7 @@ export function GoodsItemCard({
   eventTitle?: string;
   eventId?: number;
   /** Kebutuhan lain satu kegiatan — dipakai sebagai tujuan pindah donatur. */
-  siblingItems?: Array<{ id: number; name: string }>;
+  siblingItems?: Array<{ id: number; name: string; unit: string }>;
   cashAllocations?: CashAllocationWithEvent[];
 }) {
   const [adding, setAdding] = useState(false);
@@ -382,7 +382,13 @@ export function GoodsItemCard({
                 )}
                 <button
                   disabled={isBusy(`del-${f.id}`)}
-                  onClick={() => { if (confirm(`Hapus catatan ${f.person_name}?`)) run(() => deleteFulfillmentAction(f.id), undefined, `del-${f.id}`); }}
+                  onClick={() => {
+                    if (f.cash_allocation_id) {
+                      window.alert("Catatan ini tertaut ke Infaq Dana. Lepas tautan dengan alasan terlebih dahulu; catatan penggunaan uang tetap tersimpan.");
+                      return;
+                    }
+                    if (confirm(`Hapus catatan ${f.person_name}?`)) run(() => deleteFulfillmentAction(f.id), undefined, `del-${f.id}`);
+                  }}
                   className="press ml-auto inline-flex items-center rounded-full px-2 py-1.5 text-rose-400 hover:bg-rose-50"
                   aria-label={`Hapus catatan ${f.person_name}`}
                 >
@@ -431,7 +437,7 @@ export function GoodsItemCard({
           className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-100"
         >
           <input name="person_name" required maxLength={80} className="input col-span-2 py-2 text-xs" placeholder="Nama Ikhwan/Akhwat" />
-          <input name="qty" type="number" min="0" step="any" className="input py-2 text-xs" placeholder={`Jumlah${item.unit ? ` (${item.unit})` : ""}`} />
+          <input name="qty" type="number" min="0.0000001" step="any" className="input py-2 text-xs" placeholder={`Jumlah${item.unit ? ` (${item.unit})` : ""}`} />
           <input name="qty_label" maxLength={80} className="input py-2 text-xs" placeholder="Atau label (mis. 2 karung)" />
           <input name="note" maxLength={1000} className="input col-span-2 py-2 text-xs" placeholder="Catatan / tgl penyerahan (mis. diantar 10 Des)" />
           <div className="col-span-2">
@@ -474,7 +480,7 @@ export function GoodsItemCard({
           onClose={() => setEditFor(null)}
           fulfillment={editFor}
           item={item}
-          items={siblingItems.length > 0 ? siblingItems : [{ id: item.id, name: item.name }]}
+          items={siblingItems.length > 0 ? siblingItems : [{ id: item.id, name: item.name, unit: item.unit }]}
         />
       )}
     </div>

@@ -30,7 +30,7 @@ type SubRow = {
   qty: number | null;
   qty_label: string;
 };
-type FulRow = { id: number; received: number; received_at: string | null; submission_id: number | null };
+type FulRow = { id: number; received: number; received_at: string | null; submission_id: number | null; cash_allocation_id?: number | null };
 
 // ---------- Transisi status pengajuan (satu tombol / keputusan eksplisit) ----------
 
@@ -237,8 +237,12 @@ export async function deleteFulfillmentConsistent(id: number): Promise<MutResult
   const db = getDb();
   db.exec("BEGIN IMMEDIATE");
   try {
-    const f = db.prepare("SELECT id, submission_id FROM fulfillments WHERE id=?").get(id) as FulRow | undefined;
+    const f = db.prepare("SELECT id, submission_id, cash_allocation_id FROM fulfillments WHERE id=?").get(id) as FulRow | undefined;
     if (!f) { db.exec("ROLLBACK"); return fail("Catatan pemenuhan tidak ditemukan."); }
+    if (f.cash_allocation_id != null) {
+      db.exec("ROLLBACK");
+      return fail("Catatan penyerahan tertaut ke Infaq Dana. Lepas tautan dengan alasan sebelum menghapus catatan.");
+    }
     db.prepare("DELETE FROM fulfillments WHERE id=?").run(id);
     if (f.submission_id != null) {
       // Catatan kesediaan/penerimaan dihapus → pengajuan kembali menunggu (tidak lagi dianggap disetujui/diterima).

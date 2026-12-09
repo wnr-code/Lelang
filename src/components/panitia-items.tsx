@@ -191,7 +191,7 @@ function ItemCard({ item, eventId }: { item: ItemWithStatus; eventId: number }) 
     if (item.delivery_count > 0) warns.push(`${item.delivery_count} catatan penyerahan`);
     if (item.submitted_count > 0) warns.push(`${item.submitted_count} pengajuan anggota`);
     const msg = warns.length
-      ? `Hapus kebutuhan "${item.name}"?\n\nPERHATIAN: ${warns.join(" dan ")} pada item ini akan ikut terhapus permanen.\n\nLanjutkan?`
+      ? `Hapus kebutuhan "${item.name}"?\n\nPERHATIAN: ${warns.join(" dan ")} pada item ini akan ikut terhapus permanen.\n\nJika ada catatan penyerahan tertaut ke Infaq Dana, lepas tautannya dengan alasan dari panel Barang terlebih dahulu.\n\nLanjutkan?`
       : `Hapus kebutuhan "${item.name}"?`;
     if (confirm(msg)) run(() => deleteItemAction(item.id), undefined, "del");
   }
@@ -304,6 +304,8 @@ function ItemForm({
   const [category, setCategory] = useState<ItemCategory>(initial?.category ?? "barang");
   const parsed = parseTargetQty(target);
   const effUnit = unit.trim() || guessUnit(target);
+  const kindLocked = mode === "edit" && !!initial && (initial.delivery_count > 0 || initial.submitted_count > 0);
+  const currentKindIsTenaga = initial?.kind === "tenaga";
 
   return (
     <form
@@ -313,8 +315,15 @@ function ItemForm({
       <div>
         <label className="label" htmlFor={`cat-${mode}-${initial?.id ?? "new"}`}>Kategori</label>
         <select id={`cat-${mode}-${initial?.id ?? "new"}`} name="category" value={category} onChange={(e) => setCategory(e.target.value as ItemCategory)} className="input py-2 text-xs">
-          {ITEM_CATEGORY_ORDER.map((c) => <option key={c} value={c}>{ITEM_CATEGORY_LABEL[c]}</option>)}
+          {ITEM_CATEGORY_ORDER.map((c) => (
+            <option key={c} value={c} disabled={kindLocked && (c === "tenaga") !== currentKindIsTenaga}>{ITEM_CATEGORY_LABEL[c]}</option>
+          ))}
         </select>
+        {kindLocked && (
+          <p className="mt-1 text-[11px] font-semibold leading-relaxed text-stone-500">
+            Jenis barang/tenaga dikunci karena sudah ada pengajuan atau penyerahan; kategori lain pada jenis yang sama tetap bisa dipilih.
+          </p>
+        )}
       </div>
       <div>
         <label className="label" htmlFor={`name-${mode}-${initial?.id ?? "new"}`}>Nama kebutuhan</label>

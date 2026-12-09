@@ -58,7 +58,7 @@ export function DonorEditSheet({
   fulfillment: FulfillmentWithContact;
   item: ItemWithStatus;
   /** Kebutuhan lain pada kegiatan yang sama — tujuan pindah. */
-  items: Array<{ id: number; name: string }>;
+  items: Array<{ id: number; name: string; unit: string }>;
 }) {
   const f = fulfillment;
   const received = f.received === 1;
@@ -72,6 +72,7 @@ export function DonorEditSheet({
     contact: f.contact,
     item_id: String(f.item_id),
   });
+  const selectedItem = items.find((i) => i.id === Number(form.item_id)) ?? item;
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((s) => ({ ...s, [k]: e.target.value }));
 
@@ -117,7 +118,7 @@ export function DonorEditSheet({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <FieldLabel>{received ? "Jumlah diterima" : "Jumlah kesediaan"}</FieldLabel>
-            <input value={form.qty} onChange={set("qty")} inputMode="decimal" className="input mt-1 py-2.5 text-sm" placeholder={item.unit ? `Angka (${item.unit})` : "Angka"} />
+            <input value={form.qty} onChange={set("qty")} inputMode="decimal" className="input mt-1 py-2.5 text-sm" placeholder={selectedItem.unit ? `Angka (${selectedItem.unit})` : "Angka"} />
           </div>
           <div>
             <FieldLabel>Keterangan jumlah</FieldLabel>
@@ -131,9 +132,14 @@ export function DonorEditSheet({
           <FieldLabel>Kebutuhan</FieldLabel>
           <select value={form.item_id} onChange={set("item_id")} className="input mt-1 py-2.5 text-sm">
             {items.map((i) => (
-              <option key={i.id} value={i.id}>{i.name}</option>
+              <option key={i.id} value={i.id}>{i.name}{i.unit ? ` · ${i.unit}` : ""}</option>
             ))}
           </select>
+          {selectedItem.id !== item.id && (
+            <p className="mt-1 text-[11px] font-semibold leading-relaxed text-amber-700">
+              Satuan acuan berubah ke {selectedItem.unit || "tanpa satuan"}; angka tidak dikonversi otomatis. Periksa kembali jumlah dan keterangannya.
+            </p>
+          )}
         </div>
         <div className="rounded-xl bg-stone-50 px-3 py-2.5">
           <FieldLabel>Barang dari Infaq Dana?</FieldLabel>

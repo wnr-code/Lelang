@@ -383,6 +383,20 @@ create trigger trg_fulfillments_check_cash_allocation
   before insert or update of item_id, cash_allocation_id on public.fulfillments
   for each row execute function public.fulfillments_check_cash_allocation();
 
+create or replace function public.fulfillments_guard_linked_delete() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.cash_allocation_id is not null then
+    raise exception 'Penerimaan barang tertaut ke Infaq Dana; lepas tautan dengan alasan sebelum menghapus catatan atau kebutuhan.';
+  end if;
+  return old;
+end $$;
+
+drop trigger if exists trg_fulfillments_linked_no_delete on public.fulfillments;
+create trigger trg_fulfillments_linked_no_delete
+  before delete on public.fulfillments
+  for each row execute function public.fulfillments_guard_linked_delete();
+
 create or replace function public.cash_allocations_lock_event() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin

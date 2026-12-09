@@ -158,8 +158,9 @@ export function MemberSettings() {
         description="Informasi tentang layanan Lelang Kebaikan Cigatas."
       >
         <p className="text-[12px] leading-relaxed text-stone-500">
-          Lelang Kebaikan Cigatas · Korwil Cigatas. Anggota tidak perlu login atau membuat akun. Bantuan berupa barang,
-          sembako, dan tenaga — bukan jual beli. Setiap pengajuan diverifikasi panitia sebelum dicatat sebagai diterima.
+          Lelang Kebaikan Cigatas · Korwil Cigatas. Anggota tidak perlu akun atau login; formulir pengajuan bantuan meminta nama
+          panggilan dan nomor WhatsApp. Kebutuhan lelang berupa barang, sembako, dan tenaga; Infaq Dana memiliki alur terpisah.
+          Setiap pengajuan ditinjau panitia sebelum bantuan dicatat sebagai diterima.
         </p>
       </SettingsDisclosure>
     </div>
