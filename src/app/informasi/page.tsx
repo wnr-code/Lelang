@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Moon, Clock3, MapPin, Mic, CalendarDays, ChevronRight, Megaphone, Archive, Building2 } from "lucide-react";
+import { Moon, Clock3, MapPin, Mic, CalendarDays, ChevronDown, ChevronRight, Megaphone, Archive, Building2 } from "lucide-react";
 import { PublicFooter, formatDate, relativeTime } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { getActiveEvents, getArchivedEvents, getAnnouncements } from "@/lib/queries";
@@ -44,18 +44,37 @@ export default async function InformasiPage() {
             </h2>
             <div className="space-y-3">
               {announcements.map((a) => (
-                <article key={a.id} className="card overflow-hidden">
-                  <div className="banner-grad flex items-center gap-2 px-5 py-2.5 text-white">
-                    <span className="min-w-0 truncate text-sm font-extrabold">{a.title || "Informasi"}</span>
-                    <span className="ml-auto shrink-0 text-[11px] font-semibold text-emerald-100">{relativeTime(a.updated_at || a.created_at)}</span>
+                <details key={a.id} className="card group overflow-hidden">
+                  <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-3.5 transition hover:bg-emerald-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 [&::-webkit-details-marker]:hidden">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-100 text-emerald-700 ring-1 ring-emerald-900/10">
+                      {a.image_path ? (
+                        <Image src={a.image_path} alt="" width={112} height={112} className="h-full w-full object-cover" />
+                      ) : (
+                        <Megaphone className="h-6 w-6" strokeWidth={1.9} />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-ink">{a.title || "Informasi"}</span>
+                        <span className="shrink-0 text-[11px] font-semibold text-stone-400">{relativeTime(a.updated_at || a.created_at)}</span>
+                      </span>
+                      <span className="mt-1 line-clamp-2 whitespace-pre-line text-[12px] leading-relaxed text-stone-500 group-open:hidden">{a.body}</span>
+                      <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-700">
+                        <span className="group-open:hidden">Lihat detail</span>
+                        <span className="hidden group-open:inline">Tutup detail</span>
+                      </span>
+                    </span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-emerald-700 transition-transform group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <div className="border-t border-stone-100">
+                    {a.image_path && (
+                      <div className="flex aspect-[16/9] items-center justify-center bg-stone-100">
+                        <Image src={a.image_path} alt={a.title || "Ilustrasi informasi"} width={1200} height={675} className="h-full w-full object-contain" />
+                      </div>
+                    )}
+                    <p className={`whitespace-pre-line px-4 py-4 text-sm leading-relaxed text-stone-700 ${a.image_path ? "border-t border-stone-100" : ""}`}>{a.body}</p>
                   </div>
-                  {a.image_path && (
-                    <div className="flex aspect-[16/9] items-center justify-center bg-stone-100">
-                      <Image src={a.image_path} alt={a.title || "Ilustrasi informasi"} width={1200} height={675} className="h-full w-full object-contain" />
-                    </div>
-                  )}
-                  <p className="whitespace-pre-line px-5 py-3.5 text-sm leading-relaxed text-stone-700">{a.body}</p>
-                </article>
+                </details>
               ))}
             </div>
           </section>

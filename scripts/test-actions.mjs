@@ -4105,8 +4105,10 @@ console.log("== Bahasa publik ringkas & ikon informasi ==");
   const tentang = rd("src/app/tentang/page.tsx");
   const pub = rd("src/app/infaq-dana/page.tsx");
   const home = rd("src/app/page.tsx");
+  const informasi = rd("src/app/informasi/page.tsx");
   const kegiatan = rd("src/app/kegiatan/[slug]/page.tsx");
   const rekap = rd("src/app/rekap/[slug]/page.tsx");
+  check("pengumuman di halaman informasi ringkas dan detail dibuka saat diminta", informasi.includes("<details key={a.id}") && informasi.includes("<summary className=") && informasi.includes("line-clamp-2") && informasi.includes("Lihat detail") && informasi.includes("Tutup detail") && informasi.includes("group-open:hidden"));
   check("halaman publik memakai ikon informasi", [tentang, pub, home, kegiatan, rekap].every((x) => x.includes("InfoHint")));
   check("FAQ publik ringkas memakai ikon bantuan", tentang.includes('variant="row"') && tentang.includes("Pertanyaan Umum") && info.includes("CircleHelp"));
 
