@@ -39,8 +39,12 @@ export default async function RekapPage({ params }: { params: Promise<{ slug: st
     <div className="flex min-h-dvh flex-col">
       <PublicHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-10">
-        <Link href="/" className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-stone-400 hover:text-emerald-700">
-          <ArrowLeft className="h-3.5 w-3.5" /> Beranda
+        <Link
+          href={event.status === "active" ? "/rekap" : event.status === "completed" || event.status === "archived" ? "/arsip" : "/"}
+          className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-stone-400 hover:text-emerald-700"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {event.status === "active" ? "Semua rekap aktif" : event.status === "completed" || event.status === "archived" ? "Semua arsip" : "Beranda"}
         </Link>
 
         <section className="card mt-3 overflow-hidden">

@@ -39,7 +39,7 @@ export function PublicImpactStrip({ impact, recapHref }: { impact: PublicImpact;
           </InfoHint>
         </div>
         <Link href={recapHref} className="inline-flex items-center gap-0.5 text-[12px] font-bold text-emerald-700">
-          Lihat rekap <ChevronRight className="h-3.5 w-3.5" />
+          Pilih rekap <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">

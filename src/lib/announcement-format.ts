@@ -1,3 +1,5 @@
+import { isAnnouncementContactLine } from "@/lib/announcement-contact";
+
 export type AnnouncementPaymentField = {
   kind: "bank" | "account" | "owner";
   value: string;
@@ -148,6 +150,13 @@ export function parseAnnouncementBlocks(body: string): AnnouncementBlock[] {
       flushParagraph();
       const text = trimmed.replace(/^📞(?:\uFE0F)?\s*/u, "").trim();
       if (text) blocks.push({ type: "phone", text });
+      index += 1;
+      continue;
+    }
+
+    if (isAnnouncementContactLine(trimmed)) {
+      flushParagraph();
+      blocks.push({ type: "phone", text: trimmed });
       index += 1;
       continue;
     }
