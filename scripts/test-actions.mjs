@@ -2102,7 +2102,7 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   check("migrasi memulihkan nama publik bernama yang tertinggal", publicNameMigration.includes("set public_name = nickname") && publicNameMigration.includes("set public_name = person_name"));
   check("migrasi mempertahankan Hamba Allah", publicNameMigration.includes("btrim(s.public_name) <> 'Hamba Allah'"));
   check("RPC Supabase ikut menyimpan nama publik", publicNameMigration.includes("public_name = coalesce(v_public_name, '')"));
-  const allocationGuard = rd("supabase/migrations/20261208150000_guard_cash_linked_fulfillment_delete.sql");
+  const allocationGuard = rd("supabase/migrations/20261209002737_guard_cash_linked_fulfillment_delete.sql");
   check("migrasi Supabase melarang hapus bukti penerimaan tertaut", allocationGuard.includes("before delete on public.fulfillments") && allocationGuard.includes("old.cash_allocation_id is not null"));
   check("RPC unlink Supabase mencatat alasan dalam transaksi yang sama", allocationGuard.includes("panitia_unlink_cash_allocation") && allocationGuard.includes("status_logs") && allocationGuard.includes("v_reason"));
   check("RPC hapus fulfillment menolak tautan dana", allocationGuard.includes("if f.cash_allocation_id is not null") && allocationGuard.includes("Lepas tautan dengan alasan"));
