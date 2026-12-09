@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, CirclePlay, Play, X, ZoomIn } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { playTutorialVideoAt } from "@/lib/tutorial-video-playback";
 
 type TutorialScene = {
   title: string;
@@ -13,6 +14,7 @@ type TutorialScene = {
 export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
+  const seekRequestRef = useRef(0);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -112,17 +114,9 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
   const playScene = useCallback((scene: TutorialScene, index: number) => {
     const video = videoRef.current;
     if (!video) return;
+    const requestId = ++seekRequestRef.current;
     setPlayingIndex(index);
-    const seekAndPlay = () => {
-      video.currentTime = scene.startSeconds;
-      void video.play().catch(() => {});
-    };
-    if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
-      seekAndPlay();
-    } else {
-      video.addEventListener("loadedmetadata", seekAndPlay, { once: true });
-      video.load();
-    }
+    playTutorialVideoAt(video, scene.startSeconds, () => requestId === seekRequestRef.current);
   }, []);
 
   const syncPlayingScene = useCallback(() => {
@@ -151,6 +145,7 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
           poster="/images/tutorial/video-scene-01.webp"
           onTimeUpdate={syncPlayingScene}
           onSeeking={syncPlayingScene}
+          onSeeked={syncPlayingScene}
           className="aspect-video w-full bg-stone-950"
           aria-label="Video tutorial Lelang Kebaikan Cigatas berdurasi sekitar delapan menit dengan 16 ilustrasi vektor animasi dan narasi Bahasa Indonesia"
         >
