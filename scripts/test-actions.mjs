@@ -1435,6 +1435,7 @@ console.log("== Footer ringkas: tagline, kredit, tagar + sponsor ==");
   check("tagline Ulah Tinggal Angger", src.includes('FOOTER_TAGLINE = "Ulah Tinggal Angger"'));
   check("judul Lelang Kebaikan Bersama", src.includes('FOOTER_TITLE = "Lelang Kebaikan Bersama"'));
   check("kredit Powered by Cigatas", src.includes("Powered by Cigatas"));
+  check("indikator Online berikon Wi-Fi berada di samping kredit", src.includes("Wifi") && src.includes('aria-label="Status layanan: online"') && src.includes("              Online"));
   check("tahun 2026", src.includes("FOOTER_YEAR = 2026"));
   check("tagar #TongEureunNgaji", src.includes('FOOTER_HASHTAG = "#TongEureunNgaji"') && src.includes("{FOOTER_HASHTAG}"));
   check("label lama Sponsored by sudah diganti", !src.includes("Sponsored by"));

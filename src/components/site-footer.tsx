@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Wifi } from "lucide-react";
 import { FooterContact } from "@/components/footer-contact";
 
 /** Sponsor resmi: aplikasi QuranKu di Google Play. */
@@ -41,8 +41,16 @@ export function SiteFooter({ contact = true }: { contact?: boolean } = {}) {
             {FOOTER_TITLE}
           </p>
 
-          <p className="mt-1.5 text-[11.5px] font-semibold text-stone-400">
-            Powered by Cigatas © {FOOTER_YEAR}
+          <p className="mt-1.5 flex flex-wrap items-center justify-center gap-2 text-[11.5px] font-semibold">
+            <span className="text-stone-400">Powered by Cigatas © {FOOTER_YEAR}</span>
+            <span
+              role="status"
+              aria-label="Status layanan: online"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-700 ring-1 ring-emerald-600/15"
+            >
+              <Wifi className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              Online
+            </span>
           </p>
 
           <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[11.5px] text-stone-400">
