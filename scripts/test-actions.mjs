@@ -4212,7 +4212,7 @@ console.log("== Tutorial publik anggota ==");
   }
   const videoDurationSeconds = readMp4DurationSeconds("public/videos/panduan-lelang-kebaikan.mp4");
   const { playTutorialVideoAt } = await import("../src/lib/tutorial-video-playback.ts");
-  function createTutorialVideoMock({ readyState = 1, duration = 462.24, currentTime = 0, paused = true, playError = null } = {}) {
+  function createTutorialVideoMock({ readyState = 1, duration = 462.24, currentTime = 0, paused = true, playError = null, seekError = null } = {}) {
     const listeners = new Map();
     const operations = [];
     let time = currentTime;
@@ -4222,7 +4222,12 @@ console.log("== Tutorial publik anggota ==");
       paused,
       operations,
       get currentTime() { return time; },
-      set currentTime(value) { time = value; operations.push({ type: "seek", time: value }); },
+      set currentTime(value) {
+        if (seekError) throw seekError;
+        time = value;
+        operations.push({ type: "seek", time: value });
+        queueMicrotask(() => this.emit("seeked"));
+      },
       pause() { this.paused = true; operations.push({ type: "pause", time }); },
       play() {
         operations.push({ type: "play", time });
@@ -4234,9 +4239,14 @@ console.log("== Tutorial publik anggota ==");
         entries.push({ listener, once: Boolean(options?.once) });
         listeners.set(type, entries);
       },
+      removeEventListener(type, listener) {
+        const entries = listeners.get(type) ?? [];
+        listeners.set(type, entries.filter((entry) => entry.listener !== listener));
+      },
       emit(type) {
         const entries = listeners.get(type) ?? [];
         listeners.set(type, entries.filter((entry) => !entry.once));
+        if (type === "seeked") operations.push({ type, time });
         for (const entry of entries) entry.listener();
       },
     };
@@ -4251,8 +4261,19 @@ console.log("== Tutorial publik anggota ==");
   check("durasi file video cocok dengan timeline narasi 16 adegan", Number.isFinite(videoDurationSeconds) && Math.abs(videoDurationSeconds - videoTimeline.durationSeconds) < 1.5);
   const sceneThreeVideo = createTutorialVideoMock();
   playTutorialVideoAt(sceneThreeVideo, videoTimeline.scenes[2].startSeconds, () => true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
   const sceneThreeSeekOperation = sceneThreeVideo.operations.findIndex((operation) => operation.type === "seek" && operation.time === videoTimeline.scenes[2].startSeconds);
-  check("video mulai diputar setelah lompat tepat ke waktu adegan yang dipilih", sceneThreeVideo.currentTime === 65.087 && sceneThreeSeekOperation >= 0 && sceneThreeVideo.operations[sceneThreeSeekOperation + 1]?.type === "play" && sceneThreeVideo.operations[sceneThreeSeekOperation + 1]?.time === 65.087);
+  const sceneThreeSeekedOperation = sceneThreeVideo.operations.findIndex((operation) => operation.type === "seeked" && operation.time === videoTimeline.scenes[2].startSeconds);
+  const sceneThreePlayOperation = sceneThreeVideo.operations.findIndex((operation) => operation.type === "play" && operation.time === videoTimeline.scenes[2].startSeconds);
+  check("video menunggu seeked pada waktu adegan yang dipilih sebelum diputar", sceneThreeVideo.currentTime === 65.087 && sceneThreeSeekOperation >= 0 && sceneThreeSeekedOperation > sceneThreeSeekOperation && sceneThreePlayOperation > sceneThreeSeekedOperation);
+  const earlySceneTargets = [];
+  for (const scene of videoTimeline.scenes.slice(1, 5)) {
+    const video = createTutorialVideoMock({ currentTime: 31, paused: false });
+    playTutorialVideoAt(video, scene.startSeconds, () => true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    earlySceneTargets.push(video.currentTime);
+  }
+  check("pilihan adegan 2–5 mencari waktu masing-masing meski video sedang berjalan", earlySceneTargets.every((time, index) => time === videoTimeline.scenes[index + 1].startSeconds));
   const pendingVideo = createTutorialVideoMock({ readyState: 0, duration: NaN });
   let latestRequest = 0;
   const staleRequest = ++latestRequest;
@@ -4262,14 +4283,19 @@ console.log("== Tutorial publik anggota ==");
   pendingVideo.readyState = 1;
   pendingVideo.duration = videoTimeline.durationSeconds;
   pendingVideo.emit("loadedmetadata");
+  await new Promise((resolve) => setTimeout(resolve, 0));
   check("permintaan adegan terbaru menang saat metadata video masih dimuat", pendingVideo.currentTime === videoTimeline.scenes[2].startSeconds && !pendingVideo.operations.some((operation) => operation.type === "seek" && operation.time === videoTimeline.scenes[1].startSeconds));
   const playDeniedVideo = createTutorialVideoMock({ playError: Object.assign(new Error("gesture required"), { name: "NotAllowedError" }) });
   let reportedPlayError = null;
   playTutorialVideoAt(playDeniedVideo, videoTimeline.scenes[2].startSeconds, () => true, (error) => { reportedPlayError = error; });
   await new Promise((resolve) => setTimeout(resolve, 0));
   check("kegagalan play dilaporkan agar pengguna tidak mendapat tombol adegan aktif palsu", reportedPlayError?.name === "NotAllowedError");
+  const rejectedSeekVideo = createTutorialVideoMock({ seekError: Object.assign(new Error("not seekable"), { name: "InvalidStateError" }) });
+  let reportedSeekError = null;
+  playTutorialVideoAt(rejectedSeekVideo, videoTimeline.scenes[2].startSeconds, () => true, (error) => { reportedSeekError = error; });
+  check("kegagalan mengubah posisi adegan dilaporkan", reportedSeekError?.name === "InvalidStateError");
   check("tombol Putar membawa pengguna ke video dan navigasi galeri hanya menggeser kartu", videoPlayer.includes("overflow-x-auto") && videoPlayer.includes("snap-x snap-mandatory") && videoPlayer.includes("goToCard") && videoPlayer.includes("slider.scrollTo(") && !videoPlayer.includes("card?.scrollIntoView") && videoPlayer.includes('onClick={() => playScene(scene, index)}') && videoPlayer.includes("playScene(lightboxScene, lightboxIndex)") && videoPlayer.includes('onClick={(event) => openLightbox(index, event.currentTarget)}') && videoPlayer.includes("video.scrollIntoView({ behavior: \"auto\", block: \"start\" })") && videoPlayer.includes("returnFocusRef.current = videoRef.current") && videoPlayer.includes("playTutorialVideoAt(video, scene.startSeconds") && videoPlayer.includes("seekRequestRef.current") && videoPlayer.includes('role="dialog"') && videoPlayer.includes("Escape"));
-  check("state awal tidak mengaku sedang memutar dan error pemutar memberi umpan balik", videoPlayer.includes("useState<number | null>(null)") && videoPlayer.includes("setActiveSceneIndex(null)") && videoPlayer.includes('{isActive ? "Posisi video" : "Adegan panduan"}') && videoPlayer.includes('role="alert"') && videoPlayer.includes("onError={() => {") && videoPlayer.includes("onPlay={() => setPlaybackError(null)}"));
+  check("state awal tidak mengaku sedang memutar dan error pemutar memberi umpan balik", videoPlayer.includes("useState<number | null>(null)") && videoPlayer.includes("setActiveSceneIndex(null)") && videoPlayer.includes('{isActive ? "Posisi video" : "Adegan panduan"}') && videoPlayer.includes('role="alert"') && videoPlayer.includes("onError={() => {") && videoPlayer.includes("onPlay={() => setPlaybackError(null)}") && videoPlayer.includes("errorName.startsWith(\"TutorialSeek\")"));
   const videoSceneFiles = Array.from({ length: 16 }, (_, index) => `video-scene-${String(index + 1).padStart(2, "0")}.webp`);
   check("semua ilustrasi 16 adegan tersedia untuk video dan galeri", videoSceneFiles.every((file) => fs.existsSync(`public/images/tutorial/${file}`)) && tutorial.includes("TutorialVideoPlayer scenes={VIDEO_SCENES}"));
   check("halaman tutorial menaut ke direktori WhatsApp resmi", tutorial.includes('href: "/narahubung"') && tutorial.includes("Hubungi narahubung"));
