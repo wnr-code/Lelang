@@ -13,6 +13,7 @@ import {
   sbGetEventById,
   sbGetItemById,
   sbGetItemsWithStatus,
+  sbGetItemsWithStatusForEvents,
   sbGetFulfillments,
   sbGetFulfillmentsWithContact,
   sbGetFulfillmentsWithContactForEvent,
@@ -131,6 +132,31 @@ export async function getItemsWithStatus(
     .prepare("SELECT * FROM submissions WHERE event_id = ?")
     .all(eventId) as unknown as import("./types").SubmissionRow[];
   return computeItemsWithStatus(items, fulfillments, submissions, options);
+}
+
+/**
+ * Ringkasan status item untuk sejumlah kegiatan sekaligus. Menghindari satu
+ * rangkaian kueri per kegiatan saat dasbor menampilkan banyak kegiatan.
+ */
+export async function getItemsWithStatusForEvents(eventIds: readonly number[]): Promise<ItemWithStatus[]> {
+  const ids = [...new Set(eventIds.filter((id) => Number.isInteger(id) && id > 0))];
+  if (ids.length === 0) return [];
+  if (isSupabaseConfigured()) return sbGetItemsWithStatusForEvents(ids);
+
+  const { getDb } = await loadSqliteDb();
+  const db = getDb();
+  const placeholders = ids.map(() => "?").join(", ");
+  const items = db
+    .prepare(`SELECT * FROM items WHERE event_id IN (${placeholders}) ORDER BY event_id, sort_order ASC, id ASC`)
+    .all(...ids) as unknown as ItemRow[];
+  if (items.length === 0) return [];
+  const fulfillments = db
+    .prepare(`SELECT * FROM fulfillments WHERE item_id IN (SELECT id FROM items WHERE event_id IN (${placeholders}))`)
+    .all(...ids) as unknown as FulfillmentRow[];
+  const submissions = db
+    .prepare(`SELECT * FROM submissions WHERE event_id IN (${placeholders})`)
+    .all(...ids) as unknown as import("./types").SubmissionRow[];
+  return computeItemsWithStatus(items, fulfillments, submissions);
 }
 
 export async function getItemById(id: number): Promise<ItemRow | undefined> {

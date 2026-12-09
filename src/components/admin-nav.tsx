@@ -20,7 +20,7 @@ const ITEMS = [
   { href: "/panitia/barang", label: "Kelola Barang", icon: Gift },
   { href: "/panitia/infaq-dana", label: "Infaq Dana", icon: HandCoins },
   { href: "/panitia/infaq-dana/rekap", label: "Rekap Bendahara", icon: ReceiptText },
-  { href: "/panitia/informasi", label: "Kelola Informasi", icon: Megaphone },
+  { href: "/panitia/informasi", label: "Kelola Pengumuman", icon: Megaphone },
   { href: "/panitia/laporan", label: "Laporan", icon: BarChart3 },
   { href: "/panitia/pengaturan", label: "Pengaturan", icon: Settings },
 ];
@@ -109,7 +109,7 @@ const MORE_NAV = [
   { href: "/panitia/usulan", label: "Kelola Usulan", desc: "Setujui usulan item baru", icon: Lightbulb, badgeProposal: true },
   { href: "/panitia/infaq-dana", label: "Infaq Dana", desc: "Catat tunai dan transfer", icon: HandCoins },
   { href: "/panitia/infaq-dana/rekap", label: "Rekap Bendahara", desc: "Saldo, penggunaan & penerimaan", icon: ReceiptText },
-  { href: "/panitia/informasi", label: "Kelola Informasi", desc: "Pengumuman untuk anggota", icon: Megaphone },
+  { href: "/panitia/informasi", label: "Kelola Pengumuman", desc: "Tulis atau ubah pengumuman publik", icon: Megaphone },
   { href: "/panitia/pengaturan", label: "Pengaturan", desc: "Sistem, kontak & ekspor", icon: Settings },
   { href: "/", label: "Situs Publik", desc: "Buka halaman utama", icon: Globe },
 ];
