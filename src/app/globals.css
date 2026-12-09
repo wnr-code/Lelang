@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: "Amiri", "Noto Naskh Arabic", "Times New Roman", serif;
 
   /* Palet resmi Cigatas */
   --color-brand-deep: #075b35;
