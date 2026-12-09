@@ -1,4 +1,4 @@
-const HAVE_METADATA = 1;
+const HAVE_CURRENT_DATA = 2;
 const SEEK_TIMEOUT_MS = 15_000;
 const SEEK_TOLERANCE_SECONDS = 0.5;
 
@@ -21,7 +21,7 @@ export function playTutorialVideoAt(
   };
 
   const seekAndPlay = (keepPendingPlayback = false) => {
-    if (!isCurrentRequest() || video.readyState < HAVE_METADATA) return;
+    if (!isCurrentRequest() || video.readyState < HAVE_CURRENT_DATA) return;
 
     const requestedStart = Number.isFinite(startSeconds) ? Math.max(0, startSeconds) : 0;
     const lastSeekableStart = Number.isFinite(video.duration)
@@ -76,11 +76,27 @@ export function playTutorialVideoAt(
     }
   };
 
-  if (video.readyState >= HAVE_METADATA) {
+  if (video.readyState >= HAVE_CURRENT_DATA) {
     seekAndPlay();
-  } else {
-    video.addEventListener("loadedmetadata", () => seekAndPlay(true), { once: true });
-    // Start in the click handler so browsers that require a user gesture can load the video.
-    requestPlayback();
+    return;
   }
+
+  // `preload="metadata"` often leaves mobile browsers at HAVE_METADATA without a frame
+  // available. Start loading in the click handler, then seek only after `loadeddata`.
+  let dataTimeout: ReturnType<typeof setTimeout> | null = null;
+  const handleLoadedData = () => {
+    if (dataTimeout !== null) clearTimeout(dataTimeout);
+    video.removeEventListener("loadeddata", handleLoadedData);
+    seekAndPlay(true);
+  };
+  video.addEventListener("loadeddata", handleLoadedData, { once: true });
+  dataTimeout = setTimeout(() => {
+    video.removeEventListener("loadeddata", handleLoadedData);
+    if (!isCurrentRequest()) return;
+    const error = new Error("The video did not load a frame before the scene seek timed out.");
+    error.name = "TutorialSeekTimeoutError";
+    reportError(error);
+  }, SEEK_TIMEOUT_MS);
+  if (video.readyState >= HAVE_CURRENT_DATA) handleLoadedData();
+  else requestPlayback();
 }
