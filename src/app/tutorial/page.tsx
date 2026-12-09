@@ -19,6 +19,7 @@ import {
 import { PublicFooter, formatDate } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { TutorialVideoPlayer } from "@/components/tutorial-video-player";
+import { TutorialStepIllustration } from "@/components/tutorial-step-illustration";
 import { ShareBanner } from "@/components/share-banner";
 import { getActiveEvents, getItemsWithStatus } from "@/lib/queries";
 import { isProjectEvent } from "@/lib/event-type";
@@ -278,7 +279,27 @@ export default async function TutorialPage() {
           <div className="mb-4">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Dari beranda sampai resi</p>
             <h2 id="steps-title" className="mt-1 text-xl font-extrabold tracking-tight text-ink">Ikuti 8 langkah mudah</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-stone-500">Setiap gambar adalah ilustrasi layar agar mudah mengikuti langkah di HP.</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-stone-500">Setiap gambar adalah ilustrasi layar. Ketuk gambar untuk melihatnya lebih besar di HP.</p>
+          </div>
+          <div className="mb-4 rounded-[22px] border border-emerald-100 bg-white p-3.5 shadow-sm sm:p-4">
+            <div className="mb-3">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-emerald-700">Ilustrasi video · 8 langkah</p>
+              <h3 className="mt-1 text-[15px] font-extrabold text-ink">Tonton urutan panduan anggota</h3>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-stone-500">Video ini merangkum alur dari membuka beranda hingga melacak bantuan.</p>
+            </div>
+            <div className="overflow-hidden rounded-2xl bg-stone-950 shadow-sm ring-1 ring-emerald-900/10">
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                poster="/images/tutorial/step-01-beranda.webp"
+                className="aspect-video w-full bg-stone-950"
+                aria-label="Video ilustrasi panduan Lelang Kebaikan dalam delapan langkah"
+              >
+                <source src="/videos/8-panduan-lelang-kebaikan.mp4" type="video/mp4" />
+                Browser ini belum mendukung pemutar video. Coba buka halaman ini di browser lain.
+              </video>
+            </div>
           </div>
           <div className="space-y-4">
             {steps.map((step, index) => (
@@ -292,13 +313,12 @@ export default async function TutorialPage() {
                     <p className="mt-1 text-[12.5px] leading-relaxed text-stone-600">{step.description}</p>
                   </div>
                 </div>
-                <Image
+                <TutorialStepIllustration
                   src={STEP_IMAGES[index].src}
                   alt={STEP_IMAGES[index].alt}
-                  width={1280}
-                  height={720}
+                  title={step.title}
+                  stepNumber={index + 1}
                   loading={index < 2 ? "eager" : "lazy"}
-                  className="mt-3 aspect-video w-full rounded-2xl border border-emerald-900/10 object-cover"
                 />
                 <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] leading-relaxed text-amber-900 ring-1 ring-amber-100">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" /> {step.tip}
