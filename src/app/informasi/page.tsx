@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Moon, Clock3, MapPin, Mic, CalendarDays, ChevronDown, ChevronRight, Megaphone, Archive, Building2 } from "lucide-react";
 import { PublicFooter, formatDate, relativeTime } from "@/components/ui";
+import { AnnouncementBody } from "@/components/announcement-body";
 import { PublicHeader } from "@/components/public-header";
 import { getActiveEvents, getArchivedEvents, getAnnouncements } from "@/lib/queries";
 import { ROUTINE, nextMalamJumatKe4, formatRoutineDate } from "@/lib/routine";
@@ -72,7 +73,7 @@ export default async function InformasiPage() {
                         <Image src={a.image_path} alt={a.title || "Ilustrasi informasi"} width={1200} height={675} className="h-full w-full object-contain" />
                       </div>
                     )}
-                    <p className={`whitespace-pre-line px-4 py-4 text-sm leading-relaxed text-stone-700 ${a.image_path ? "border-t border-stone-100" : ""}`}>{a.body}</p>
+                    <AnnouncementBody body={a.body} className={`px-4 py-4 text-sm leading-relaxed text-stone-700 ${a.image_path ? "border-t border-stone-100" : ""}`} />
                   </div>
                 </details>
               ))}

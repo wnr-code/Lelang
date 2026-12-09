@@ -2,11 +2,12 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, Megaphone, Check, Loader2, ExternalLink } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, Check, Loader2, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { createAnnouncementAction, updateAnnouncementAction, deleteAnnouncementAction } from "@/lib/actions";
 import type { AnnouncementRow } from "@/lib/types";
 import { relativeTime } from "@/components/ui";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { AnnouncementBody } from "@/components/announcement-body";
 import { reportActionError } from "@/lib/action-error";
 import { compressImageForUpload, MAX_UPLOAD_BYTES } from "@/lib/client-image";
 
@@ -112,12 +113,13 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
   const [imagePreview, setImagePreview] = useState("");
   const [removeImage, setRemoveImage] = useState(false);
   const [urgent, setUrgent] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(true);
 
   useEffect(() => {
     if (!sheet) return;
     if (sheet.mode === "edit") { setTitle(sheet.row.title); setBody(sheet.row.body); }
     else { setTitle(""); setBody(""); }
-    setImageFile(null); setImagePreview(""); setRemoveImage(false); setUrgent(false);
+    setImageFile(null); setImagePreview(""); setRemoveImage(false); setUrgent(false); setPreviewOpen(true);
   }, [sheet]);
 
   const editing = sheet?.mode === "edit";
@@ -177,7 +179,42 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
               placeholder="Tulis pengumuman untuk anggota… (diterbitkan ke halaman publik)"
             />
             <p className="mt-1 text-right text-[11px] text-stone-400">{body.length}/1000</p>
+            <p className="mt-1 text-[10px] leading-relaxed text-stone-400">Tampilan otomatis: salam Assalamualaikum/Wassalamu’alaikum menjadi kaligrafi Arab; 📅 untuk tanggal, 🏦/💳/👤 untuk rekening, 📞 untuk kontak, dan URL lengkap (https://…) menjadi tombol tautan bertema Cigatas.</p>
           </div>
+          <section className="overflow-hidden rounded-2xl border border-emerald-100 bg-emerald-50/40">
+            <button
+              type="button"
+              onClick={() => setPreviewOpen((open) => !open)}
+              aria-expanded={previewOpen}
+              className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left"
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-900">
+                <Eye className="h-4 w-4 text-emerald-700" aria-hidden="true" /> Pratinjau otomatis
+              </span>
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                {previewOpen ? "Sembunyikan" : "Lihat"}
+                {previewOpen ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+              </span>
+            </button>
+            {previewOpen && (
+              <div className="border-t border-emerald-100 bg-white p-2.5">
+                {body.trim() ? (
+                  <>
+                    <div className="px-2 pb-2">
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-emerald-700">{editing ? "Perubahan belum disimpan" : "Belum diterbitkan"}</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-ink">{title.trim() || "Informasi"}</p>
+                      <p className="text-[10px] text-stone-400">{editing ? "Tampilan setelah disimpan; versi yang sudah terbit tetap sama sebelum perubahan disimpan." : "Pratinjau sebelum diterbitkan."}</p>
+                    </div>
+                    <AnnouncementBody body={body} />
+                  </>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-emerald-200 px-3 py-5 text-center text-xs leading-relaxed text-stone-500">
+                    Pratinjau desain Cigatas akan muncul di sini setelah isi pengumuman ditulis.
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
           {!editing && (
             <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
               <input
