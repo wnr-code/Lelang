@@ -4172,12 +4172,90 @@ console.log("== Tutorial publik anggota ==");
   const videoBuilder = rd("scripts/build-tutorial-video.mjs");
   const sceneGenerator = rd("scripts/generate-tutorial-video-scenes.mjs");
   const videoPlayer = rd("src/components/tutorial-video-player.tsx");
+  function readMp4Box(buffer, type, start = 0, end = buffer.length) {
+    for (let offset = start; offset + 8 <= end;) {
+      let size = buffer.readUInt32BE(offset);
+      const boxType = buffer.toString("ascii", offset + 4, offset + 8);
+      let headerSize = 8;
+      if (size === 1) {
+        if (offset + 16 > end) break;
+        const largeSize = buffer.readBigUInt64BE(offset + 8);
+        if (largeSize > BigInt(Number.MAX_SAFE_INTEGER)) break;
+        size = Number(largeSize);
+        headerSize = 16;
+      } else if (size === 0) {
+        size = end - offset;
+      }
+      if (size < headerSize || offset + size > end) break;
+      if (boxType === type) return { contentStart: offset + headerSize, end: offset + size };
+      offset += size;
+    }
+    return null;
+  }
+  function readMp4DurationSeconds(filePath) {
+    const buffer = fs.readFileSync(filePath);
+    const moov = readMp4Box(buffer, "moov");
+    const mvhd = moov && readMp4Box(buffer, "mvhd", moov.contentStart, moov.end);
+    if (!mvhd) return NaN;
+    const version = buffer[mvhd.contentStart];
+    const timescaleOffset = mvhd.contentStart + (version === 1 ? 20 : 12);
+    const durationOffset = mvhd.contentStart + (version === 1 ? 24 : 16);
+    const timescale = buffer.readUInt32BE(timescaleOffset);
+    const duration = version === 1
+      ? Number(buffer.readBigUInt64BE(durationOffset))
+      : buffer.readUInt32BE(durationOffset);
+    return timescale > 0 ? duration / timescale : NaN;
+  }
+  const videoDurationSeconds = readMp4DurationSeconds("public/videos/panduan-lelang-kebaikan.mp4");
+  const { playTutorialVideoAt } = await import("../src/lib/tutorial-video-playback.ts");
+  function createTutorialVideoMock({ readyState = 1, duration = 462.24, currentTime = 0, paused = true } = {}) {
+    const listeners = new Map();
+    const operations = [];
+    let time = currentTime;
+    const video = {
+      readyState,
+      duration,
+      paused,
+      operations,
+      get currentTime() { return time; },
+      set currentTime(value) { time = value; operations.push({ type: "seek", time: value }); },
+      pause() { this.paused = true; operations.push({ type: "pause", time }); },
+      play() { operations.push({ type: "play", time }); this.paused = false; return Promise.resolve(); },
+      addEventListener(type, listener, options) {
+        const entries = listeners.get(type) ?? [];
+        entries.push({ listener, once: Boolean(options?.once) });
+        listeners.set(type, entries);
+      },
+      emit(type) {
+        const entries = listeners.get(type) ?? [];
+        listeners.set(type, entries.filter((entry) => !entry.once));
+        for (const entry of entries) entry.listener();
+      },
+    };
+    return video;
+  }
   check("video narasi lengkap memuat 16 adegan", videoContent.scenes.length === 16 && videoContent.scenes.every((scene) => scene.narration && scene.visual));
+  check("judul narasi, timeline, dan ilustrasi cocok menurut urutan adegan", videoTimeline.scenes.length === 16 && videoTimeline.scenes.every((scene, index) => scene.index === index && scene.title === videoContent.scenes[index]?.title) && tutorial.includes("startSeconds: VIDEO_TIMELINE.scenes[index]?.startSeconds ?? 0"));
   check("video bersuara tanpa teks subtitle yang menempel", videoPlayer.includes("panduan-lelang-kebaikan.mp4") && videoBuilder.includes("tutorial-pengguna-id.mp3") && !videoPlayer.includes("<track") && !tutorial.includes("panduan-lelang-id.vtt") && !videoBuilder.includes(".vtt"));
   check("video memakai ilustrasi vektor animasi tanpa rekaman atau foto orang", videoBuilder.includes("zoompan") && sceneGenerator.includes("sharp(Buffer.from(svg))") && !videoBuilder.includes("tutorial-mobile-screen") && !sceneGenerator.includes("hero-gotong-royong.webp") && !sceneGenerator.includes("arsip-1.webp"));
   check("pergantian 16 adegan mengikuti jeda narasi", videoBuilder.includes("silencedetect") && videoTimeline.scenes.length === 16 && videoTimeline.scenes[0].startSeconds === 0 && videoTimeline.scenes.every((scene, index, scenes) => scene.endSeconds > scene.startSeconds && (index === scenes.length - 1 || scene.endSeconds === scenes[index + 1].startSeconds)));
   check("video tetap berdurasi 7–9 menit", videoTimeline.durationSeconds >= 7 * 60 && videoTimeline.durationSeconds <= 9 * 60 && Math.abs(videoTimeline.scenes.at(-1).endSeconds - videoTimeline.durationSeconds) < 0.01);
-  check("galeri bisa digeser, ilustrasi diperbesar di modal, dan adegan dapat diputar", videoPlayer.includes("overflow-x-auto") && videoPlayer.includes("snap-x snap-mandatory") && videoPlayer.includes("goToCard") && videoPlayer.includes("Perbesar ilustrasi") && videoPlayer.includes('role="dialog"') && videoPlayer.includes("Escape") && videoPlayer.includes("video.currentTime = scene.startSeconds"));
+  check("durasi file video cocok dengan timeline narasi 16 adegan", Number.isFinite(videoDurationSeconds) && Math.abs(videoDurationSeconds - videoTimeline.durationSeconds) < 1.5);
+  const sceneThreeVideo = createTutorialVideoMock();
+  playTutorialVideoAt(sceneThreeVideo, videoTimeline.scenes[2].startSeconds, () => true);
+  const sceneThreeSeekOperation = sceneThreeVideo.operations.findIndex((operation) => operation.type === "seek" && operation.time === videoTimeline.scenes[2].startSeconds);
+  check("video mulai diputar setelah lompat tepat ke waktu adegan yang dipilih", sceneThreeVideo.currentTime === 65.087 && sceneThreeSeekOperation >= 0 && sceneThreeVideo.operations[sceneThreeSeekOperation + 1]?.type === "play" && sceneThreeVideo.operations[sceneThreeSeekOperation + 1]?.time === 65.087);
+  const pendingVideo = createTutorialVideoMock({ readyState: 0, duration: NaN });
+  let latestRequest = 0;
+  const staleRequest = ++latestRequest;
+  playTutorialVideoAt(pendingVideo, videoTimeline.scenes[1].startSeconds, () => staleRequest === latestRequest);
+  const currentRequest = ++latestRequest;
+  playTutorialVideoAt(pendingVideo, videoTimeline.scenes[2].startSeconds, () => currentRequest === latestRequest);
+  pendingVideo.readyState = 1;
+  pendingVideo.duration = videoTimeline.durationSeconds;
+  pendingVideo.emit("loadedmetadata");
+  check("permintaan adegan terbaru menang saat metadata video masih dimuat", pendingVideo.currentTime === videoTimeline.scenes[2].startSeconds && !pendingVideo.operations.some((operation) => operation.type === "seek" && operation.time === videoTimeline.scenes[1].startSeconds));
+  check("tombol Putar kartu dan lightbox memakai seek adegan; ilustrasi tetap bisa diperbesar", videoPlayer.includes("overflow-x-auto") && videoPlayer.includes("snap-x snap-mandatory") && videoPlayer.includes("goToCard") && videoPlayer.includes('onClick={() => playScene(scene, index)}') && videoPlayer.includes("playScene(lightboxScene, lightboxIndex)") && videoPlayer.includes('onClick={(event) => openLightbox(index, event.currentTarget)}') && videoPlayer.includes("playTutorialVideoAt(video, scene.startSeconds") && videoPlayer.includes("seekRequestRef.current") && videoPlayer.includes('role="dialog"') && videoPlayer.includes("Escape"));
   const videoSceneFiles = Array.from({ length: 16 }, (_, index) => `video-scene-${String(index + 1).padStart(2, "0")}.webp`);
   check("semua ilustrasi 16 adegan tersedia untuk video dan galeri", videoSceneFiles.every((file) => fs.existsSync(`public/images/tutorial/${file}`)) && tutorial.includes("TutorialVideoPlayer scenes={VIDEO_SCENES}"));
   check("halaman tutorial menaut ke direktori WhatsApp resmi", tutorial.includes('href: "/narahubung"') && tutorial.includes("Hubungi narahubung"));
