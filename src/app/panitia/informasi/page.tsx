@@ -5,12 +5,11 @@ import { getAnnouncements } from "@/lib/queries";
 import { InformationManager } from "@/components/panitia-information";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Kelola Informasi" };
+export const metadata = { title: "Kelola Pengumuman" };
 
 /**
- * Halaman khusus kelola Informasi & Pengumuman publik.
- * Terpisah dari CRUD lelang (kebutuhan/pengajuan/barang) sesuai permintaan:
- * buat, edit, dan hapus informasi punya tempatnya sendiri.
+ * Halaman khusus untuk membuat dan mengelola pengumuman publik.
+ * Terpisah dari CRUD lelang (kebutuhan/pengajuan/barang).
  */
 export default async function PanitiaInformasiPage() {
   if (!(await isPanitia())) redirect("/panitia/login");
@@ -23,8 +22,8 @@ export default async function PanitiaInformasiPage() {
           <Megaphone className="h-6 w-6" strokeWidth={1.9} />
         </span>
         <div>
-          <h1 className="text-xl font-extrabold text-ink">Informasi & Pengumuman</h1>
-          <p className="text-xs text-stone-500">Tulis, edit, dan hapus informasi publik.</p>
+          <h1 className="text-xl font-extrabold text-ink">Kelola Pengumuman</h1>
+          <p className="text-xs text-stone-500">Tulis, edit, dan hapus pengumuman publik untuk anggota.</p>
         </div>
       </div>
       <InformationManager announcements={announcements} />

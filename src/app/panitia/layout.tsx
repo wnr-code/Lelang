@@ -4,7 +4,6 @@ import { isPanitia } from "@/lib/auth";
 import { logoutAction } from "@/lib/actions";
 import { getDashboardCounts, getActionQueue } from "@/lib/queries";
 import { BrandMark, Avatar } from "@/components/ui";
-import { SiteFooter } from "@/components/site-footer";
 import { NotifBell } from "@/components/notif-bell";
 import { AdminNav, AdminSidebar } from "@/components/admin-nav";
 
@@ -52,7 +51,6 @@ export default async function PanitiaLayout({ children }: { children: React.Reac
         <main className="min-w-0 flex-1 pb-24 lg:pb-8">{children}</main>
       </div>
 
-      <SiteFooter />
       <AdminNav pendingCount={queue.active} proposalCount={counts.proposalsPending} logoutAction={logoutAction} />
     </div>
   );

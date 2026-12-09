@@ -33,7 +33,7 @@ function useAction() {
 type SheetState = { mode: "create" } | { mode: "edit"; row: AnnouncementRow } | null;
 
 /**
- * Kelola Informasi & Pengumuman — halaman khusus, terpisah dari CRUD lelang.
+ * Kelola Pengumuman — halaman khusus, terpisah dari CRUD lelang.
  * Buat / Edit / Hapus dengan tombol yang selalu terlihat (ramah HP Android).
  */
 export function InformationManager({ announcements }: { announcements: AnnouncementRow[] }) {
@@ -44,11 +44,11 @@ export function InformationManager({ announcements }: { announcements: Announcem
     <div className="space-y-4">
       <div className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="min-w-0">
-          <p className="text-sm font-extrabold text-ink">{announcements.length} informasi tersimpan</p>
-          <p className="mt-0.5 text-[12px] text-stone-500">Semua langsung tampil di beranda & halaman Informasi publik.</p>
+          <p className="text-sm font-extrabold text-ink">{announcements.length} pengumuman tersimpan</p>
+          <p className="mt-0.5 text-[12px] text-stone-500">Kelola pengumuman yang akan diterbitkan untuk anggota.</p>
         </div>
         <button onClick={() => setSheet({ mode: "create" })} className="btn-primary px-4 py-2.5 text-xs">
-          <Plus className="h-4 w-4" /> Buat Informasi
+          <Plus className="h-4 w-4" /> Buat Pengumuman
         </button>
       </div>
 
@@ -58,8 +58,8 @@ export function InformationManager({ announcements }: { announcements: Announcem
       {announcements.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 px-6 py-10 text-center">
           <Megaphone className="h-9 w-9 text-stone-300" />
-          <p className="text-sm font-bold text-stone-600">Belum ada informasi</p>
-          <p className="max-w-xs text-xs text-stone-400">Klik &quot;Buat Informasi&quot; untuk menulis pengumuman pertama bagi anggota.</p>
+          <p className="text-sm font-bold text-stone-600">Belum ada pengumuman</p>
+          <p className="max-w-xs text-xs text-stone-400">Klik &quot;Buat Pengumuman&quot; untuk menulis pengumuman pertama bagi anggota.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -67,22 +67,22 @@ export function InformationManager({ announcements }: { announcements: Announcem
             <div key={a.id} className="card px-5 py-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-ink">{a.title || "Informasi"}</p>
+                  <p className="text-sm font-extrabold text-ink">{a.title || "Pengumuman"}</p>
                   <p className="mt-0.5 text-[11px] text-stone-400">Diperbarui {relativeTime(a.updated_at || a.created_at)}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     onClick={() => setSheet({ mode: "edit", row: a })}
                     className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100"
-                    aria-label="Edit informasi"
+                    aria-label="Edit pengumuman"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     disabled={pending}
-                    onClick={() => { if (confirm("Hapus informasi ini dari publik?")) run(() => deleteAnnouncementAction(a.id)); }}
+                    onClick={() => { if (confirm("Hapus pengumuman ini dari publik?")) run(() => deleteAnnouncementAction(a.id)); }}
                     className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-500 ring-1 ring-rose-200 transition hover:bg-rose-100"
-                    aria-label="Hapus informasi"
+                    aria-label="Hapus pengumuman"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -95,7 +95,7 @@ export function InformationManager({ announcements }: { announcements: Announcem
       )}
 
       <a href="/informasi" target="_blank" className="btn-ghost px-0 text-xs text-emerald-700">
-        <ExternalLink className="h-3.5 w-3.5" /> Pratinjau halaman Informasi publik
+        <ExternalLink className="h-3.5 w-3.5" /> Pratinjau halaman pengumuman
       </a>
 
       <InfoSheet sheet={sheet} onClose={() => setSheet(null)} />
@@ -125,7 +125,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
   const previewSrc = imagePreview || (!removeImage ? currentImage : "");
 
   return (
-    <BottomSheet open={!!sheet} onClose={onClose} title={editing ? "Edit Informasi" : "Buat Informasi"}>
+    <BottomSheet open={!!sheet} onClose={onClose} title={editing ? "Edit Pengumuman" : "Buat Pengumuman"}>
       {sheet && (
         <form
           onSubmit={(e) => {
@@ -166,7 +166,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
             />
           </div>
           <div>
-            <label className="label">Isi informasi</label>
+            <label className="label">Isi pengumuman</label>
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -174,7 +174,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
               rows={5}
               required
               className="input resize-y py-2.5 text-sm leading-relaxed"
-              placeholder="Tulis pengumuman untuk anggota… (tampil di beranda & halaman Informasi publik)"
+              placeholder="Tulis pengumuman untuk anggota… (diterbitkan ke halaman publik)"
             />
             <p className="mt-1 text-right text-[11px] text-stone-400">{body.length}/1000</p>
           </div>
@@ -221,7 +221,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">{error}</p>}
           <button type="submit" disabled={pending} className="btn-primary w-full py-3 text-sm">
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            {pending ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Terbitkan Informasi"}
+            {pending ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Terbitkan Pengumuman"}
           </button>
           <p className="text-center text-[11px] text-stone-400">Terbit ke publik + notifikasi.</p>
         </form>

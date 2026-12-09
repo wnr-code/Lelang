@@ -99,17 +99,27 @@ console.log("== Audit navigasi admin ==");
   const health = fs.readFileSync("src/app/api/health/route.ts", "utf8");
   check("readiness produksi mewajibkan dua secret autentikasi", health.includes("Boolean(env.SESSION_SECRET && env.PANITIA_PASSWORD)") && health.includes("&& authReady"));
 
-  const dashboardSelection = await import("../src/lib/dashboard-event.ts");
-  const draft = { id: 2, status: "draft" };
-  const archived = { id: 1, status: "completed" };
-  const active = { id: 3, status: "active" };
-  check("dashboard memilih event aktif lebih dulu", dashboardSelection.selectDashboardEvent([draft, active, archived]) === active);
-  check("dashboard memilih draft saat tak ada event aktif", dashboardSelection.selectDashboardEvent([archived, draft]) === draft);
-  check("dashboard tidak memilih arsip jika hanya ada arsip", dashboardSelection.selectDashboardEvent([archived]) === undefined);
+  const dashboardWork = await import("../src/lib/dashboard-event.ts");
+  const dashboardSummary = dashboardWork.summarizeDashboardEventWork([
+    { status: "open", pending_count: 2, delivery_count: 3, received_count: 1 },
+    { status: "fulfilled", pending_count: 0, delivery_count: 2, received_count: 2 },
+    { status: "closed", pending_count: 0, delivery_count: 1, received_count: 3 },
+  ], 1);
+  check("dashboard menghitung status per item kegiatan", dashboardSummary.totalItems === 3 && dashboardSummary.fulfilledItems === 1);
+  check("dashboard memisahkan pengajuan, penyerahan, dan usulan", dashboardSummary.pendingSubmissions === 2 && dashboardSummary.pendingFulfillments === 2 && dashboardSummary.pendingProposals === 1);
+  check("dashboard tidak menghitung penerimaan berlebih sebagai antrean negatif", dashboardSummary.pendingFulfillments >= 0);
   const dashboardPage = fs.readFileSync("src/app/panitia/page.tsx", "utf8");
-  const quickActions = fs.readFileSync("src/components/dashboard-event-actions.tsx", "utf8");
-  check("dashboard membedakan persiapan draft", dashboardPage.includes('event?.status === "draft" ? "Persiapan Kegiatan"'));
-  check("draft tidak diberi link publik yang akan 404", quickActions.includes('event.status !== "draft" && ('));
+  const worklist = fs.readFileSync("src/components/dashboard-worklist.tsx", "utf8");
+  check("dashboard memakai ringkasan item massal untuk banyak kegiatan", dashboardPage.includes("getItemsWithStatusForEvents") && dashboardPage.includes("summarizeDashboardEventWork"));
+  check("dashboard menautkan tindakan dengan ID kegiatan", worklist.includes("/panitia/pengajuan?event=${event.id}") && worklist.includes("/panitia/barang?event=${event.id}") && worklist.includes("/panitia/usulan?event=${event.id}"));
+  check("dashboard mengutamakan antrean dan memisahkan draft", worklist.includes("Yang perlu ditindaklanjuti ditampilkan lebih dulu") && worklist.includes("Persiapan draft"));
+  check("dashboard tidak menampilkan konten publik/announcements di kartu", !dashboardPage.includes("getLatestAnnouncement") && !dashboardPage.includes("Informasi & Pengumuman"));
+  check("dashboard tidak mencampur kartu terbaru lintas kegiatan", !dashboardPage.includes("Pengajuan Terbaru") && !dashboardPage.includes("getSubmissions(undefined"));
+  const proposalPage = fs.readFileSync("src/app/panitia/usulan/page.tsx", "utf8");
+  check("usulan bisa difilter per kegiatan dari dashboard", proposalPage.includes("getProposals(selectedEvent?.id, filter)") && proposalPage.includes('params.set("event", String(selectedEvent.id))'));
+  const announcementNav = fs.readFileSync("src/components/admin-nav.tsx", "utf8");
+  const announcementPage = fs.readFileSync("src/app/panitia/informasi/page.tsx", "utf8");
+  check("fungsi mengelola pengumuman tetap tersedia terpisah dari dashboard", announcementNav.includes('href: "/panitia/informasi", label: "Kelola Pengumuman"') && announcementPage.includes("<InformationManager"));
 }
 
 console.log("== Guard: mutasi tanpa login ==");
@@ -1408,7 +1418,8 @@ console.log("== Footer ringkas: tagline, kredit, tagar + sponsor ==");
   check("footer beri ruang nav melayang", src.includes("pb-24"));
 
   check("PublicFooter memakai SiteFooter", rd("src/components/ui.tsx").includes("return <SiteFooter contact={contact} />;"));
-  check("footer panitia memakai SiteFooter", rd("src/app/panitia/layout.tsx").includes("<SiteFooter />"));
+  const adminLayout = rd("src/app/panitia/layout.tsx");
+  check("layout panitia tidak menampilkan footer publik", !adminLayout.includes("<SiteFooter") && !adminLayout.includes("<PublicFooter"));
   check("grafis daun mati dihapus", !fs.existsSync("src/components/footer-leaves.tsx"));
   check("gambar daun untuk notifikasi tetap ada", fs.existsSync("public/images/footer-leaves.webp"));
 
@@ -1785,7 +1796,7 @@ console.log("== Angka kebaikan publik (dulu hanya di dasbor panitia) ==");
   check("angka publik hanya jumlah, tanpa nama/WA", !rd("src/components/public-impact.tsx").includes("contact"));
   check("beranda menampilkan strip kebaikan", rd("src/app/page.tsx").includes("<PublicImpactStrip impact={impact}"));
   check("dasbor panitia tidak lagi mengulang angka komunitas", !rd("src/app/panitia/page.tsx").includes('label="Anggota"'));
-  check("dasbor fokus kerja: tile Menunggu", rd("src/app/panitia/page.tsx").includes('label="Menunggu"'));
+  check("dasbor fokus kerja: antrean pengajuan per kegiatan", rd("src/components/dashboard-worklist.tsx").includes('label="Pengajuan"') && rd("src/components/dashboard-worklist.tsx").includes("perlu ditinjau"));
 }
 
 console.log("== Antrean kerja panitia: badge = isi halaman tujuan ==");
@@ -2285,9 +2296,9 @@ console.log("== Audit lanjutan: stepper, terima manual, dan pengumuman ==");
   const A = await import("../src/lib/actions.ts");
   const Q = await import("../src/lib/queries.ts");
 
-  // Stepper: donatur manual (tanpa pengajuan) tetap dihitung sebagai kesediaan masuk.
+  // Ringkasan dashboard: catatan manual ikut antrean per kegiatan, tanpa stepper kegiatan pilihan.
   const dash = rd("src/app/panitia/page.tsx");
-  check("stepper menghitung catatan manual", dash.includes("eventSubs.length > 0 || fuls.length > 0"));
+  check("dashboard memakai ringkasan antrean per kegiatan", dash.includes("getItemsWithStatusForEvents") && dash.includes("summarizeDashboardEventWork"));
 
   // Terima/batal pada catatan manual: baca+tulis dalam transaksi & lapor bila 0 baris.
   const sm = rd("src/lib/submission-mutations.ts");
@@ -2300,6 +2311,8 @@ console.log("== Audit lanjutan: stepper, terima manual, dan pengumuman ==");
   await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Audit Manual", target_label: "5 Kg", unit: "Kg", category: "sembako" }));
   const item = (await Q.getItemsWithStatus(ev.id)).find((i) => i.name === "Uji Audit Manual");
   await A.addFulfillmentAction(null, fd({ item_id: item.id, person_name: "Manual Audit", qty: 5, qty_label: "5 Kg" }));
+  const dashboardItem = (await Q.getItemsWithStatusForEvents([ev.id])).find((row) => row.id === item.id);
+  check("dashboard massal menghitung catatan manual belum diterima", dashboardItem?.delivery_count === 1 && dashboardItem.received_count === 0);
   const f = (await Q.getFulfillments(item.id))[0];
   check("catatan manual belum diterima", f.received === 0);
   check("terima manual berhasil", (await A.toggleReceivedAction(f.id, true)).ok === true);

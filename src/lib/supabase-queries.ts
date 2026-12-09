@@ -136,6 +136,38 @@ export async function sbGetItemsWithStatus(
   return computeItemsWithStatus(items, fulfillments, submissions, options);
 }
 
+/** Ringkasan item untuk banyak kegiatan dalam satu rangkaian kueri massal. */
+export async function sbGetItemsWithStatusForEvents(eventIds: readonly number[]): Promise<ItemWithStatus[]> {
+  const ids = [...new Set(eventIds.filter((id) => Number.isInteger(id) && id > 0))];
+  if (ids.length === 0) return [];
+
+  const sb = getSupabase();
+  const { data: itemData, error: itemErr } = await sb
+    .from(TABLES.items)
+    .select("*")
+    .in("event_id", ids)
+    .order("event_id", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
+  throwIfError(itemErr, "getItemsWithStatusForEvents(items)");
+  const items = (itemData ?? []).map(mapItem);
+  if (items.length === 0) return [];
+
+  const itemIds = items.map((item) => item.id);
+  const [{ data: fulData, error: fulErr }, { data: subData, error: subErr }] = await Promise.all([
+    sb.from(TABLES.fulfillments).select("*").in("item_id", itemIds),
+    sb.from(TABLES.submissions).select("*").in("event_id", ids),
+  ]);
+  throwIfError(fulErr, "getItemsWithStatusForEvents(fulfillments)");
+  throwIfError(subErr, "getItemsWithStatusForEvents(submissions)");
+
+  return computeItemsWithStatus(
+    items,
+    (fulData ?? []).map(mapFulfillment),
+    (subData ?? []).map(mapSubmission),
+  );
+}
+
 /**
  * Angka kebaikan untuk publik. Kegiatan draft DIKECUALIKAN karena belum boleh
  * terlihat publik. Status item dihitung dengan computeItemsWithStatus yang sama

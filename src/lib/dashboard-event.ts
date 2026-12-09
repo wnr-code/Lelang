@@ -1,7 +1,29 @@
-import type { EventRow } from "./types";
+import type { ItemWithStatus } from "./types";
 
-/** Choose active work first, otherwise the draft being prepared; never an archive. */
-export function selectDashboardEvent(events: readonly EventRow[]): EventRow | undefined {
-  return events.find((event) => event.status === "active")
-    ?? events.find((event) => event.status === "draft");
+export interface DashboardEventWork {
+  totalItems: number;
+  fulfilledItems: number;
+  pendingSubmissions: number;
+  pendingFulfillments: number;
+  pendingProposals: number;
+}
+
+/**
+ * Ringkasan satu kegiatan untuk dasbor. Hitung hanya antrean yang perlu
+ * tindakan panitia; komitmen tidak pernah disamakan dengan barang diterima.
+ */
+export function summarizeDashboardEventWork(
+  items: readonly ItemWithStatus[],
+  pendingProposals = 0,
+): DashboardEventWork {
+  return {
+    totalItems: items.length,
+    fulfilledItems: items.filter((item) => item.status === "fulfilled").length,
+    pendingSubmissions: items.reduce((total, item) => total + item.pending_count, 0),
+    pendingFulfillments: items.reduce(
+      (total, item) => total + Math.max(0, item.delivery_count - item.received_count),
+      0,
+    ),
+    pendingProposals,
+  };
 }
