@@ -1,5 +1,6 @@
-import { ExternalLink, Wifi } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { FooterContact } from "@/components/footer-contact";
+import { OnlineVisitorCount } from "@/components/online-visitor-count";
 
 /** Sponsor resmi: aplikasi QuranKu di Google Play. */
 export const SPONSOR_NAME = "QuranKu — Al-Quran Digital";
@@ -43,14 +44,7 @@ export function SiteFooter({ contact = true }: { contact?: boolean } = {}) {
 
           <p className="mt-1.5 flex flex-wrap items-center justify-center gap-2 text-[11.5px] font-semibold">
             <span className="text-stone-400">Powered by Cigatas © {FOOTER_YEAR}</span>
-            <span
-              role="status"
-              aria-label="Status layanan: online"
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-700 ring-1 ring-emerald-600/15"
-            >
-              <Wifi className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              Online
-            </span>
+            <OnlineVisitorCount />
           </p>
 
           <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[11.5px] text-stone-400">

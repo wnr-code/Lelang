@@ -1426,6 +1426,69 @@ console.log("== Audit menyeluruh: parser, id hantu, FK, dan logika status ==");
   check("export summary satu sumber dengan publik", rd("src/lib/export.ts").includes("summarizeAuction(items)") && rd("src/lib/item-status.ts").includes("closed: items.filter"));
 }
 
+console.log("== Pengunjung online: hitung sesi aktif tanpa identitas pribadi ==");
+{
+  const fs = await import("node:fs");
+  const rd = (file) => fs.readFileSync(file, "utf8");
+  const { getDb } = await import("../src/lib/db.ts");
+  const { ONLINE_VISITOR_TTL_MS, recordOnlineVisitor } = await import("../src/lib/online-visitors.ts");
+  const db = getDb();
+  db.prepare("DELETE FROM online_visitors").run();
+  const base = new Date("2026-11-27T00:00:00.000Z");
+  const visitorA = "00000000-0000-4000-8000-000000000001";
+  const visitorB = "00000000-0000-4000-8000-000000000002";
+  const visitorC = "00000000-0000-4000-8000-000000000003";
+  check("TTL pengunjung online 90 detik", ONLINE_VISITOR_TTL_MS === 90_000);
+  check("pengunjung pertama dihitung", await recordOnlineVisitor(visitorA, base) === 1);
+  check("heartbeat sesi sama tidak menggandakan pengunjung", await recordOnlineVisitor(visitorA, new Date(base.getTime() + 20_000)) === 1);
+  check("sesi browser lain menambah hitungan", await recordOnlineVisitor(visitorB, new Date(base.getTime() + 30_000)) === 2);
+  check("sesi lebih lama terhapus dari hitungan setelah TTL", await recordOnlineVisitor(visitorC, new Date(base.getTime() + 121_000)) === 1);
+  let invalidIdRejected = false;
+  try { await recordOnlineVisitor("bukan-uuid", base); } catch { invalidIdRejected = true; }
+  check("ID sesi bukan UUID ditolak", invalidIdRejected);
+
+  const { POST } = await import("../src/app/api/presence/route.ts");
+  const { NextRequest } = await import("next/server");
+  db.prepare("DELETE FROM online_visitors").run();
+  const firstResponse = await POST(new NextRequest("https://lelang.test/api/presence", {
+    method: "POST",
+    headers: { origin: "https://lelang.test", "content-type": "application/json" },
+  }));
+  const firstBody = await firstResponse.json();
+  const visitorCookie = firstResponse.cookies.get("cigatas_live_visitor");
+  check("heartbeat API mengembalikan jumlah aktif", firstResponse.status === 200 && firstBody.count === 1);
+  check("ID pengunjung disimpan sebagai cookie HttpOnly sementara", !!visitorCookie && visitorCookie.httpOnly === true && visitorCookie.sameSite === "lax" && visitorCookie.maxAge === 180);
+
+  const secondResponse = await POST(new NextRequest("https://lelang.test/api/presence", {
+    method: "POST",
+    headers: {
+      origin: "https://lelang.test",
+      cookie: `cigatas_live_visitor=${visitorCookie.value}`,
+      "content-type": "application/json",
+    },
+  }));
+  const secondBody = await secondResponse.json();
+  check("browser yang sama pada heartbeat berikutnya tetap satu pengunjung", secondBody.count === 1);
+  const crossOrigin = await POST(new NextRequest("https://lelang.test/api/presence", {
+    method: "POST",
+    headers: { origin: "https://pihak-lain.test", "content-type": "application/json" },
+  }));
+  check("heartbeat lintas situs ditolak", crossOrigin.status === 403);
+
+  const footer = rd("src/components/site-footer.tsx");
+  const counter = rd("src/components/online-visitor-count.tsx");
+  const route = rd("src/app/api/presence/route.ts");
+  const sqlite = rd("src/lib/db.ts");
+  const supabase = rd("src/lib/supabase.ts");
+  const migration = rd("supabase/migrations/20261209063513_online_visitors_presence.sql");
+  check("footer menampilkan hitungan pengunjung aktif", footer.includes("<OnlineVisitorCount />") && counter.includes("pengunjung online"));
+  check("counter mengirim heartbeat berkala ke endpoint same-origin", counter.includes('fetch("/api/presence"') && counter.includes("HEARTBEAT_INTERVAL_MS = 30_000") && counter.includes('credentials: "same-origin"'));
+  check("endpoint hanya mengirim hitungan, cookie tidak memuat identitas pribadi", route.includes("cigatas_live_visitor") && route.includes("httpOnly: true") && !route.includes("cf-connecting-ip"));
+  check("sesi disimpan di SQLite dan Supabase", sqlite.includes("CREATE TABLE IF NOT EXISTS online_visitors") && supabase.includes('online_visitors: "online_visitors"'));
+  const migrationLower = migration.toLowerCase();
+  check("migrasi melindungi tabel dari akses anonim", migrationLower.includes("enable row level security") && migrationLower.includes("revoke all") && migrationLower.includes("to service_role"));
+}
+
 console.log("== Footer ringkas: tagline, kredit, tagar + sponsor ==");
 {
   const fs = await import("node:fs");
@@ -1435,7 +1498,7 @@ console.log("== Footer ringkas: tagline, kredit, tagar + sponsor ==");
   check("tagline Ulah Tinggal Angger", src.includes('FOOTER_TAGLINE = "Ulah Tinggal Angger"'));
   check("judul Lelang Kebaikan Bersama", src.includes('FOOTER_TITLE = "Lelang Kebaikan Bersama"'));
   check("kredit Powered by Cigatas", src.includes("Powered by Cigatas"));
-  check("indikator Online berikon Wi-Fi berada di samping kredit", src.includes("Wifi") && src.includes('aria-label="Status layanan: online"') && src.includes("              Online"));
+  check("hitungan pengunjung online berada di samping kredit", src.includes("<OnlineVisitorCount />") && src.indexOf("Powered by Cigatas") < src.indexOf("<OnlineVisitorCount />"));
   check("tahun 2026", src.includes("FOOTER_YEAR = 2026"));
   check("tagar #TongEureunNgaji", src.includes('FOOTER_HASHTAG = "#TongEureunNgaji"') && src.includes("{FOOTER_HASHTAG}"));
   check("label lama Sponsored by sudah diganti", !src.includes("Sponsored by"));

@@ -251,6 +251,14 @@ create table if not exists public.rate_limits (
   window_start timestamptz not null,
   count integer not null default 0
 );
+create table if not exists public.online_visitors (
+  visitor_id uuid primary key,
+  last_seen timestamptz not null default now()
+);
+create index if not exists idx_online_visitors_last_seen on public.online_visitors (last_seen);
+alter table public.online_visitors enable row level security;
+revoke all on public.online_visitors from public, anon, authenticated;
+grant select, insert, update, delete on public.online_visitors to service_role;
 create or replace function public.consume_rate_limit(
   p_key text,
   p_limit integer,
