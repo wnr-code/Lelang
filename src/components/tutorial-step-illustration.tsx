@@ -23,16 +23,21 @@ export function TutorialStepIllustration({
   const [isZoomed, setIsZoomed] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const returnFocusRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
   const id = useId();
 
   useEffect(() => {
     if (!isOpen) {
-      returnFocusRef.current?.focus();
+      // Do not focus the trigger on initial mount; eight instances would scroll the page to the last one.
+      if (wasOpenRef.current) returnFocusRef.current?.focus();
+      wasOpenRef.current = false;
       returnFocusRef.current = null;
       return;
     }
 
+    wasOpenRef.current = true;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const focusFrame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
@@ -70,6 +75,7 @@ export function TutorialStepIllustration({
   }, [isOpen]);
 
   function openImage() {
+    returnFocusRef.current = triggerRef.current;
     setIsZoomed(false);
     setIsOpen(true);
   }
@@ -82,7 +88,7 @@ export function TutorialStepIllustration({
   return (
     <>
       <button
-        ref={returnFocusRef}
+        ref={triggerRef}
         type="button"
         onClick={openImage}
         aria-haspopup="dialog"
