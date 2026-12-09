@@ -176,7 +176,7 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
           className="aspect-video w-full scroll-mt-24 bg-stone-950"
           aria-label="Video tutorial Lelang Kebaikan Cigatas berdurasi sekitar delapan menit dengan 16 ilustrasi vektor animasi dan narasi Bahasa Indonesia"
         >
-          <source src="/videos/panduan-lelang-kebaikan.mp4" type="video/mp4" />
+          <source src="/api/videos/panduan-lelang-kebaikan.mp4" type="video/mp4" />
           Browser ini belum mendukung pemutar video. Coba buka halaman ini di browser lain.
         </video>
       </div>
