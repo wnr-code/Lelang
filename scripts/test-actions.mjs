@@ -4185,7 +4185,7 @@ console.log("== Tutorial publik anggota ==");
   check("bagian Audio saja dan transkrip narasi dihilangkan dari halaman", !tutorial.includes("Narasi suara Bahasa Indonesia") && !tutorial.includes("Audio saja") && !tutorial.includes("Baca transkrip narasi lengkap") && !tutorial.includes('href="/audio/tutorial-pengguna-id.mp3"'));
   const narration = videoContent.scenes.map((scene) => scene.narration).join(" ");
   check("naskah mengarahkan rekening dan kontak ke halaman resmi, bukan mengunci nomor", !/(?:\+62|0\d{9,}|\b\d{10,}\b)/.test(narration) && narration.includes("periksa halaman resmi"));
-  check("aset video panjang dan suara tersedia", fs.statSync("public/videos/panduan-lelang-kebaikan.mp4").size > 1_000_000 && fs.statSync("public/audio/tutorial-pengguna-id.mp3").size > 500_000);
+  check("video asli delapan menit memakai nama kanonis dan audio tersedia", fs.statSync("public/videos/panduan-lelang-kebaikan.mp4").size > 8_000_000 && !fs.existsSync("public/videos/panduan-lelang-kebaikan (2).mp4") && fs.statSync("public/audio/tutorial-pengguna-id.mp3").size > 500_000);
   const slideFiles = ["step-01-beranda.webp", "step-02-menu-lelang.webp", "step-03-kegiatan.webp", "step-04-kebutuhan.webp", "step-05-formulir.webp", "step-06-kode-lacak.webp", "step-07-pantau.webp", "step-08-fitur-lain.webp"];
   check("ilustrasi delapan langkah tersedia", slideFiles.every((file) => fs.existsSync(`public/images/tutorial/${file}`)));
   const slideGenerator = rd("scripts/generate-tutorial-slides.mjs");
