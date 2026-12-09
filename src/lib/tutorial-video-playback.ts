@@ -4,7 +4,14 @@ export function playTutorialVideoAt(
   video: HTMLVideoElement,
   startSeconds: number,
   isCurrentRequest: () => boolean,
+  onPlaybackError?: (error: unknown) => void,
 ): void {
+  const requestPlayback = () => {
+    void video.play().catch((error: unknown) => {
+      if (isCurrentRequest()) onPlaybackError?.(error);
+    });
+  };
+
   const seekAndPlay = (keepPendingPlayback = false) => {
     if (!isCurrentRequest() || video.readyState < HAVE_METADATA) return;
 
@@ -21,7 +28,7 @@ export function playTutorialVideoAt(
       video.currentTime = targetSeconds;
     }
     if (!keepPendingPlayback || video.paused) {
-      void video.play().catch(() => {});
+      requestPlayback();
     }
   };
 
@@ -30,6 +37,6 @@ export function playTutorialVideoAt(
   } else {
     video.addEventListener("loadedmetadata", () => seekAndPlay(true), { once: true });
     // Start in the click handler so browsers that require a user gesture can load the video.
-    void video.play().catch(() => {});
+    requestPlayback();
   }
 }
