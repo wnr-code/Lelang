@@ -49,7 +49,7 @@ export function PanitiaLoginForm() {
             {pending ? "Memeriksa..." : "Masuk"}
           </button>
           <p className="text-center text-[12px] leading-relaxed text-stone-400">
-            Hanya panitia yang memiliki kata sandi. Anggota tidak perlu login untuk membantu.
+            Login dengan kata sandi hanya untuk panitia. Anggota tidak perlu akun atau login; formulir bantuan meminta nama panggilan dan nomor WhatsApp.
           </p>
         </form>
 

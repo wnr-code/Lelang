@@ -259,6 +259,9 @@ export async function sbToggleItemOpen(id: number, isOpen: boolean): Promise<Res
 
 export async function sbDeleteItem(id: number): Promise<Res> {
   const { error } = await getSupabase().from(TABLES.items).delete().eq("id", id);
+  if (error && error.message.includes("Infaq Dana")) {
+    return fail("Masih ada catatan penyerahan tertaut ke Infaq Dana. Lepas tautan dengan alasan dari panel Barang sebelum menghapus kebutuhan.");
+  }
   throwIfError(error, "deleteItem");
   return ok("Item dihapus.");
 }
@@ -293,25 +296,28 @@ export async function sbAddFulfillment(p: {
   return ok("Data barang ditambahkan.");
 }
 
-/** Lepas metadata alokasi dari penerimaan barang; nominal tidak ikut berpindah. */
-export async function sbUnlinkCashAllocation(fulfillmentId: number): Promise<Res> {
-  const { data, error } = await getSupabase()
-    .from(TABLES.fulfillments)
-    .update({ cash_allocation_id: null })
-    .eq("id", fulfillmentId)
-    .not("cash_allocation_id", "is", null)
-    .select("id");
+/** Lepas tautan beserta alasan audit secara atomik; nominal uang tidak berpindah. */
+export async function sbUnlinkCashAllocation(fulfillmentId: number, reason: string): Promise<Res> {
+  const { data, error } = await getSupabase().rpc("panitia_unlink_cash_allocation", {
+    p_fulfillment_id: fulfillmentId,
+    p_reason: reason,
+  });
   throwIfError(error, "unlinkCashAllocation");
-  if (!data || data.length === 0) {
-    return fail("Tautan alokasi sudah dilepas atau catatan penerimaan tidak ditemukan.");
-  }
-  return ok("Tautan alokasi dilepas.");
+  const r = data as { ok?: boolean; error?: string; message?: string; allocation_id?: number } | null;
+  if (!r?.ok) return fail(r?.error || "Gagal melepas tautan alokasi.");
+  return ok(r.message || "Tautan alokasi dilepas.", { id: Number(r.allocation_id) || undefined });
 }
 export async function sbSetFulfillmentQty(id: number, qty: number): Promise<Res> {
   const sb = getSupabase();
-  const { data, error } = await sb.from(TABLES.fulfillments).update({ qty }).eq("id", id).select("id");
+  const { data, error } = await sb.from(TABLES.fulfillments)
+    .update({ qty })
+    .eq("id", id)
+    .eq("received", true)
+    .select("id");
   throwIfError(error, "setFulfillmentQty");
-  if (!data || data.length === 0) return fail("Catatan pemenuhan tidak ditemukan (mungkin dihapus panitia lain).");
+  if (!data || data.length === 0) {
+    return fail("Jumlah nyata hanya dapat dicatat setelah penyerahan ditandai diterima fisik; catatan mungkin sudah dihapus.");
+  }
   return ok("Jumlah dicatat. Progres diperbarui.");
 }
 

@@ -10,7 +10,7 @@
 //  - Jumlah: SEBELUM diterima hanya ada satu angka (kesediaan), jadi ikut disinkronkan.
 //    SESUDAH diterima, fulfillments.qty adalah jumlah terverifikasi panitia dan
 //    TIDAK boleh ditimpa oleh perubahan janji awal.
-import { parseTargetQty } from "./qty";
+import { parseTargetQty, guessUnit } from "./qty";
 import { fmtQty } from "./item-status";
 import { ANONYMOUS_PUBLIC_NAME } from "./public-name";
 
@@ -64,10 +64,15 @@ function parseQtyPair(
   let qty: number | null = null;
   if (raw) {
     qty = parseTargetQty(raw);
-    if (qty == null || qty < 0) return { ok: false, error: "Jumlah tidak valid. Contoh: 10 atau 1.000." };
+    if (qty == null || qty <= 0) {
+      return { ok: false, error: "Jumlah harus lebih dari 0. Jika belum bisa dihitung, kosongkan angka dan isi keterangannya." };
+    }
   }
   const label = clean(labelRaw, MAX_LABEL);
-  if ((qty == null || qty <= 0) && !label) {
+  if (qty == null && label && parseTargetQty(label) === 0) {
+    return { ok: false, error: "Keterangan jumlah tidak boleh menyatakan 0. Isi bantuan yang benar-benar diserahkan." };
+  }
+  if (qty == null && !label) {
     return { ok: false, error: "Isi jumlah lebih dari 0, atau tulis keterangan jumlah (mis. Team Randegan)." };
   }
   // Label dikosongkan -> bangun dari jumlah tercatat supaya kartu tidak kosong.
@@ -241,4 +246,28 @@ export function publicNameAfterEdit(
   const current = String(currentPublicName ?? "").trim();
   if (!showPublic || current === ANONYMOUS_PUBLIC_NAME) return String(currentPublicName ?? "");
   return String(nextPrivateName ?? "").trim();
+}
+
+/**
+ * Saat penyerahan dipindah ke kebutuhan dengan satuan lain, perbarui hanya
+ * label angka otomatis (mis. "5 Kg"). Label deskriptif buatan panitia tidak
+ * diubah diam-diam.
+ */
+export function rebaseGeneratedQtyLabel(
+  label: string,
+  qty: number | null,
+  fromUnit: string,
+  toUnit: string
+): string {
+  const current = String(label ?? "").trim();
+  const from = String(fromUnit ?? "").trim();
+  const to = String(toUnit ?? "").trim();
+  if (qty == null || from.toLowerCase() === to.toLowerCase()) return current;
+  const number = fmtQty(qty);
+  const labelQty = parseTargetQty(current);
+  const labelUnit = guessUnit(current).toLowerCase();
+  const generatedNumber = labelQty === qty && !labelUnit;
+  const generatedWithUnit = Boolean(from) && labelQty === qty && labelUnit === from.toLowerCase();
+  if (!generatedNumber && !generatedWithUnit) return current;
+  return `${number}${to ? ` ${to}` : ""}`.trim();
 }

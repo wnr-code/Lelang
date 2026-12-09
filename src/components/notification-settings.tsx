@@ -114,7 +114,7 @@ export function NotificationSettings() {
     <SettingsDisclosure
       icon={Bell}
       title="Notifikasi"
-      description="Aktifkan Web Push untuk browser web atau PWA di perangkat ini."
+      description="Aktifkan Web Push di browser atau PWA sesuai dukungan perangkat ini."
     >
       <div>
         <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">Meliputi</p>
@@ -136,7 +136,7 @@ export function NotificationSettings() {
           </span>
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
-          Pengingat acara dikirim {REMINDER_HOURS} jam sebelum mulai. Tidak perlu memasang aplikasi tambahan.
+          Pengingat acara dijadwalkan {REMINDER_HOURS} jam sebelum mulai. Notifikasi memerlukan izin dan dukungan browser/perangkat.
         </p>
 
         <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-white px-3.5 py-3.5">
@@ -171,7 +171,7 @@ export function NotificationSettings() {
           <div>
             <p id="cigatas-audio-title" className="text-[12px] font-extrabold text-ink">Identitas Audio Cigatas</p>
             <p className="mt-1 text-[10px] leading-relaxed text-stone-500">
-              Web Push memakai service worker yang sama di tab browser dan PWA terpasang; aplikasi tambahan tidak diperlukan pada browser yang mendukungnya. Notifikasi tetap dapat masuk saat halaman tertutup jika izin, koneksi, dan sistem perangkat mengizinkan. Bunyi push mengikuti kanal browser/perangkat; chime dan voice khusus diputar saat aplikasi terbuka. Jam tenang lokal 22.00–06.00 aktif sebagai bawaan; hanya push yang ditandai mendesak oleh server melewatinya.
+              Web Push dapat digunakan di browser web atau PWA sesuai dukungan perangkat dan browser. Langkah aktivasi, termasuk apakah PWA perlu dipasang, berbeda menurut platform. Notifikasi tetap dapat masuk saat halaman tertutup jika izin, koneksi, dan sistem perangkat mengizinkan. Bunyi push mengikuti kanal browser/perangkat; chime dan voice khusus diputar saat aplikasi terbuka. Jam tenang lokal 22.00–06.00 aktif sebagai bawaan; hanya push yang ditandai mendesak oleh server melewatinya.
             </p>
           </div>
 

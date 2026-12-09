@@ -318,6 +318,14 @@ function createIntegrityTriggers(db: DatabaseSync) {
         AND a.status = 'spent'
     ) THEN RAISE(ABORT, 'Alokasi harus sudah digunakan dan berasal dari kegiatan yang sama.') END;
   END;
+  -- Jangan biarkan DELETE langsung atau cascade item menghapus bukti penerimaan
+  -- dan membuka status alokasi tanpa alasan; gunakan aksi unlink terlebih dahulu.
+  CREATE TRIGGER IF NOT EXISTS trg_fulfillments_linked_no_delete
+  BEFORE DELETE ON fulfillments
+  FOR EACH ROW WHEN OLD.cash_allocation_id IS NOT NULL
+  BEGIN
+    SELECT RAISE(ABORT, 'Penerimaan barang tertaut ke Infaq Dana; lepas tautan dengan alasan sebelum menghapus catatan atau kebutuhan.');
+  END;
   -- Cakupan uang tidak boleh dipindah manual. Koreksi lewat catatan baru
   -- ber-alasan; infaq umum ke acara wajib memakai realokasi resmi.
   CREATE TRIGGER IF NOT EXISTS trg_cash_donations_event_lock

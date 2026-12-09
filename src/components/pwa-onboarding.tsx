@@ -186,15 +186,15 @@ export function PwaOnboarding() {
             </p>
             <ul className="mt-4 space-y-2">
               <Point icon={<HandHeart className="h-4 w-4" />} text="Terbuka untuk umum — siapa pun dapat ikut berbagi." />
-              <Point icon={<Sparkles className="h-4 w-4" />} text="Progres setiap kebutuhan terlihat jelas dan diperbarui langsung." />
-              <Point icon={<BellRing className="h-4 w-4" />} text="Kabar kebaikan sampai ke perangkat Anda, kapan pun." />
+              <Point icon={<Sparkles className="h-4 w-4" />} text="Status dan progres mengikuti bantuan yang sudah diterima dan dicatat." />
+              <Point icon={<BellRing className="h-4 w-4" />} text="Dengan izin aktif, notifikasi dapat muncul jika didukung browser, koneksi, dan setelan perangkat." />
               <Point icon={<HandHeart className="h-4 w-4" />} text="Boleh tampil sebagai Hamba Allah atau tanpa nama. Kebaikan bukan lomba." />
             </ul>
             <button onClick={() => setStep(1)} className="btn-primary mt-5 w-full justify-center py-3.5 text-[15px]">
               Lihat Cara Ikut Lelang <ChevronRight className="h-4 w-4" />
             </button>
             <p className="mt-2.5 text-center text-[11.5px] font-semibold text-stone-400">
-              Gratis · Tanpa akun · Cukup nama panggilan
+              Gratis · Tanpa akun · Pengajuan bantuan meminta nama & WhatsApp
             </p>
           </div>
         )}
@@ -217,7 +217,7 @@ export function PwaOnboarding() {
                 no={2}
                 icon={<HandHeart className="h-4 w-4" />}
                 title="Tekan “Ikut Lelang”"
-                desc="Isi nama panggilan dan jumlah barang atau waktu tenaga. Tidak ada pembayaran uang pada lelang ini. Simpan kode lacak yang muncul."
+                desc="Isi nama panggilan dan nomor WhatsApp, lalu jumlah barang atau waktu tenaga. Nomor WhatsApp wajib untuk tindak lanjut pengajuan. Tidak ada pembayaran uang pada lelang kebutuhan ini. Simpan kode lacak yang muncul."
               />
               <Step
                 no={3}
@@ -348,7 +348,7 @@ export function PwaOnboarding() {
             </div>
             <h2 className="mt-3 text-[21px] font-extrabold leading-tight text-ink">Anda Siap Berbagi Kebaikan</h2>
             <p className="mt-2 text-[13.5px] leading-relaxed text-stone-600">
-              Notifikasi telah aktif. Kabar lelang, informasi baru, pengingat acara, dan ucapan Infaq Dana yang ditampilkan publik akan sampai ke layar Anda.
+              Notifikasi aktif di perangkat ini. Kabar lelang, informasi baru, pengingat acara, dan ucapan Infaq Dana yang ditampilkan publik dapat dikirim melalui Web Push. Penerimaan bergantung pada dukungan browser, koneksi, izin, dan setelan perangkat.
               Mari mulai dari satu kebaikan kecil hari ini.
             </p>
             <div className="mt-4">
@@ -425,10 +425,10 @@ function InstallNudge({ onInstall, busy }: { onInstall: () => void; busy: boolea
           <p className="text-[13px] font-extrabold leading-tight">Pasang Lelang Kebaikan</p>
           <p className="text-[11.5px] font-semibold leading-tight text-emerald-100/85">
             {ios
-              ? "Ketuk Bagikan → Tambahkan ke Layar Utama."
+              ? "Jika ingin memasang: Bagikan → Tambahkan ke Layar Utama."
               : android
-                ? "Ikut lelang lebih cepat & terima kabar kebaikan."
-                : "Akses cepat dan kabar kebaikan langsung ke layar Anda."}
+                ? "Buka lelang lebih cepat dari layar utama (opsional)."
+                : "Akses situs dari layar utama (opsional)."}
           </p>
         </div>
         {!ios && (

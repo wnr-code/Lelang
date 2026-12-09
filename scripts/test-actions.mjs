@@ -937,6 +937,10 @@ console.log("== Barang & Patungan: validasi koordinator dan jumlah ==");
   }
   const rr4 = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Nol Uji", qty: 0 }));
   check("jumlah 0 tanpa label ditolak", rr4.ok === false);
+  const rr4b = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Nol Berlabel Uji", qty: 0, qty_label: "2 karung" }));
+  check("jumlah 0 dengan label ditolak agar tidak tampak seperti penyerahan tanpa angka", rr4b.ok === false);
+  const rr4c = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Label Nol Uji", qty_label: "0 Kg" }));
+  check("label tanpa angka yang menyatakan nol ditolak", rr4c.ok === false);
   const rr5 = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Label Uji", qty_label: "2 karung" }));
   check("label tanpa angka diterima", rr5.ok === true);
   const rr6 = await A.addFulfillmentAction(null, fd({ item_id: itA.id, person_name: "Ribuan Uji", qty: "1.000" }));
@@ -1715,7 +1719,8 @@ console.log("== Sinkron progres: diterima fisik tanpa angka tetap terhitung ==")
   // Alat panitia untuk mencatat jumlah nyata.
   const act = rd("src/lib/actions.ts");
   check("aksi catat jumlah nyata ada", act.includes("export async function setFulfillmentQtyAction"));
-  check("aksi catat jumlah memvalidasi id & angka", act.includes("if (!validId(id))") && act.includes("qty == null || qty <= 0"));
+  check("aksi catat jumlah memvalidasi id, angka, dan status diterima", act.includes("if (!validId(id))") && act.includes("qty == null || qty <= 0") && act.includes("if (!row.received)"));
+  check("Supabase hanya mengubah jumlah setelah diterima fisik", rd("src/lib/supabase-actions.ts").includes('.eq("received", true)'));
   check("padanan Supabase ada", rd("src/lib/supabase-actions.ts").includes("export async function sbSetFulfillmentQty"));
   const goods = rd("src/components/panitia-goods.tsx");
   check("UI panitia: peringatan diterima tanpa angka", goods.includes("sudah diterima tapi jumlahnya belum dicatat"));
@@ -1939,6 +1944,7 @@ console.log("== Catatan item tersimpan & terbaca kembali (SQLite) ==");
 
   await A.deleteItemAction(uji.id);
   check("item uji dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.id === uji.id));
+  check("pengajuan anak ikut terhapus sesuai peringatan cascade", !(await Q.getSubmissionByCode(sub.code)));
 }
 
 console.log("== Jumlah tercatat mengalahkan label janji yang berbeda ==");
@@ -2000,6 +2006,15 @@ console.log("== Resi: jumlah diterima vs janji awal (SQLite) ==");
   const A = await import("../src/lib/actions.ts");
   const Q = await import("../src/lib/queries.ts");
   const ev = (await Q.getActiveEvents())[0];
+  await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Jumlah Belum Diterima", target_label: "5 Pcs", unit: "Pcs", category: "barang" }));
+  const belumItem = (await Q.getItemsWithStatus(ev.id)).find((i) => i.name === "Uji Jumlah Belum Diterima");
+  await A.addFulfillmentAction(null, fd({ item_id: belumItem.id, person_name: "Belum Diterima", qty_label: "Secukupnya" }));
+  const belum = (await Q.getFulfillments(belumItem.id))[0];
+  const belumBefore = await A.setFulfillmentQtyAction(belum.id, "3");
+  check("jumlah nyata ditolak sebelum penerimaan fisik", belumBefore.ok === false);
+  check("jumlah catatan belum diterima tidak berubah", (await Q.getFulfillments(belumItem.id))[0].qty == null);
+  await A.deleteItemAction(belumItem.id);
+
   await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Baner", target_label: "1 Baner", unit: "Baner", category: "barang" }));
   const item = (await Q.getItemsWithStatus(ev.id)).find((i) => i.name === "Uji Baner");
   // Anggota menjanjikan "2" lewat label teks.
@@ -2039,6 +2054,11 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   const ribuan = DE.parseFulfillmentEdit({ person_name: "Aep", qty: "1.000", qty_label: "" }, { unit: "Pcs", currentItemId: 1, hasSubmission: false });
   check("ribuan Indonesia terbaca 1000", ribuan.value.patch.qty === 1000);
   check("jumlah negatif ditolak", DE.parseFulfillmentEdit({ person_name: "Aep", qty: "-3" }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).ok === false);
+  check("jumlah nol berlabel ditolak", DE.parseFulfillmentEdit({ person_name: "Aep", qty: "0", qty_label: "2 karung" }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).ok === false);
+  check("label-only yang menyatakan nol ditolak", DE.parseFulfillmentEdit({ person_name: "Aep", qty: "", qty_label: "0 Kg" }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).ok === false);
+  check("label angka otomatis mengikuti satuan tujuan", DE.rebaseGeneratedQtyLabel("5 Kg", 5, "Kg", "Dus") === "5 Dus");
+  check("format ribuan otomatis juga mengikuti satuan tujuan", DE.rebaseGeneratedQtyLabel("1.000 Kg", 1000, "Kg", "Dus") === "1000 Dus");
+  check("label deskriptif dipertahankan saat pindah", DE.rebaseGeneratedQtyLabel("2 karung", 5, "Kg", "Dus") === "2 karung");
 
   // Kontak hanya wajib bila catatan terhubung ke pengajuan.
   check("catatan manual tidak minta kontak", DE.parseFulfillmentEdit({ person_name: "Rendi", qty: 100, qty_label: "K" }, { unit: "Kg", currentItemId: 1, hasSubmission: false }).value.contact === null);
@@ -2082,6 +2102,10 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   check("migrasi memulihkan nama publik bernama yang tertinggal", publicNameMigration.includes("set public_name = nickname") && publicNameMigration.includes("set public_name = person_name"));
   check("migrasi mempertahankan Hamba Allah", publicNameMigration.includes("btrim(s.public_name) <> 'Hamba Allah'"));
   check("RPC Supabase ikut menyimpan nama publik", publicNameMigration.includes("public_name = coalesce(v_public_name, '')"));
+  const allocationGuard = rd("supabase/migrations/20261209002737_guard_cash_linked_fulfillment_delete.sql");
+  check("migrasi Supabase melarang hapus bukti penerimaan tertaut", allocationGuard.includes("before delete on public.fulfillments") && allocationGuard.includes("old.cash_allocation_id is not null"));
+  check("RPC unlink Supabase mencatat alasan dalam transaksi yang sama", allocationGuard.includes("panitia_unlink_cash_allocation") && allocationGuard.includes("status_logs") && allocationGuard.includes("v_reason"));
+  check("RPC hapus fulfillment menolak tautan dana", allocationGuard.includes("if f.cash_allocation_id is not null") && allocationGuard.includes("Lepas tautan dengan alasan"));
   const gx = rd("src/components/panitia-goods.tsx");
   check("panel Barang punya tombol edit donatur", gx.includes("<EditTrigger onClick={() => setEditFor(f)} />"));
   check("form edit di-remount per donatur", gx.includes("key={editFor.id}"));
@@ -2092,6 +2116,11 @@ console.log("== Edit data donatur: validasi & wording (murni) ==");
   check("form edit menjelaskan beda kesediaan dan penerimaan", donorEdit.includes("Jumlah diterima") && donorEdit.includes("Jumlah kesediaan") && donorEdit.includes("Jumlah janji awal"));
   check("form edit menunjukkan izin nama publik yang dipertahankan", donorEdit.includes("PublicVisibilitySummary") && donorEdit.includes("Nama pada catatan publik"));
   check("form edit menunjukkan sumber alokasi tanpa mengubah buku uang", donorEdit.includes("Barang dari Infaq Dana?") && donorEdit.includes("buku uang"));
+  check("form edit menampilkan satuan tujuan saat donatur dipindah", donorEdit.includes("selectedItem.unit") && donorEdit.includes("angka tidak dikonversi otomatis"));
+  check("form edit hanya menawarkan kebutuhan sejenis", gx.includes("rows.filter((r) => r.item.kind === item.kind)"));
+  check("UI mengarahkan unlink sebelum menghapus catatan tertaut", gx.includes("Lepas tautan dengan alasan terlebih dahulu"));
+  const itemForm = rd("src/components/panitia-items.tsx");
+  check("UI mengunci perpindahan barang/tenaga setelah ada data", itemForm.includes("disabled={kindLocked && (c === \"tenaga\") !== currentKindIsTenaga}") && itemForm.includes("kategori lain pada jenis yang sama tetap bisa dipilih"));
   const sx = rd("src/components/panitia-submissions.tsx");
   check("kartu pengajuan punya edit atas nama donatur", sx.includes('label="Edit atas nama donatur"'));
 }
@@ -2104,12 +2133,21 @@ console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
   const ev = (await Q.getActiveEvents())[0];
   await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Edit Beras", target_label: "40 Kg", unit: "Kg", category: "sembako" }));
   await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Edit Gula", target_label: "10 Kg", unit: "Kg", category: "sembako" }));
+  await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Edit Satuan Beda", target_label: "10 Dus", unit: "Dus", category: "barang" }));
+  await A.addItemAction(null, fd({ event_id: ev.id, name: "Uji Edit Tenaga", target_label: "2 Orang", unit: "Orang", category: "tenaga" }));
   const items = await Q.getItemsWithStatus(ev.id);
   const beras = items.find((i) => i.name === "Uji Edit Beras");
   const gula = items.find((i) => i.name === "Uji Edit Gula");
+  const bedaSatuan = items.find((i) => i.name === "Uji Edit Satuan Beda");
+  const tenagaTujuan = items.find((i) => i.name === "Uji Edit Tenaga");
 
   const sub = await A.submitHelpAction(null, fd({ item_id: beras.id, nickname: "Nama Salah", qty: 20, unit: "Kg", contact: "081234567890" }));
   check("pengajuan uji terkirim", sub.ok === true);
+  const kindChange = await A.updateItemAction(null, fd({ id: beras.id, name: beras.name, target_label: beras.target_label, unit: beras.unit, category: "tenaga" }));
+  check("jenis barang tidak bisa diubah setelah ada pengajuan", kindChange.ok === false && /Jenis kebutuhan tidak bisa diubah/.test(kindChange.error));
+  check("jenis item tetap barang setelah perubahan ditolak", (await Q.getItemsWithStatus(ev.id)).find((i) => i.id === beras.id).kind === "barang");
+  const categoryChange = await A.updateItemAction(null, fd({ id: beras.id, name: beras.name, target_label: beras.target_label, unit: beras.unit, category: "barang" }));
+  check("kategori dapat diubah selama jenis barang/tenaga tetap sama", categoryChange.ok === true && (await Q.getItemsWithStatus(ev.id)).find((i) => i.id === beras.id).kind === "barang");
   // Data barang seharusnya tidak menampilkan kolom waktu tersedia, tetapi nilai
   // lama tetap dipertahankan jika ada.
   getDb().prepare("UPDATE submissions SET availability=? WHERE id=?").run("Data lama", sub.id);
@@ -2194,12 +2232,21 @@ console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
   check("progres item asal kembali nol", rows.find((i) => i.id === beras.id).received_qty === 0);
   check("progres item tujuan bertambah", rows.find((i) => i.id === gula.id).received_qty === 12);
 
+  // Pindah ke unit berbeda menjaga keterangan otomatis tetap sesuai item tujuan.
+  e = await A.updateFulfillmentAction(null, fd({ id: pindah.id, person_name: "Nama Resi", qty: 12, qty_label: "12 Kg", note: "", contact: "081211112222", item_id: bedaSatuan.id }));
+  check("pindah ke kebutuhan dengan satuan berbeda berhasil", e.ok === true);
+  check("label angka mengikuti satuan tujuan tanpa konversi angka", (await Q.getFulfillments(bedaSatuan.id))[0].qty_label === "12 Dus");
+  check("satuan pengajuan ikut satuan tujuan baru", (await Q.getSubmissionByCode(sub.code)).unit === "Dus");
+
   // Pindah lintas kegiatan ditolak.
   const ev2 = (await Q.getAllEvents()).find((x) => x.id !== ev.id);
   const other = (await Q.getItemsWithStatus(ev2.id))[0];
-  e = await A.updateFulfillmentAction(null, fd({ id: pindah.id, person_name: "Nama Resi", qty: 12, qty_label: "12 Kg", note: "", contact: "081211112222", item_id: other.id }));
+  e = await A.updateFulfillmentAction(null, fd({ id: pindah.id, person_name: "Nama Resi", qty: 12, qty_label: "12 Dus", note: "", contact: "081211112222", item_id: other.id }));
   check("pindah lintas kegiatan ditolak", e.ok === false);
-  check("catatan tetap di item semula", (await Q.getFulfillments(gula.id)).length === 1);
+  check("catatan tetap di item semula", (await Q.getFulfillments(bedaSatuan.id)).length === 1);
+  e = await A.updateFulfillmentAction(null, fd({ id: pindah.id, person_name: "Nama Resi", qty: 12, qty_label: "12 Dus", note: "", contact: "081211112222", item_id: tenagaTujuan.id }));
+  check("pindah antarjenis barang ke tenaga ditolak", e.ok === false);
+  check("catatan tetap pada jenis kebutuhan semula", (await Q.getFulfillments(bedaSatuan.id)).length === 1);
 
   // Validasi id & guard.
   check("id tidak valid ditolak", (await A.updateFulfillmentAction(null, fd({ id: 0, person_name: "X", qty: 1 }))).ok === false);
@@ -2226,6 +2273,8 @@ console.log("== Edit donatur: sinkron dua tabel & jejak audit (SQLite) ==");
 
   await A.deleteItemAction(beras.id);
   await A.deleteItemAction(gula.id);
+  await A.deleteItemAction(bedaSatuan.id);
+  await A.deleteItemAction(tenagaTujuan.id);
   check("item uji edit dibersihkan", !(await Q.getItemsWithStatus(ev.id)).some((i) => i.name.startsWith("Uji Edit")));
 }
 
@@ -3134,10 +3183,18 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   // Bahasa untuk umum: tidak ada istilah internal (panitia/admin/dispatcher).
   check("onboarding bebas istilah internal", !/panitia|admin|dispatcher|subscriber/i.test(onb));
   check("onboarding menyapa pengguna umum", onb.includes("Selamat Datang") && onb.includes("Lelang Kebaikan Cigatas") && onb.includes("Satu Kepedulian, Banyak Kebaikan"));
+  const aboutCopy = rd("src/app/tentang/page.tsx");
+  const tutorialCopy = rd("src/app/tutorial/page.tsx");
+  const pushPanelCopy = rd("src/components/panitia-push-panel.tsx");
+  check("Tentang menjelaskan akses tautan dan PWA opsional", aboutCopy.includes("Situs dapat digunakan langsung") && aboutCopy.includes("pemasangan sebagai PWA ke layar utama tersedia sebagai pilihan"));
+  check("Tutorial menjelaskan akses browser dan pemasangan PWA opsional", tutorialCopy.includes("Situs dapat digunakan langsung") && tutorialCopy.includes("memasangnya ke layar utama sebagai PWA") && tutorialCopy.includes("Pemasangan opsional"));
+  check("informasi akun membedakan akun dari data formulir bantuan", aboutCopy.includes("tanpa akun atau login") && aboutCopy.includes("formulir meminta nama panggilan dan nomor WhatsApp") && tutorialCopy.includes("Formulir pengajuan bantuan meminta nama panggilan dan nomor WhatsApp"));
+  check("salinan onboarding tidak menjanjikan pembaruan realtime atau push pasti", !onb.includes("diperbarui langsung") && !onb.includes("kapan pun") && !onb.includes("akan sampai ke layar Anda") && onb.includes("Penerimaan bergantung pada dukungan browser"));
+  check("keterangan notifikasi panitia mengakui izin dan batas perangkat", pushPanelCopy.includes("memerlukan izin") && pushPanelCopy.includes("koneksi") && pushPanelCopy.includes("setelan browser/perangkat"));
   check("onboarding punya tutorial tiga langkah", onb.includes("Tiga Langkah Ikut Lelang") && onb.includes("Pilih kebutuhan") && onb.includes("Serahkan & pantau"));
   check("onboarding punya ajakan bertindak", onb.includes("Lihat Cara Ikut Lelang") && onb.includes("Mulai Ikut Lelang"));
-  check("onboarding menyebut gratis tanpa akun", onb.includes("Gratis · Tanpa akun · Cukup nama panggilan"));
-  check("ajakan pasang memakai nama brand", onb.includes("Pasang Lelang Kebaikan") && onb.includes("Ikut lelang lebih cepat"));
+  check("onboarding menyebut akun tidak diperlukan dan field pengajuan", onb.includes("Gratis · Tanpa akun · Pengajuan bantuan meminta nama & WhatsApp") && onb.includes("Nomor WhatsApp wajib") && !onb.includes("Cukup nama panggilan"));
+  check("ajakan PWA menjelaskan pemasangan opsional tanpa menjanjikan notifikasi", onb.includes("Pasang Lelang Kebaikan") && onb.includes("Buka lelang lebih cepat dari layar utama") && onb.includes("layar utama (opsional)") && !onb.includes("kabar kebaikan langsung ke layar"));
   check("ilustrasi meniru layar aplikasi lelang", ilus.includes("Lelang Kebaikan") && ilus.includes("Kebutuhan sedang dibuka") && ilus.includes("Ikut Lelang"));
   check("ilustrasi memakai palu brand beranimasi", ilus.includes("/images/gavel.webp") && ilus.includes("animate-gavel") && ilus.includes("animate-bid-float"));
   check("ilustrasi memakai bar progres ganda asli", ilus.includes("bg-amber-300") && ilus.includes("from-emerald-700 to-emerald-500"));
@@ -3170,7 +3227,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("pengaturan senyap push, chime, voice, dan jam tenang terpisah", notificationSettings.includes('aria-label="Aktifkan bunyi push dari kanal browser atau perangkat"') && notificationSettings.includes('aria-label="Aktifkan bunyi khas Cigatas di dalam aplikasi"') && notificationSettings.includes('aria-label="Aktifkan voice untuk kabar penting di dalam aplikasi"') && notificationSettings.includes('aria-label="Aktifkan jam tenang"'));
   check("pengaturan menyediakan rentang jam tenang yang dapat diedit", notificationSettings.includes('aria-label="Mulai jam tenang"') && notificationSettings.includes('aria-label="Selesai jam tenang"') && notificationSettings.includes("22.00–06.00"));
   check("pengaturan menyediakan pratinjau bunyi dan sapaan", notificationSettings.includes("Coba chime") && notificationSettings.includes("Coba sapaan voice"));
-  check("pengaturan menjelaskan Web Push di browser dan PWA", notificationSettings.includes("tab browser dan PWA terpasang") && notificationSettings.includes("aplikasi tambahan tidak diperlukan"));
+  check("pengaturan menjelaskan dukungan Web Push berbeda per platform", notificationSettings.includes("browser web atau PWA") && notificationSettings.includes("berbeda menurut platform") && notificationSettings.includes("izin, koneksi, dan sistem perangkat mengizinkan"));
   check("data pribadi menekankan penyimpanan lokal", memberSet.includes("Disimpan di HP ini") && memberSet.includes("tidak tampil di halaman publik"));
   check("dokumentasi notifikasi tersedia", rd("docs/NOTIFIKASI-PWA.md").includes("Pengajuan item baru  |   ya    |  tidak") && rd("docs/NOTIFIKASI-PWA.md").includes("IDENTITAS-AUDIO-CIGATAS.md"));
 
@@ -3666,6 +3723,13 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   check("catatan penggunaan tidak dihapus tanpa jejak", allocationDeleteBlocked);
   r = await A.setCashAllocationStatusAction(alloc1, "allocated");
   check("alokasi bertautan tidak bisa kembali menjadi belum digunakan", r.ok === false);
+  r = await A.deleteFulfillmentAction(linkedReceipt.fulfillment_id);
+  check("penerimaan tertaut tidak bisa dihapus sebelum unlink beralasan", r.ok === false && /Lepas tautan dengan alasan/.test(r.error));
+  let linkedReceiptDeleteBlocked = false;
+  try { getDb().prepare("DELETE FROM fulfillments WHERE id=?").run(linkedReceipt.fulfillment_id); }
+  catch { linkedReceiptDeleteBlocked = true; }
+  check("database menjaga penerimaan tertaut dari penghapusan langsung", linkedReceiptDeleteBlocked);
+  check("penerimaan dan tautan tetap ada setelah penghapusan ditolak", (await Q.getFulfillments(1)).find((f) => f.id === linkedReceipt.fulfillment_id)?.cash_allocation_id === alloc1);
   r = await A.updateCashAllocationAction(null, fd({
     id: alloc1,
     event_id: 1,
@@ -3676,8 +3740,11 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   }));
   check("edit tidak bisa melepas status penggunaan yang sudah diterima", r.ok === false);
 
-  // Tautan yang keliru dapat dilepas dengan alasan; setelah itu barulah
-  // status alokasi boleh diubah atau dibatalkan sesuai alur.
+  // Tautan yang keliru hanya dapat dilepas dengan alasan; status alokasi tidak
+  // berubah dan riwayat pelepasan disimpan bersama perubahan tautannya.
+  r = await A.unlinkCashAllocationAction(linkedReceipt.fulfillment_id, "   ");
+  check("alasan unlink kosong ditolak", r.ok === false);
+  check("tautan tidak berubah saat alasan unlink kosong", (await Q.getFulfillments(1)).find((f) => f.id === linkedReceipt.fulfillment_id)?.cash_allocation_id === alloc1);
   r = await A.unlinkCashAllocationAction(linkedReceipt.fulfillment_id, "Salah memilih alokasi");
   check("tautan penerimaan dapat dilepas", r.ok === true);
   check("penerimaan tidak lagi menautkan alokasi", (await Q.getCashAllocationReceipts(1)).every((x) => x.fulfillment_id !== linkedReceipt.fulfillment_id));
@@ -3687,6 +3754,24 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   check("alokasi dapat diaktifkan setelah tautan dilepas", r.ok === true && (await Q.getCashAllocationById(alloc1))?.void_reason === "Pembatalan setelah tautan dilepas");
   r = await A.setCashAllocationStatusAction(alloc1, "spent", "", "2026-12-06");
   check("alokasi dapat ditandai digunakan kembali", r.ok === true && (await Q.getCashAllocationById(alloc1))?.status === "spent");
+
+  r = await A.addItemAction(null, fd({ event_id: 1, name: "Uji Hapus Tautan Dana", target_label: "1 Pcs", unit: "Pcs", category: "barang" }));
+  const linkedItem = (await Q.getItemsWithStatus(1)).find((i) => i.name === "Uji Hapus Tautan Dana");
+  r = await A.addFulfillmentAction(null, fd({ item_id: linkedItem.id, person_name: "Catatan Tertaut", qty: 1, cash_allocation_id: alloc1 }));
+  check("penerimaan uji untuk penghapusan tertaut dibuat", r.ok === true);
+  const linkedForDelete = (await Q.getFulfillments(linkedItem.id))[0];
+  r = await A.deleteItemAction(linkedItem.id);
+  check("kebutuhan tertaut tidak bisa dihapus sebelum unlink", r.ok === false && /Lepas tautan dengan alasan/.test(r.error));
+  let linkedItemCascadeBlocked = false;
+  try { getDb().prepare("DELETE FROM items WHERE id=?").run(linkedItem.id); }
+  catch { linkedItemCascadeBlocked = true; }
+  check("trigger database juga menahan cascade penghapusan kebutuhan", linkedItemCascadeBlocked);
+  check("kebutuhan dan penyerahan tetap ada setelah cascade ditolak", !!(await Q.getFulfillments(linkedItem.id)).find((f) => f.id === linkedForDelete.id));
+  r = await A.unlinkCashAllocationAction(linkedForDelete.id, "Catatan pembelian dipindahkan");
+  check("tautan untuk catatan yang akan dihapus dilepas dengan alasan", r.ok === true);
+  check("alasan unlink tersimpan di riwayat fulfillment", getDb().prepare("SELECT note FROM status_logs WHERE entity_type='fulfillment' AND entity_id=? AND status='tautan-infaq-dilepas'").get(linkedForDelete.id)?.note.includes("Catatan pembelian dipindahkan"));
+  r = await A.deleteItemAction(linkedItem.id);
+  check("kebutuhan dapat dihapus setelah tautan dilepas", r.ok === true && !(await Q.getItemsWithStatus(1)).some((i) => i.id === linkedItem.id));
 
   // Infaq umum tidak bisa menjadi sumber barang acara.
   r = await A.createCashAllocationAction(null, fd({

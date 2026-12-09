@@ -36,9 +36,9 @@ const PURPOSES = [
 ];
 
 const STEPS = [
-  { title: "Buka tanpa instal dan tanpa akun", desc: "Buka link aplikasi, bisa langsung dari WhatsApp. Tidak perlu memasang aplikasi dan tidak perlu membuat akun." },
+  { title: "Buka dari tautan; pasang ke layar utama bila mau", desc: "Buka tautan dari WhatsApp atau browser. Situs dapat digunakan langsung; jika perangkat dan browser mendukung, kamu juga bisa memasangnya ke layar utama sebagai PWA. Pemasangan opsional dan anggota tidak perlu membuat akun." },
   { title: "Pilih kebutuhan yang ingin dibantu", desc: "Pilih kegiatan, lalu ketuk Ikut Lelang pada kebutuhan yang ingin kamu bantu." },
-  { title: "Isi nama dan nomor WhatsApp (wajib)", desc: "Tulis nama panggilan dan nomor WhatsApp (wajib, untuk dihubungi panitia). Lalu tuliskan jumlah barang atau waktu ketersediaan tenaga. Tidak perlu menuliskan jumlah uang." },
+  { title: "Isi nama dan nomor WhatsApp (wajib untuk pengajuan)", desc: "Untuk mengajukan bantuan, isi nama panggilan dan nomor WhatsApp agar panitia bisa menindaklanjuti. Lalu tuliskan jumlah barang atau waktu ketersediaan tenaga. Formulir lelang tidak meminta jumlah uang." },
   { title: "Sebutkan waktu untuk bantuan tenaga", desc: "Khusus bantuan tenaga, sebutkan waktu ketersediaanmu, misalnya Sabtu pukul 07.00–12.00 WIB." },
   { title: "Simpan kode lacak", desc: "Kode lacak atau resi muncul dan otomatis tersimpan di HP-mu. Kode ini bisa dibuka lagi melalui menu Lacak Bantuan." },
   { title: "Tunggu arahan dan serahkan bantuan", desc: "Tunggu keputusan panitia, lalu serahkan barang sesuai arahan. Panitia menandai diterima setelah barang atau tenaga benar-benar sampai." },
@@ -49,7 +49,7 @@ const STEPS = [
 const FAQ = [
   { q: "Kenapa namanya “Lelang”? Apakah pakai uang?", a: "Lelang kebutuhan tidak menggunakan uang. “Lelang” di sini artinya siapa yang bersedia membantu, bukan tawar-menawar harga. Yang ditawarkan barang atau tenaga. Jika ingin berbagi dalam bentuk uang, gunakan Infaq Dana melalui transfer." },
   { q: "Bagaimana alur Infaq Dana?", a: "Transfer ke rekening BCA yang tertera, lalu kirim konfirmasi melalui WhatsApp. Setelah dana diterima, pengurus dapat menampilkan nama Anda di halaman terima kasih. Jumlah infaq tidak ditampilkan." },
-  { q: "Apakah anggota harus membuat akun?", a: "Tidak. Cukup nama panggilan dan nomor WhatsApp agar panitia bisa menghubungi. Hanya panitia yang mempunyai login." },
+  { q: "Apakah anggota harus membuat akun?", a: "Tidak. Anggota bisa membuka situs tanpa akun atau login. Untuk mengajukan bantuan, formulir meminta nama panggilan dan nomor WhatsApp agar panitia bisa menindaklanjuti. Panitia masuk melalui login panitia." },
   { q: "Boleh membantu sebagian atau bersama orang lain?", a: "Boleh. Satu kebutuhan bisa dipatungi banyak orang dan diserahkan bertahap sesuai kesanggupan. Nama donatur tampil sesuai izin: pakai nama, Hamba Allah, atau tanpa nama. Tidak ada peringkat donatur." },
   { q: "Siapa yang menetapkan PJ?", a: "Panitia. PJ berarti Penanggung Jawab. Anggota hanya menyampaikan kesediaan; penetapan PJ dilakukan panitia." },
   { q: "Kapan bantuan saya dihitung terpenuhi?", a: "Setelah panitia menandai diterima secara nyata. Sebelum itu statusnya masih komitmen atau janji, jadi progres hijau belum bertambah. Pantau melalui kode lacak atau kartu kebutuhan." },
@@ -263,7 +263,7 @@ export default function TentangPage() {
                 <InfoHint title="Peran Anggota">
                   <ul className="space-y-2">
                     {[
-                      "Tanpa akun, cukup nama panggilan.",
+                      "Tidak perlu akun. Saat mengajukan bantuan, isi nama panggilan dan nomor WhatsApp.",
                       "Melihat kebutuhan dan ikut lelang, boleh patungan.",
                       "Mengusulkan kebutuhan baru untuk ditinjau panitia.",
                       "Melacak status dengan kode resi yang tersimpan otomatis.",
@@ -284,7 +284,7 @@ export default function TentangPage() {
                 <InfoHint title="Peran Panitia">
                   <ul className="space-y-2">
                     {[
-                      "Masuk dengan login aman dan mengelola kegiatan.",
+                      "Masuk dengan kata sandi panitia untuk mengelola kegiatan.",
                       "Menyetujui atau menolak bantuan dan menetapkan PJ.",
                       "Menandai penerimaan nyata dan mencatat jumlah sebenarnya.",
                       "Mengelola kebutuhan, barang, Infaq Dana, informasi, dan laporan.",
@@ -312,7 +312,7 @@ export default function TentangPage() {
                 "Anggota tidak menetapkan PJ sendiri; itu tugas panitia.",
                 "Janji bantuan belum dihitung terpenuhi sampai panitia menandai penerimaan secara nyata.",
                 "Target pemenuhan H-2 berlaku sampai pukul 23.59 WIB; batas akhir penyerahan adalah saat acara dimulai.",
-                "Tidak perlu memasang aplikasi — cukup buka link di browser HP.",
+                "Situs bisa dibuka langsung dari tautan atau browser. Jika perangkat dan browser mendukung, pemasangan sebagai PWA ke layar utama tersedia sebagai pilihan.",
               ].map((text) => (
                 <p key={text} className="flex items-start gap-2">
                   <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" /> {text}
@@ -344,9 +344,10 @@ export default function TentangPage() {
               <p className="min-w-0 flex-1 text-sm font-extrabold text-ink">Data &amp; Privasi</p>
               <InfoHint title="Data dan Privasi">
                 <p>
-                  Anggota cukup mengisi nama panggilan dan nomor WhatsApp. Nomor WhatsApp dipakai
-                  untuk tindak lanjut panitia dan hanya terlihat oleh panitia. Data tersimpan
-                  terpusat dan dijaga.
+                  Anggota tidak perlu membuat akun. Untuk mengajukan bantuan, formulir meminta nama
+                  panggilan dan nomor WhatsApp. Nomor itu dipakai panitia untuk tindak lanjut dan
+                  tidak ditampilkan di halaman publik. Data pengajuan dicatat di sistem untuk
+                  diproses dan dilacak.
                 </p>
               </InfoHint>
             </div>

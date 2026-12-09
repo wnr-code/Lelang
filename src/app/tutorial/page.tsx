@@ -139,7 +139,7 @@ export default async function TutorialPage() {
   const steps = [
     {
       title: "Buka beranda",
-      description: "Buka tautan aplikasi yang dibagikan di WhatsApp atau ketik lelang.cgs.my.id di browser HP. Anggota tidak perlu membuat akun atau memasang aplikasi tambahan.",
+      description: "Buka tautan dari WhatsApp atau ketik lelang.cgs.my.id di browser HP. Situs dapat digunakan langsung; jika perangkat dan browser mendukung, kamu boleh memasangnya ke layar utama sebagai PWA. Pemasangan opsional dan anggota tidak perlu membuat akun.",
       tip: "Kalau formulir pernah dipakai di HP ini, nama dan nomor mungkin sudah terisi otomatis.",
     },
     {
@@ -374,7 +374,7 @@ export default async function TutorialPage() {
               <h2 id="privacy-title" className="text-[15px] font-extrabold text-ink">Aman dan sederhana untuk anggota</h2>
             </div>
             <ul className="mt-3 space-y-2 text-[12px] leading-relaxed text-stone-600">
-              <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Tidak perlu login atau membuat akun.</li>
+              <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Anggota tidak perlu akun atau login. Formulir pengajuan bantuan meminta nama panggilan dan nomor WhatsApp.</li>
               <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Nomor WhatsApp hanya untuk tindak lanjut panitia, bukan daftar publik.</li>
               <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Kode CGT bersifat pribadi; simpan dan jangan bagikan ke orang lain.</li>
               <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Lelang kebutuhan bukan jual beli dan tidak ada harga yang ditawarkan.</li>
