@@ -19,7 +19,8 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const [visibleIndex, setVisibleIndex] = useState(0);
-  const [playingIndex, setPlayingIndex] = useState(0);
+  const [activeSceneIndex, setActiveSceneIndex] = useState<number | null>(null);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const lightboxOpen = lightboxIndex !== null;
   const lightboxScene = lightboxIndex === null ? null : scenes[lightboxIndex];
@@ -46,7 +47,13 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
 
   useEffect(() => {
     if (!lightboxOpen) {
-      returnFocusRef.current?.focus();
+      const focusTarget = returnFocusRef.current;
+      if (focusTarget === videoRef.current) {
+        focusTarget?.focus({ preventScroll: true });
+        focusTarget?.scrollIntoView({ behavior: "auto", block: "start" });
+      } else {
+        focusTarget?.focus();
+      }
       returnFocusRef.current = null;
       return;
     }
@@ -99,7 +106,11 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
   const goToCard = useCallback((index: number) => {
     const slider = sliderRef.current;
     const card = slider?.querySelector<HTMLElement>(`[data-scene-card="${index}"]`);
-    card?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    if (!slider || !card) return;
+    const sliderRect = slider.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const centeredOffset = cardRect.left - sliderRect.left - (slider.clientWidth - card.clientWidth) / 2;
+    slider.scrollTo({ left: slider.scrollLeft + centeredOffset, behavior: "smooth" });
   }, []);
 
   const openLightbox = useCallback((index: number, trigger: HTMLElement) => {
@@ -115,8 +126,17 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
     const video = videoRef.current;
     if (!video) return;
     const requestId = ++seekRequestRef.current;
-    setPlayingIndex(index);
-    playTutorialVideoAt(video, scene.startSeconds, () => requestId === seekRequestRef.current);
+    setActiveSceneIndex(index);
+    setPlaybackError(null);
+    playTutorialVideoAt(video, scene.startSeconds, () => requestId === seekRequestRef.current, (error) => {
+      setActiveSceneIndex(null);
+      const errorName = error instanceof Error ? error.name : "";
+      setPlaybackError(errorName === "NotAllowedError"
+        ? "Browser menahan pemutaran otomatis. Tekan Putar pada kontrol video."
+        : "Video belum dapat diputar. Periksa koneksi lalu coba lagi.");
+    });
+    video.focus({ preventScroll: true });
+    video.scrollIntoView({ behavior: "auto", block: "start" });
   }, []);
 
   const syncPlayingScene = useCallback(() => {
@@ -129,7 +149,7 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
         break;
       }
     }
-    setPlayingIndex(index);
+    setActiveSceneIndex(index);
   }, [scenes]);
 
   const selectedScene = scenes[visibleIndex];
@@ -146,13 +166,23 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
           onTimeUpdate={syncPlayingScene}
           onSeeking={syncPlayingScene}
           onSeeked={syncPlayingScene}
-          className="aspect-video w-full bg-stone-950"
+          onPlay={() => setPlaybackError(null)}
+          onError={() => {
+            setActiveSceneIndex(null);
+            setPlaybackError("Video gagal dimuat. Periksa koneksi internet lalu coba lagi.");
+          }}
+          className="aspect-video w-full scroll-mt-24 bg-stone-950"
           aria-label="Video tutorial Lelang Kebaikan Cigatas berdurasi sekitar delapan menit dengan 16 ilustrasi vektor animasi dan narasi Bahasa Indonesia"
         >
           <source src="/videos/panduan-lelang-kebaikan.mp4" type="video/mp4" />
           Browser ini belum mendukung pemutar video. Coba buka halaman ini di browser lain.
         </video>
       </div>
+      {playbackError && (
+        <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800 ring-1 ring-rose-200" role="alert">
+          {playbackError}
+        </p>
+      )}
 
       <section className="mt-4 rounded-[22px] bg-white p-3.5 shadow-[0_6px_20px_rgba(7,91,53,0.06)] ring-1 ring-emerald-900/10 sm:p-4" aria-labelledby="tutorial-scenes-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -194,13 +224,13 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
           tabIndex={0}
         >
           {scenes.map((scene, index) => {
-            const isPlaying = playingIndex === index;
+            const isActive = activeSceneIndex === index;
             return (
               <article
                 key={`${scene.title}-${index}`}
                 data-scene-card={index}
                 className={`w-[88%] shrink-0 snap-center overflow-hidden rounded-2xl border bg-white transition sm:w-[78%] ${
-                  isPlaying ? "border-emerald-500 ring-2 ring-emerald-200" : "border-emerald-900/10"
+                  isActive ? "border-emerald-500 ring-2 ring-emerald-200" : "border-emerald-900/10"
                 }`}
               >
                 <button
@@ -230,7 +260,7 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
                 <div className="flex items-center justify-between gap-3 px-3.5 py-3">
                   <div className="min-w-0">
                     <p className="text-[9px] font-extrabold uppercase tracking-[0.13em] text-emerald-700">
-                      {isPlaying ? "Sedang diputar" : "Adegan panduan"}
+                      {isActive ? "Posisi video" : "Adegan panduan"}
                     </p>
                     <h4 className="mt-1 truncate text-[13px] font-extrabold text-ink">{scene.title}</h4>
                   </div>
@@ -240,7 +270,7 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-2 text-[10px] font-extrabold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                     aria-label={`Putar video dari adegan ${index + 1}: ${scene.title}`}
                   >
-                    {isPlaying ? <CirclePlay className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+                    {isActive ? <CirclePlay className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
                     Putar
                   </button>
                 </div>
@@ -320,6 +350,7 @@ export function TutorialVideoPlayer({ scenes }: { scenes: TutorialScene[] }) {
               <button
                 type="button"
                 onClick={() => {
+                  if (videoRef.current) returnFocusRef.current = videoRef.current;
                   playScene(lightboxScene, lightboxIndex);
                   closeLightbox();
                 }}

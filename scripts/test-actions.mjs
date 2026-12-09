@@ -4158,6 +4158,8 @@ console.log("== Tutorial publik anggota ==");
   const fs = await import("node:fs");
   const rd = (f) => fs.readFileSync(f, "utf8");
   const tutorial = rd("src/app/tutorial/page.tsx");
+  const globalCss = rd("src/app/globals.css");
+  check("tautan cepat #video/#langkah memiliki target dan offset header di halaman tutorial", tutorial.includes('href="#video"') && tutorial.includes('<section id="video" className="mt-7 scroll-mt-24"') && tutorial.includes('href="#langkah"') && tutorial.includes('<section id="langkah" className="mt-9 scroll-mt-24"') && globalCss.includes("scroll-behavior: smooth"));
   check("tutorial memakai contoh kegiatan dan kebutuhan aktif", tutorial.includes("getActiveEvents") && tutorial.includes("getItemsWithStatus") && tutorial.includes("exampleItem"));
   const stepIllustration = rd("src/components/tutorial-step-illustration.tsx");
   check("ilustrasi langkah tampil lebih lebar dan dapat diperbesar dengan modal aksesibel", tutorial.includes("TutorialStepIllustration") && tutorial.includes("Ketuk gambar untuk melihatnya lebih besar") && stepIllustration.includes('w-[calc(100%+1.75rem)]') && stepIllustration.includes('aria-haspopup="dialog"') && stepIllustration.includes('role="dialog"') && stepIllustration.includes("Perbesar detail") && stepIllustration.includes("w-[200%]") && stepIllustration.includes("Escape"));
@@ -4208,7 +4210,7 @@ console.log("== Tutorial publik anggota ==");
   }
   const videoDurationSeconds = readMp4DurationSeconds("public/videos/panduan-lelang-kebaikan.mp4");
   const { playTutorialVideoAt } = await import("../src/lib/tutorial-video-playback.ts");
-  function createTutorialVideoMock({ readyState = 1, duration = 462.24, currentTime = 0, paused = true } = {}) {
+  function createTutorialVideoMock({ readyState = 1, duration = 462.24, currentTime = 0, paused = true, playError = null } = {}) {
     const listeners = new Map();
     const operations = [];
     let time = currentTime;
@@ -4220,7 +4222,11 @@ console.log("== Tutorial publik anggota ==");
       get currentTime() { return time; },
       set currentTime(value) { time = value; operations.push({ type: "seek", time: value }); },
       pause() { this.paused = true; operations.push({ type: "pause", time }); },
-      play() { operations.push({ type: "play", time }); this.paused = false; return Promise.resolve(); },
+      play() {
+        operations.push({ type: "play", time });
+        this.paused = Boolean(playError);
+        return playError ? Promise.reject(playError) : Promise.resolve();
+      },
       addEventListener(type, listener, options) {
         const entries = listeners.get(type) ?? [];
         entries.push({ listener, once: Boolean(options?.once) });
@@ -4255,7 +4261,13 @@ console.log("== Tutorial publik anggota ==");
   pendingVideo.duration = videoTimeline.durationSeconds;
   pendingVideo.emit("loadedmetadata");
   check("permintaan adegan terbaru menang saat metadata video masih dimuat", pendingVideo.currentTime === videoTimeline.scenes[2].startSeconds && !pendingVideo.operations.some((operation) => operation.type === "seek" && operation.time === videoTimeline.scenes[1].startSeconds));
-  check("tombol Putar kartu dan lightbox memakai seek adegan; ilustrasi tetap bisa diperbesar", videoPlayer.includes("overflow-x-auto") && videoPlayer.includes("snap-x snap-mandatory") && videoPlayer.includes("goToCard") && videoPlayer.includes('onClick={() => playScene(scene, index)}') && videoPlayer.includes("playScene(lightboxScene, lightboxIndex)") && videoPlayer.includes('onClick={(event) => openLightbox(index, event.currentTarget)}') && videoPlayer.includes("playTutorialVideoAt(video, scene.startSeconds") && videoPlayer.includes("seekRequestRef.current") && videoPlayer.includes('role="dialog"') && videoPlayer.includes("Escape"));
+  const playDeniedVideo = createTutorialVideoMock({ playError: Object.assign(new Error("gesture required"), { name: "NotAllowedError" }) });
+  let reportedPlayError = null;
+  playTutorialVideoAt(playDeniedVideo, videoTimeline.scenes[2].startSeconds, () => true, (error) => { reportedPlayError = error; });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  check("kegagalan play dilaporkan agar pengguna tidak mendapat tombol adegan aktif palsu", reportedPlayError?.name === "NotAllowedError");
+  check("tombol Putar membawa pengguna ke video dan navigasi galeri hanya menggeser kartu", videoPlayer.includes("overflow-x-auto") && videoPlayer.includes("snap-x snap-mandatory") && videoPlayer.includes("goToCard") && videoPlayer.includes("slider.scrollTo(") && !videoPlayer.includes("card?.scrollIntoView") && videoPlayer.includes('onClick={() => playScene(scene, index)}') && videoPlayer.includes("playScene(lightboxScene, lightboxIndex)") && videoPlayer.includes('onClick={(event) => openLightbox(index, event.currentTarget)}') && videoPlayer.includes("video.scrollIntoView({ behavior: \"auto\", block: \"start\" })") && videoPlayer.includes("returnFocusRef.current = videoRef.current") && videoPlayer.includes("playTutorialVideoAt(video, scene.startSeconds") && videoPlayer.includes("seekRequestRef.current") && videoPlayer.includes('role="dialog"') && videoPlayer.includes("Escape"));
+  check("state awal tidak mengaku sedang memutar dan error pemutar memberi umpan balik", videoPlayer.includes("useState<number | null>(null)") && videoPlayer.includes("setActiveSceneIndex(null)") && videoPlayer.includes('{isActive ? "Posisi video" : "Adegan panduan"}') && videoPlayer.includes('role="alert"') && videoPlayer.includes("onError={() => {") && videoPlayer.includes("onPlay={() => setPlaybackError(null)}"));
   const videoSceneFiles = Array.from({ length: 16 }, (_, index) => `video-scene-${String(index + 1).padStart(2, "0")}.webp`);
   check("semua ilustrasi 16 adegan tersedia untuk video dan galeri", videoSceneFiles.every((file) => fs.existsSync(`public/images/tutorial/${file}`)) && tutorial.includes("TutorialVideoPlayer scenes={VIDEO_SCENES}"));
   check("halaman tutorial menaut ke direktori WhatsApp resmi", tutorial.includes('href: "/narahubung"') && tutorial.includes("Hubungi narahubung"));
