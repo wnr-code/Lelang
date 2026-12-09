@@ -1,5 +1,6 @@
 import { Fragment } from "react";
-import { CalendarDays, CreditCard, ExternalLink, Landmark, Megaphone, Phone, UserRound } from "lucide-react";
+import { CalendarDays, CreditCard, ExternalLink, Landmark, Megaphone, MessageCircle, Phone, UserRound } from "lucide-react";
+import { getAnnouncementContactTarget } from "@/lib/announcement-contact";
 import { parseAnnouncementLinks } from "@/lib/announcement-links";
 import { parseAnnouncementBlocks, type AnnouncementBlock, type AnnouncementPaymentField } from "@/lib/announcement-format";
 
@@ -7,13 +8,6 @@ type AnnouncementBodyProps = {
   body: string;
   className?: string;
 };
-
-function telHref(value: string): string | null {
-  const match = value.match(/\+?[\d][\d\s().-]{5,}[\d]/u);
-  if (!match) return null;
-  const phone = match[0].replace(/[^\d+]/gu, "");
-  return phone.replace(/\D/gu, "").length >= 7 ? `tel:${phone}` : null;
-}
 
 function RichText({ text }: { text: string }) {
   const segments = parseAnnouncementLinks(text);
@@ -106,16 +100,24 @@ function AnnouncementBlockView({ block }: { block: AnnouncementBlock }) {
   }
 
   if (block.type === "phone") {
-    const href = telHref(block.text);
+    const { channel, href } = getAnnouncementContactTarget(block.text);
+    const isWhatsApp = channel === "whatsapp";
+    const ContactIcon = isWhatsApp ? MessageCircle : Phone;
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 ring-1 ring-emerald-100">
-          <Phone className="h-5 w-5" aria-hidden="true" />
+          <ContactIcon className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-emerald-700">Konfirmasi</p>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-emerald-700">{isWhatsApp ? "Konfirmasi via WhatsApp" : "Telepon"}</p>
           {href ? (
-            <a href={href} className="mt-0.5 inline-block break-words text-sm font-extrabold text-ink underline decoration-emerald-300 decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+            <a
+              href={href}
+              target={isWhatsApp ? "_blank" : undefined}
+              rel={isWhatsApp ? "noopener noreferrer" : undefined}
+              aria-label={isWhatsApp ? `Buka WhatsApp untuk ${block.text}` : `Telepon ${block.text}`}
+              className="mt-0.5 inline-block break-words text-sm font-extrabold text-ink underline decoration-emerald-300 decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
               {block.text}
             </a>
           ) : (

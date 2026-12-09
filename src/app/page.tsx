@@ -33,7 +33,7 @@ export default async function HomePage() {
   const agendaEvents = groupedEvents.events;
   const projects = groupedEvents.projects;
   const first = events[0];
-  const recapHref = first ? `/rekap/${first.slug}` : "/arsip";
+  const recapHref = events.length > 0 ? "/rekap" : "/arsip";
   // Tautan Infaq Dana mengutamakan acara berikutnya; bila tidak ada, gunakan proyek aktif.
   const upcoming = agendaEvents
     .map((ev) => ({ ev, starts: eventStartsAt(ev) }))
@@ -240,7 +240,7 @@ export default async function HomePage() {
           >
             <ClipboardList className="h-4 w-4 shrink-0 text-emerald-700" />
             <span className="flex-1 text-[12px] font-bold text-stone-600">
-              Rekap kegiatan <span className="font-medium text-stone-400">· lihat hasil pemenuhan</span>
+              Rekap kegiatan <span className="font-medium text-stone-400">· pilih kegiatan untuk melihat hasil</span>
             </span>
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-300" />
           </Link>

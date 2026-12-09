@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Archive, ArrowLeft, CalendarDays, PackageCheck, Recycle, Camera, Building2 } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, CalendarDays, ClipboardList, PackageCheck, Recycle, Camera, Building2 } from "lucide-react";
 import { PublicFooter, formatDate, EmptyState } from "@/components/ui";
 import { PublicHeader } from "@/components/public-header";
 import { getArchivedEvents, getItemsWithStatus, getSurplus, getPhotos } from "@/lib/queries";
@@ -36,6 +36,21 @@ export default async function ArchivePage() {
               <h1 className="text-xl font-extrabold text-ink">Arsip Acara &amp; Proyek Cigatas</h1>
               <p className="text-xs text-stone-400">Rekam jejak kebaikan, dipisahkan antara agenda acara dan proyek pembangunan.</p>
             </div>
+          </div>
+
+          <div className="mt-5 flex flex-col gap-3 rounded-[22px] bg-emerald-50 px-4 py-3.5 ring-1 ring-emerald-900/5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 ring-1 ring-emerald-900/5">
+                <ClipboardList className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[12px] font-extrabold text-ink">Rekap kegiatan aktif</p>
+                <p className="mt-0.5 text-[11px] text-stone-500">Lihat laporan untuk kegiatan dan proyek yang masih berjalan.</p>
+              </div>
+            </div>
+            <Link href="/rekap" className="inline-flex items-center gap-1 self-start text-[11px] font-extrabold text-emerald-800 hover:text-emerald-950 sm:self-auto">
+              Buka rekap <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
 
           <div className="mt-5 space-y-6">

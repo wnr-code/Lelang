@@ -179,7 +179,7 @@ function InfoSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void 
               placeholder="Tulis pengumuman untuk anggota… (diterbitkan ke halaman publik)"
             />
             <p className="mt-1 text-right text-[11px] text-stone-400">{body.length}/1000</p>
-            <p className="mt-1 text-[10px] leading-relaxed text-stone-400">Tampilan otomatis: salam Assalamualaikum/Wassalamu’alaikum menjadi kaligrafi Arab; 📅 untuk tanggal, 🏦/💳/👤 untuk rekening, 📞 untuk kontak, dan URL lengkap (https://…) menjadi tombol tautan bertema Cigatas.</p>
+            <p className="mt-1 text-[10px] leading-relaxed text-stone-400">Tampilan otomatis: salam Assalamualaikum/Wassalamu’alaikum menjadi kaligrafi Arab; 📞/Konfirmasi/WA membuka WhatsApp secara default, sedangkan label Tlp/Telepon membuka panggilan biasa; 📅 untuk tanggal, 🏦/💳/👤 untuk rekening, dan URL lengkap (https://…) menjadi tombol tautan bertema Cigatas.</p>
           </div>
           <section className="overflow-hidden rounded-2xl border border-emerald-100 bg-emerald-50/40">
             <button

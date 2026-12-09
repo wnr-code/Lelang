@@ -600,6 +600,35 @@ for (const scope of E.EXPORT_SCOPES) {
   check("PDF bisa dibaca ulang", doc.getPageCount() >= 1);
 }
 
+console.log("== Indeks rekap publik untuk semua kegiatan aktif ==");
+{
+  const fs = await import("node:fs");
+  const rd = (file) => fs.readFileSync(file, "utf8");
+  const { filterPublicRecapIndexEvents } = await import("../src/lib/public-recap-index.ts");
+  const recaps = [
+    { slug: "pengajian-cigatas", title: "Pengajian Cigatas", location: "Masjid Cigatas", event_type: "pengajian", dateLabel: "Minggu, 20 Desember 2026", endDateLabel: "", timeLabel: "08.00", dateSearchText: "2026-12-20 08:00" },
+    { slug: "renovasi-masjid", title: "Renovasi Masjid", location: "Masjid Cigatas", event_type: "pembangunan", dateLabel: "Tanggal menyusul", endDateLabel: "", timeLabel: "", dateSearchText: "" },
+  ];
+  check("indeks rekap tanpa pencarian memuat semua kegiatan", filterPublicRecapIndexEvents(recaps, "").length === 2);
+  check("indeks rekap dapat dicari berdasarkan lokasi", filterPublicRecapIndexEvents(recaps, "Cigatas").length === 2);
+  check("indeks rekap dapat dicari berdasarkan jenis", filterPublicRecapIndexEvents(recaps, "pembangunan").length === 1);
+  check("indeks rekap dapat dicari berdasarkan tanggal", filterPublicRecapIndexEvents(recaps, "2026-12-20").length === 1);
+  check("indeks rekap memberi hasil kosong untuk pencarian tak cocok", filterPublicRecapIndexEvents(recaps, "tidak ada").length === 0);
+
+  const home = rd("src/app/page.tsx");
+  const index = rd("src/app/rekap/page.tsx");
+  const cards = rd("src/components/public-recap-index.tsx");
+  const archive = rd("src/app/arsip/page.tsx");
+  const detail = rd("src/app/rekap/[slug]/page.tsx");
+  check("indeks rekap mengambil seluruh kegiatan aktif", index.includes("getActiveEvents()") && index.includes("<PublicRecapIndex events={recapEvents} />"));
+  check("setiap kartu indeks membuka rekap sesuai slug", cards.includes("href={`/rekap/${encodeURIComponent(event.slug)}`}"));
+  check("beranda membuka indeks saat ada kegiatan aktif dan arsip bila kosong", home.includes('const recapHref = events.length > 0 ? "/rekap" : "/arsip"'));
+  check("kedua CTA beranda memakai tujuan rekap yang sama", home.includes("<PublicImpactStrip impact={impact} recapHref={recapHref} />") && home.includes("href={recapHref}"));
+  check("indeks rekap tetap menautkan arsip kegiatan selesai", index.includes('href="/arsip"'));
+  check("halaman arsip memberi jalan ke rekap kegiatan aktif", archive.includes('href="/rekap"') && archive.includes("Rekap kegiatan aktif"));
+  check("rekap kegiatan aktif bisa kembali ke indeks", detail.includes('event.status === "active" ? "/rekap"'));
+}
+
 console.log("== Rekap publik: unduh PDF tanpa login ==");
 {
   const ev1 = await Q.getEventById(1);
@@ -4123,9 +4152,16 @@ console.log("== Bahasa publik ringkas & ikon informasi ==");
   check("deteksi salam tetap memisahkan sapaan dari teks lain tanpa menghilangkan isi", inlineGreeting[0]?.type === "greeting" && inlineGreeting.some((block) => block.type === "paragraph" && block.text === "dulur sadayana."));
   const urlGreeting = parseAnnouncementBlocks("Tautan: https://contoh.id/Assalamualaikum.");
   check("deteksi salam tidak mengubah kata di dalam URL", urlGreeting.every((block) => block.type === "paragraph") && urlGreeting[0]?.type === "paragraph" && urlGreeting[0].text.includes("https://contoh.id/Assalamualaikum"));
+  const { getAnnouncementContactTarget, isAnnouncementContactLine } = await import("../src/lib/announcement-contact.ts");
+  const confirmationWhatsApp = getAnnouncementContactTarget("Konfirmasi Jono: +6281234567890");
+  const localWhatsApp = getAnnouncementContactTarget("WA: 081234567890");
+  const explicitTelephone = getAnnouncementContactTarget("Tlp: 081234567890");
+  check("kontak konfirmasi default ke WhatsApp, nomor lokal dinormalisasi, dan label Tlp membuka telepon", confirmationWhatsApp.channel === "whatsapp" && confirmationWhatsApp.href === "https://wa.me/6281234567890" && localWhatsApp.channel === "whatsapp" && localWhatsApp.href === "https://wa.me/6281234567890" && explicitTelephone.channel === "phone" && explicitTelephone.href === "tel:081234567890");
+  const labeledContacts = parseAnnouncementBlocks("Konfirmasi Jono: +6281234567890\nTlp: 081234567890").filter((block) => block.type === "phone");
+  check("baris WA/Konfirmasi atau Tlp dikenali otomatis meski tanpa ikon kontak", labeledContacts.length === 2 && isAnnouncementContactLine("Konfirmasi Jono: +6281234567890") && !isAnnouncementContactLine("Jadwal acara 27 Desember 2026"));
   const panitiaInfo = rd("src/components/panitia-information.tsx");
   const layout = rd("src/app/layout.tsx");
-  check("desain pengumuman bertema Cigatas otomatis dipakai dengan pratinjau saat edit/buat", informasi.includes("<AnnouncementBody body={a.body}") && announcementBody.includes("Informasi Korwil Cigatas") && announcementBody.includes("Rekening tujuan") && announcementBody.includes("Tanggal acara") && announcementBody.includes("border-emerald-200") && panitiaInfo.includes("URL lengkap (https://…)") && panitiaInfo.includes("📅 untuk tanggal") && panitiaInfo.includes("kaligrafi Arab") && panitiaInfo.includes("<AnnouncementBody body={body}") && panitiaInfo.includes("aria-expanded={previewOpen}") && panitiaInfo.includes("Belum diterbitkan") && panitiaInfo.includes("Perubahan belum disimpan") && layout.includes("@fontsource/amiri/arabic-400.css") && announcementBody.includes('lang="ar"') && announcementBody.includes('dir="rtl"') && announcementBody.includes("font-arabic"));
+  check("desain pengumuman bertema Cigatas otomatis dipakai dengan pratinjau saat edit/buat", informasi.includes("<AnnouncementBody body={a.body}") && announcementBody.includes("Informasi Korwil Cigatas") && announcementBody.includes("Rekening tujuan") && announcementBody.includes("Tanggal acara") && announcementBody.includes("border-emerald-200") && panitiaInfo.includes("URL lengkap (https://…)") && panitiaInfo.includes("📅 untuk tanggal") && panitiaInfo.includes("kaligrafi Arab") && panitiaInfo.includes("WA membuka WhatsApp") && announcementBody.includes("Konfirmasi via WhatsApp") && panitiaInfo.includes("<AnnouncementBody body={body}") && panitiaInfo.includes("aria-expanded={previewOpen}") && panitiaInfo.includes("Belum diterbitkan") && panitiaInfo.includes("Perubahan belum disimpan") && layout.includes("@fontsource/amiri/arabic-400.css") && announcementBody.includes('lang="ar"') && announcementBody.includes('dir="rtl"') && announcementBody.includes("font-arabic"));
   check("tautan pengumuman tampil sebagai link tema hijau dengan ikon dan tab baru", announcementBody.includes("ExternalLink") && announcementBody.includes('target="_blank"') && announcementBody.includes('rel="noopener noreferrer"'));
   check("halaman publik memakai ikon informasi", [tentang, pub, home, kegiatan, rekap].every((x) => x.includes("InfoHint")));
   check("FAQ publik ringkas memakai ikon bantuan", tentang.includes('variant="row"') && tentang.includes("Pertanyaan Umum") && info.includes("CircleHelp"));
