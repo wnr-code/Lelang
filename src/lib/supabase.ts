@@ -79,6 +79,7 @@ export const TABLES = {
   status_logs: "status_logs",
   notify_log: "notify_log",
   rate_limits: "rate_limits",
+  online_visitors: "online_visitors",
   cash_donations: "cash_donations",
   cash_allocations: "cash_allocations",
   cash_reallocations: "cash_reallocations",

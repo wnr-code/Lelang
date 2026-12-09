@@ -10,7 +10,7 @@ export async function resolve(specifier, context, nextResolve) {
       if (existsSync(fileURLToPath(cand))) return { url: cand.href, shortCircuit: true };
     }
   }
-  if (specifier === "next/headers" || specifier === "next/cache" || specifier === "next/navigation") {
+  if (specifier === "next/headers" || specifier === "next/cache" || specifier === "next/navigation" || specifier === "next/server") {
     return { url: "mock:" + specifier, shortCircuit: true };
   }
   if (specifier === "server-only") {
@@ -35,6 +35,43 @@ export async function resolve(specifier, context, nextResolve) {
 export async function load(url, context, nextLoad) {
   if (url === "mock:server-only") {
     return { format: "module", shortCircuit: true, source: "export default {};" };
+  }
+  if (url === "mock:next/server") {
+    return {
+      format: "module",
+      shortCircuit: true,
+      source: `
+        export class NextRequest {
+          constructor(input, init = {}) {
+            const url = typeof input === 'string' ? input : input.url;
+            this.nextUrl = new URL(url);
+            this.headers = new Headers(init.headers);
+            this.method = init.method || 'GET';
+            this.cookies = {
+              get: (name) => {
+                const value = (this.headers.get('cookie') || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(name + '='))?.slice(name.length + 1);
+                return value === undefined ? undefined : { name, value: decodeURIComponent(value) };
+              },
+            };
+          }
+        }
+        export class NextResponse extends Response {
+          constructor(body, init = {}) {
+            super(body, init);
+            const cookies = new Map();
+            this.cookies = {
+              set: (name, value, options = {}) => cookies.set(name, { name, value, ...options }),
+              get: (name) => cookies.get(name),
+            };
+          }
+          static json(value, init = {}) {
+            const headers = new Headers(init.headers);
+            if (!headers.has('content-type')) headers.set('content-type', 'application/json');
+            return new NextResponse(JSON.stringify(value), { ...init, headers });
+          }
+        }
+      `,
+    };
   }
   if (url === "mock:next/headers") {
     return {

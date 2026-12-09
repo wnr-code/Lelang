@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 18;
+const SCHEMA_VERSION = 19;
 
 function eventsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -285,6 +285,11 @@ function upgrade(db: DatabaseSync) {
   // Status non-approved/done tidak boleh punya catatan pemenuhan belum diterima.
   db.exec(`DELETE FROM fulfillments WHERE received=0 AND submission_id IN (SELECT id FROM submissions WHERE status IN ('pending','needs_confirmation','rejected'))`);
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_fulfillments_submission ON fulfillments(submission_id) WHERE submission_id IS NOT NULL");
+  db.exec(`CREATE TABLE IF NOT EXISTS online_visitors (
+    visitor_id TEXT PRIMARY KEY,
+    last_seen TEXT NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_online_visitors_last_seen ON online_visitors(last_seen)");
 
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
@@ -620,6 +625,12 @@ function migrate(db: DatabaseSync) {
     count INTEGER NOT NULL DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS online_visitors (
+    visitor_id TEXT PRIMARY KEY,
+    last_seen TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_online_visitors_last_seen ON online_visitors(last_seen);
   CREATE INDEX IF NOT EXISTS idx_items_event ON items(event_id);
   CREATE INDEX IF NOT EXISTS idx_submissions_event ON submissions(event_id);
   CREATE INDEX IF NOT EXISTS idx_submissions_item ON submissions(item_id);
