@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { sendDueEventThanks, sendDueReminders, getCronSecret } from "@/lib/push";
+import { sendDailyOverdueEventReminders, sendDueEventThanks, sendDueReminders, getCronSecret } from "@/lib/push";
 import { isPanitia } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Pemicu pengingat 4 jam sebelum acara dan ucapan setelah tanggal akhir.
+ * Pemicu pengingat 4 jam sebelum acara, pengingat harian panitia untuk tanggal
+ * rencana yang lewat, dan ucapan setelah tanggal akhir.
  * - Supabase pg_cron memanggil route ini dengan header x-cron-key = CRON_SECRET.
  * - Panitia bisa memicu manual lewat cookie sesi (tombol di halaman notifikasi).
  */
@@ -19,9 +20,10 @@ async function run(req: Request) {
   }
   try {
     const reminders = await sendDueReminders();
+    const overdueReminders = await sendDailyOverdueEventReminders();
     const thanks = await sendDueEventThanks();
     // Field lama tetap di root agar tombol panitia pengingat tidak berubah.
-    return NextResponse.json({ ok: true, ...reminders, reminders, thanks, at: new Date().toISOString() });
+    return NextResponse.json({ ok: true, ...reminders, reminders, overdueReminders, thanks, at: new Date().toISOString() });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Gagal mengirim pengingat." }, { status: 500 });
   }

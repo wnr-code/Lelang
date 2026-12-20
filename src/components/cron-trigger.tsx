@@ -17,7 +17,9 @@ export function CronTrigger() {
       if (res.ok) {
         const messages = [];
         if (data.sent > 0) messages.push(`Terkirim ${data.sent} pengingat untuk: ${data.events.join(", ")}.`);
+        if (data.overdueReminders?.sent > 0) messages.push(`Terkirim ${data.overdueReminders.sent} pengingat tanggal akhir kepada panitia untuk: ${data.overdueReminders.events.join(", ")}.`);
         if (data.thanks?.sent > 0) messages.push(`Terkirim ${data.thanks.sent} ucapan terima kasih untuk: ${data.thanks.events.join(", ")}.`);
+        if (data.overdueReminders?.failed > 0) messages.push(`${data.overdueReminders.failed} pengingat panitia gagal dikirim.`);
         setMsg(messages.join(" ") || "Belum ada notifikasi jatuh tempo, atau semua langganan sudah menerima notifikasi.");
       } else {
         setMsg(data.error || "Gagal mengirim pengingat.");
@@ -31,9 +33,9 @@ export function CronTrigger() {
 
   return (
     <div className="card px-5 py-4">
-      <p className="text-sm font-extrabold text-ink">Pengingat Push Anggota</p>
+      <p className="text-sm font-extrabold text-ink">Pengingat Push Acara & Panitia</p>
       <p className="mt-1 text-xs leading-relaxed text-stone-500">
-        Cron otomatis mengirim notifikasi 4 jam sebelum acara mulai (tombol Hadir / Tidak). Tombol ini mengirim yang sudah jatuh tempo sekarang.
+        Cron mengirim pengingat 4 jam sebelum acara, ucapan setelah tanggal akhir, dan pengingat harian kepada panitia untuk kegiatan aktif yang tanggal akhirnya lewat. Tombol ini menjalankan pemeriksaan sekarang.
       </p>
       <button onClick={run} disabled={busy} className="btn-primary mt-3 px-4 py-2 text-[14px]">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Kirim Pengingat Sekarang

@@ -162,6 +162,19 @@ create table if not exists public.push_reminders (
   sent_at timestamptz not null default now(),
   unique (event_id, endpoint)
 );
+create table if not exists public.event_overdue_reminders (
+  event_id bigint not null references public.events(id) on delete cascade,
+  endpoint text not null,
+  reminder_date date not null,
+  status text not null default 'sending' check (status in ('sending','sent','failed','gone')),
+  attempted_at timestamptz not null default now(),
+  sent_at timestamptz,
+  last_error text not null default '',
+  primary key (event_id, endpoint, reminder_date)
+);
+comment on column public.event_overdue_reminders.reminder_date is 'Tanggal kalender WIB yang menjadi kunci deduplikasi pengingat harian.';
+create index if not exists idx_event_overdue_reminders_date
+  on public.event_overdue_reminders (reminder_date);
 create table if not exists public.event_thank_jobs (
   event_id bigint primary key references public.events(id) on delete cascade,
   scheduled_for timestamptz,
@@ -209,10 +222,11 @@ alter table public.announcements enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.event_rsvps enable row level security;
 alter table public.push_reminders enable row level security;
+alter table public.event_overdue_reminders enable row level security;
 alter table public.event_thank_jobs enable row level security;
 alter table public.event_thank_deliveries enable row level security;
-revoke all on table public.event_thank_jobs, public.event_thank_deliveries from anon, authenticated;
-grant select, insert, update, delete on table public.event_thank_jobs, public.event_thank_deliveries to service_role;
+revoke all on table public.event_overdue_reminders, public.event_thank_jobs, public.event_thank_deliveries from public, anon, authenticated;
+grant select, insert, update, delete on table public.event_overdue_reminders, public.event_thank_jobs, public.event_thank_deliveries to service_role;
 alter table public.app_settings enable row level security;
 
 -- ------------------------------------------------------------
