@@ -5,9 +5,23 @@
 // diterima langsung; nominal hanya untuk pembukuan internal. Catatan publik
 // hanya memuat nama yang diizinkan.
 
-export const INFAQ_BANK_NAME = "BCA";
-export const INFAQ_BANK_ACCOUNT = "0540911088";
-export const INFAQ_BANK_HOLDER = "Jono Sujono, Bendahara Cigatas";
+export const INFAQ_BANK_ACCOUNTS = [
+  {
+    name: "BCA",
+    number: "0540911088",
+    holder: "Jono Sujono, Bendahara Cigatas",
+  },
+  {
+    name: "Mandiri",
+    number: "1770020743396",
+    holder: "Jono Sujono",
+  },
+] as const;
+
+// Alias BCA dipertahankan untuk pemakaian lama pada rekap bendahara.
+export const INFAQ_BANK_NAME = INFAQ_BANK_ACCOUNTS[0].name;
+export const INFAQ_BANK_ACCOUNT = INFAQ_BANK_ACCOUNTS[0].number;
+export const INFAQ_BANK_HOLDER = INFAQ_BANK_ACCOUNTS[0].holder;
 export const INFAQ_CONFIRM_WA = "6285320199545";
 export const INFAQ_CONFIRM_WA_DISPLAY = "+62 853-2019-9545";
 export const INFAQ_ADMIN_WA = "6282127526055";
@@ -25,10 +39,30 @@ export const CASH_DONATION_STATUS_LABEL = {
   void: "Dibatalkan",
 } as const;
 
-/** Tautan konfirmasi manual, dengan nama kegiatan bila dibuka dari satu acara. */
-export function infaqWhatsappLink(eventTitle?: string): string {
-  const tujuan = eventTitle?.trim() ? ` untuk kegiatan "${eventTitle.trim()}"` : "";
-  const text = `Assalamu'alaikum, saya ingin konfirmasi infaq dana${tujuan}. Nama: . Tanggal transfer: . Pilihan nama (tampilkan nama / Hamba Allah / tanpa nama): . Nama untuk ditampilkan (jika berkenan): . Terima kasih.`;
+/** Rincian formulir yang disiapkan sebagai pesan konfirmasi WhatsApp. */
+export interface InfaqWhatsappDetails {
+  purpose: string;
+  donorName: string;
+  transferDate: string;
+  amount: string;
+  bankAccount: string;
+  nameDisplayChoice: string;
+  displayName?: string;
+}
+
+export function infaqWhatsappLink(details: InfaqWhatsappDetails): string {
+  const text = [
+    "Assalamu'alaikum, saya ingin konfirmasi infaq dana.",
+    `Tujuan infaq: ${details.purpose.trim()}`,
+    `Nama pengirim: ${details.donorName.trim()}`,
+    `Tanggal transfer: ${details.transferDate.trim()}`,
+    `Jumlah transfer: ${details.amount.trim()}`,
+    `Rekening tujuan: ${details.bankAccount.trim()}`,
+    `Pilihan nama di halaman ucapan terima kasih: ${details.nameDisplayChoice.trim()}`,
+    `Nama untuk ditampilkan: ${details.displayName?.trim() || "-"}`,
+    "Setelah WhatsApp terbuka, saya akan melampirkan bukti transfer sendiri di chat.",
+    "Terima kasih.",
+  ].join("\n");
   return `https://wa.me/${INFAQ_CONFIRM_WA}?text=${encodeURIComponent(text)}`;
 }
 

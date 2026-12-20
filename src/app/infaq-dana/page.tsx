@@ -14,18 +14,17 @@ import {
 import { PublicHeader } from "@/components/public-header";
 import { PublicFooter } from "@/components/ui";
 import { CopyAccountButton } from "@/components/infaq-copy-account";
+import { InfaqConfirmationForm } from "@/components/infaq-confirmation-form";
 import { InfaqSeparationNote } from "@/components/infaq-dana-link";
 import { InfoHint } from "@/components/info-hint";
 import { OrganicWaveDivider, ORGANIC_WAVE_COLORS } from "@/components/organic-wave-divider";
-import { getEventBySlug, getPublicCashDonations } from "@/lib/queries";
+import { getActiveEvents, getEventBySlug, getPublicCashDonations } from "@/lib/queries";
 import {
-  INFAQ_BANK_ACCOUNT,
-  INFAQ_BANK_HOLDER,
-  INFAQ_BANK_NAME,
+  INFAQ_BANK_ACCOUNTS,
   INFAQ_CONFIRM_WA_DISPLAY,
   INFAQ_ADMIN_WA_DISPLAY,
   infaqTransparencyWhatsappLink,
-  infaqWhatsappLink,
+  wibToday,
 } from "@/lib/infaq-dana";
 import { formatWIBDate } from "@/lib/event-time";
 
@@ -33,7 +32,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Infaq Dana",
   description:
-    "Salurkan infaq melalui transfer BCA, lalu konfirmasi melalui WhatsApp. Nama Anda dapat ditampilkan sebagai ucapan terima kasih, tanpa jumlah infaq.",
+    "Salurkan infaq melalui transfer BCA atau Mandiri, pilih tujuan umum maupun kegiatan, lalu konfirmasi melalui WhatsApp.",
 };
 
 export default async function InfaqDanaPage({
@@ -44,8 +43,13 @@ export default async function InfaqDanaPage({
   const sp = await searchParams;
   const event = sp.kegiatan ? await getEventBySlug(sp.kegiatan) : undefined;
   if (sp.kegiatan && (!event || event.status === "draft")) notFound();
-  const donations = await getPublicCashDonations(event?.id);
-  const waHref = infaqWhatsappLink(event?.title);
+  const [donations, activeEvents] = await Promise.all([
+    getPublicCashDonations(event?.id),
+    getActiveEvents(),
+  ]);
+  const formEvents = event && !activeEvents.some((item) => item.slug === event.slug)
+    ? [event, ...activeEvents]
+    : activeEvents;
   const transparencyTreasurerHref = infaqTransparencyWhatsappLink("bendahara");
   const transparencyAdminHref = infaqTransparencyWhatsappLink("admin");
 
@@ -90,30 +94,28 @@ export default async function InfaqDanaPage({
           <div className="space-y-4 px-5 py-5">
             <InfaqSeparationNote />
 
-            <div className="rounded-2xl bg-amber-50 px-4 py-4 ring-1 ring-amber-200">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
-                Rekening tujuan · {INFAQ_BANK_NAME}
-              </p>
-              <p className="mt-1 text-[26px] font-extrabold tracking-wide text-ink tabular-nums">
-                {INFAQ_BANK_ACCOUNT}
-              </p>
-              <p className="text-sm font-bold text-stone-600">a.n. {INFAQ_BANK_HOLDER}</p>
-              <div className="mt-3">
-                <CopyAccountButton />
-              </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {INFAQ_BANK_ACCOUNTS.map((account) => (
+                <div key={account.name} className="rounded-2xl bg-amber-50 px-4 py-4 ring-1 ring-amber-200">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+                    Rekening tujuan · {account.name}
+                  </p>
+                  <p className="mt-1 text-[26px] font-extrabold tracking-wide text-ink tabular-nums">
+                    {account.number}
+                  </p>
+                  <p className="text-sm font-bold text-stone-600">a.n. {account.holder}</p>
+                  <div className="mt-3">
+                    <CopyAccountButton account={account.number} bankName={account.name} />
+                  </div>
+                </div>
+              ))}
             </div>
 
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary w-full py-3"
-            >
-              <MessageCircle className="h-4 w-4" /> Konfirmasi via WhatsApp
-            </a>
-            <p className="-mt-2 text-center text-[11px] text-stone-400">
-              Konfirmasi: {INFAQ_CONFIRM_WA_DISPLAY} · sertakan nama dan tanggal transfer
-            </p>
+            <InfaqConfirmationForm
+              events={formEvents.map(({ slug, title }) => ({ slug, title }))}
+              initialEventSlug={event?.slug}
+              today={wibToday()}
+            />
           </div>
         </section>
 
@@ -135,11 +137,11 @@ export default async function InfaqDanaPage({
             {[
               {
                 title: "Transfer sesuai kemampuan",
-                desc: `Kirim ke ${INFAQ_BANK_NAME} ${INFAQ_BANK_ACCOUNT} a.n. ${INFAQ_BANK_HOLDER}. Transfer dilakukan langsung melalui bank, bukan melalui website.`,
+                desc: "Pilih rekening BCA atau Mandiri yang tersedia di atas. Transfer dilakukan langsung melalui bank, bukan melalui website.",
               },
               {
                 title: "Kirim konfirmasi",
-                desc: `Hubungi WhatsApp ${INFAQ_CONFIRM_WA_DISPLAY}. Sertakan nama dan tanggal transfer; bukti transfer boleh disertakan.`,
+                desc: `Isi formulir konfirmasi dan buka WhatsApp ${INFAQ_CONFIRM_WA_DISPLAY}. Setelah chat terbuka, lampirkan bukti transfer sendiri bila ada.`,
               },
               {
                 title: "Dana sudah masuk",

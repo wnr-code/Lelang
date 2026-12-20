@@ -48,7 +48,7 @@ const STEPS = [
 
 const FAQ = [
   { q: "Kenapa namanya “Lelang”? Apakah pakai uang?", a: "Lelang kebutuhan tidak menggunakan uang. “Lelang” di sini artinya siapa yang bersedia membantu, bukan tawar-menawar harga. Yang ditawarkan barang atau tenaga. Jika ingin berbagi dalam bentuk uang, gunakan Infaq Dana melalui transfer." },
-  { q: "Bagaimana alur Infaq Dana?", a: "Transfer ke rekening BCA yang tertera, lalu kirim konfirmasi melalui WhatsApp. Setelah dana diterima, pengurus dapat menampilkan nama Anda di halaman terima kasih. Jumlah infaq tidak ditampilkan." },
+  { q: "Bagaimana alur Infaq Dana?", a: "Transfer ke rekening BCA atau Mandiri yang tertera, pilih tujuan infaq umum atau kegiatan, lalu kirim konfirmasi melalui WhatsApp. Setelah dana diterima, pengurus dapat menampilkan nama Anda di halaman terima kasih. Jumlah infaq tidak ditampilkan." },
   { q: "Apakah anggota harus membuat akun?", a: "Tidak. Anggota bisa membuka situs tanpa akun atau login. Untuk mengajukan bantuan, formulir meminta nama panggilan dan nomor WhatsApp agar panitia bisa menindaklanjuti. Panitia masuk melalui login panitia." },
   { q: "Boleh membantu sebagian atau bersama orang lain?", a: "Boleh. Satu kebutuhan bisa dipatungi banyak orang dan diserahkan bertahap sesuai kesanggupan. Nama donatur tampil sesuai izin: pakai nama, Hamba Allah, atau tanpa nama. Tidak ada peringkat donatur." },
   { q: "Siapa yang menetapkan PJ?", a: "Panitia. PJ berarti Penanggung Jawab. Anggota hanya menyampaikan kesediaan; penetapan PJ dilakukan panitia." },
