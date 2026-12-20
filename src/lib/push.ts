@@ -2,8 +2,10 @@
 // Dua jalur: Supabase (produksi) & SQLite (preview lokal).
 import { isSupabaseConfigured, getSupabase, loadSqliteDb, throwIfError, TABLES } from "./supabase";
 import { getActiveEvents, getAllEvents } from "./queries";
-import { eventStartsAt, eventThanksAt, reminderAt, formatEventTime, REMINDER_HOURS } from "./event-time";
+import { eventStartsAt, eventThanksAt, reminderAt, formatEventTime, formatWIBDate, REMINDER_HOURS } from "./event-time";
+import { isPlannedEventEndDatePassed, plannedEventEndDate, wibToday } from "./event-period";
 import { isProjectEvent } from "./event-type";
+import type { EventRow } from "./types";
 import type { CigatasVoiceId } from "./cigatas-audio";
 import { generateVapidKeys, sendWebPush, type VapidKeys, type PushSubscriptionData } from "./webpush";
 
@@ -72,6 +74,29 @@ export function buildEventThanksPayload(event: { id: number; slug: string; event
     eventId: event.id,
     askRsvp: false,
     voiceId: "thanks",
+  };
+}
+
+/** Pengingat untuk panitia; tanggal lewat tidak mengubah status kegiatan. */
+export function buildOverdueEventReminderPayload(
+  event: Pick<EventRow, "id" | "title" | "event_type" | "event_date" | "end_date" | "cover_image">,
+  reminderDate = wibToday(),
+): ReminderPayload {
+  const plannedEnd = plannedEventEndDate(event);
+  const dateLabel = plannedEnd ? formatWIBDate(plannedEnd) : "tanggal yang tercatat";
+  const body = isProjectEvent(event.event_type)
+    ? `Tanggal akhir rencana ${dateLabel} telah lewat. Tinjau progres dan perpanjang tanggal bila proyek masih berjalan. Proyek hanya selesai setelah dikonfirmasi panitia.`
+    : `Tanggal akhir rencana ${dateLabel} telah lewat. Tinjau kegiatan, perpanjang tanggal bila masih berlangsung, atau tandai selesai bila memang sudah selesai.`;
+  return {
+    type: "reminder",
+    title: `⏳ ${event.title} — perlu ditinjau`,
+    body,
+    url: "/panitia/kegiatan",
+    image: event.cover_image || "/images/hero-mosque.webp",
+    tag: `event-overdue-${event.id}-${reminderDate}`,
+    eventId: event.id,
+    askRsvp: false,
+    voiceId: "reminder",
   };
 }
 
@@ -263,6 +288,109 @@ async function markSent(eventId: number, endpoint: string): Promise<void> {
   }
   const { getDb } = await loadSqliteDb();
   getDb().prepare("INSERT OR IGNORE INTO push_reminders (event_id, endpoint) VALUES (?, ?)").run(eventId, endpoint);
+}
+
+type EventOverdueReminderStatus = "sent" | "failed" | "gone";
+
+/** Reservasi atomik agar dua pemanggilan cron tidak mengirim untuk hari WIB yang sama. */
+async function claimOverdueEventReminder(
+  eventId: number,
+  endpoint: string,
+  reminderDate: string,
+  now: Date,
+): Promise<boolean> {
+  const attemptedAt = now.toISOString();
+  if (isSupabaseConfigured()) {
+    const { data, error } = await getSupabase().from(TABLES.event_overdue_reminders)
+      .upsert(
+        { event_id: eventId, endpoint, reminder_date: reminderDate, status: "sending", attempted_at: attemptedAt },
+        { onConflict: "event_id,endpoint,reminder_date", ignoreDuplicates: true }
+      )
+      .select("event_id");
+    throwIfError(error, "claimOverdueEventReminder");
+    return Boolean(data?.length);
+  }
+  const { getDb } = await loadSqliteDb();
+  const result = getDb().prepare(
+    `INSERT OR IGNORE INTO event_overdue_reminders (event_id,endpoint,reminder_date,status,attempted_at)
+     VALUES (?,?,?,'sending',?)`
+  ).run(eventId, endpoint, reminderDate, attemptedAt);
+  return Number(result.changes) > 0;
+}
+
+async function finishOverdueEventReminder(
+  eventId: number,
+  endpoint: string,
+  reminderDate: string,
+  status: EventOverdueReminderStatus,
+  now: Date,
+  errorMessage = "",
+): Promise<void> {
+  const sentAt = status === "sent" ? now.toISOString() : null;
+  if (isSupabaseConfigured()) {
+    const { error } = await getSupabase().from(TABLES.event_overdue_reminders)
+      .update({ status, sent_at: sentAt, last_error: errorMessage })
+      .eq("event_id", eventId)
+      .eq("endpoint", endpoint)
+      .eq("reminder_date", reminderDate)
+      .eq("status", "sending");
+    throwIfError(error, "finishOverdueEventReminder");
+    return;
+  }
+  const { getDb } = await loadSqliteDb();
+  getDb().prepare(
+    `UPDATE event_overdue_reminders SET status=?, sent_at=?, last_error=?
+     WHERE event_id=? AND endpoint=? AND reminder_date=? AND status='sending'`
+  ).run(status, sentAt, errorMessage, eventId, endpoint, reminderDate);
+}
+
+/**
+ * Pengingat harian kepada perangkat panitia untuk kegiatan aktif yang tanggal
+ * akhir rencananya sudah lewat. Satu klaim per kegiatan, endpoint, dan hari WIB;
+ * status kegiatan tidak pernah diubah otomatis.
+ */
+export async function sendDailyOverdueEventReminders(
+  now = new Date(),
+): Promise<{ checked: number; sent: number; failed: number; events: string[] }> {
+  const events = (await getActiveEvents()).filter((event) => isPlannedEventEndDatePassed(event, now));
+  const subscriptions = await listSubscriptions("panitia");
+  if (events.length === 0 || subscriptions.length === 0) {
+    return { checked: events.length, sent: 0, failed: 0, events: [] };
+  }
+
+  const keys = await getVapidKeys();
+  const reminderDate = wibToday(now);
+  const sentEvents = new Set<string>();
+  let sent = 0;
+  let failed = 0;
+
+  for (const event of events) {
+    const payload = buildOverdueEventReminderPayload(event, reminderDate);
+    for (const subscription of subscriptions) {
+      if (!await claimOverdueEventReminder(event.id, subscription.endpoint, reminderDate, now)) continue;
+      const result = await sendWebPush(
+        { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
+        payload,
+        keys,
+      );
+      if (result.gone) {
+        await removeSubscription(subscription.endpoint).catch(() => {});
+        await finishOverdueEventReminder(event.id, subscription.endpoint, reminderDate, "gone", now, `HTTP ${result.status}`);
+        continue;
+      }
+      if (result.ok) {
+        await finishOverdueEventReminder(event.id, subscription.endpoint, reminderDate, "sent", now);
+        sent++;
+        sentEvents.add(event.title);
+        continue;
+      }
+      const error = result.error || (result.status ? `HTTP ${result.status}` : "Push provider tidak dapat dijangkau.");
+      await finishOverdueEventReminder(event.id, subscription.endpoint, reminderDate, "failed", now, error);
+      failed++;
+    }
+  }
+
+  return { checked: events.length, sent, failed, events: [...sentEvents] };
 }
 
 /**

@@ -35,7 +35,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const SCHEMA_VERSION = 19;
+const SCHEMA_VERSION = 20;
 
 function eventsDDL(name: string): string {
   return `CREATE TABLE IF NOT EXISTS ${name} (
@@ -106,6 +106,20 @@ function statusLogsDDL(name: string): string {
     actor TEXT NOT NULL DEFAULT 'sistem' CHECK (actor IN ('anggota','panitia','sistem')),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );`;
+}
+
+function eventOverdueRemindersDDL(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL,
+    reminder_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'sending' CHECK (status IN ('sending','sent','failed','gone')),
+    attempted_at TEXT NOT NULL DEFAULT (datetime('now')),
+    sent_at TEXT,
+    last_error TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (event_id, endpoint, reminder_date)
+  );
+  CREATE INDEX IF NOT EXISTS idx_event_overdue_reminders_date ON ${name}(reminder_date);`;
 }
 
 function cashAllocationsDDL(name: string): string {
@@ -290,6 +304,7 @@ function upgrade(db: DatabaseSync) {
     last_seen TEXT NOT NULL
   )`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_online_visitors_last_seen ON online_visitors(last_seen)");
+  db.exec(eventOverdueRemindersDDL("event_overdue_reminders"));
 
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
@@ -504,6 +519,8 @@ function migrate(db: DatabaseSync) {
     sent_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (event_id, endpoint)
   );
+
+  ${eventOverdueRemindersDDL("event_overdue_reminders")}
 
   CREATE TABLE IF NOT EXISTS event_thank_jobs (
     event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,

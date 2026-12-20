@@ -3315,7 +3315,7 @@ console.log("== Notifikasi aktivitas: dispatcher, sasaran, format WIB, PWA ==");
   check("panel panitia tidak mengirim peran dari browser", !panel.includes("role: \"panitia\"") && panel.includes('enablePush("Panitia")'));
   check("halaman notifikasi panitia memuat panel", halNotif.includes("<PanitiaPushPanel counts={subs} log={notifyLog} />"));
   check("skema SQLite punya peran & riwayat", dbSrc.includes("role TEXT NOT NULL DEFAULT 'anggota'") && dbSrc.includes("CREATE TABLE IF NOT EXISTS notify_log"));
-  check("versi skema naik untuk jenis kegiatan", Number(dbSrc.match(/const SCHEMA_VERSION = (\d+)/)?.[1] ?? 0) >= 18);
+  check("versi skema SQLite naik untuk migrasi pengingat harian", Number(dbSrc.match(/const SCHEMA_VERSION = (\d+)/)?.[1] ?? 0) >= 20 && dbSrc.includes("eventOverdueRemindersDDL"));
   const prefs = rd("src/lib/member-prefs.ts");
   const memberSet = rd("src/components/member-settings.tsx");
   const settingsDisclosure = rd("src/components/settings-disclosure.tsx");
@@ -4464,10 +4464,22 @@ console.log("== Otomatisasi pengingat & ucapan acara ==");
   const originalEvents = testDb.prepare("SELECT id,status,auto_thanks,completed_at FROM events").all();
   const testEventIds = [];
   const testEndpoint = "https://push.example.com/event-automation-test";
+  const testOverduePanitiaEndpoints = [
+    "https://push.example.com/overdue-panitia-device-1",
+    "https://push.example.com/overdue-panitia-device-2",
+  ];
+  const testPushEndpoints = new Set([testEndpoint, ...testOverduePanitiaEndpoints]);
+  const pushCallsByEndpoint = new Map();
   const originalFetchForEvents = globalThis.fetch;
   let pushCalls = 0;
   const responseStatuses = [];
   try {
+    const sqliteVersion = testDb.prepare("PRAGMA user_version").get().user_version;
+    const overdueReminderTableInfo = testDb.prepare("PRAGMA table_info(event_overdue_reminders)").all();
+    const overdueReminderColumns = overdueReminderTableInfo.map((column) => column.name);
+    const overdueReminderPrimaryKey = overdueReminderTableInfo.filter((column) => Number(column.pk) > 0).sort((a, b) => a.pk - b.pk).map((column) => column.name);
+    check("migrasi SQLite v20 menyediakan tabel deduplikasi harian", sqliteVersion >= 20 && ["event_id", "endpoint", "reminder_date", "status", "attempted_at", "sent_at"].every((column) => overdueReminderColumns.includes(column)) && overdueReminderPrimaryKey.join(",") === "event_id,endpoint,reminder_date");
+
     // Isolasi cron dari fixture lama agar waktu uji benar-benar deterministik.
     for (const event of originalEvents) {
       testDb.prepare("UPDATE events SET status='draft', auto_thanks=0 WHERE id=?").run(event.id);
@@ -4487,8 +4499,10 @@ console.log("== Otomatisasi pengingat & ucapan acara ==");
       keys: { p256dh: W.bytesToB64url(clientPublicKey), auth: W.bytesToB64url(clientAuth) },
     }, "Perangkat Otomatisasi Uji");
     globalThis.fetch = async (input, init) => {
-      if (String(input) === testEndpoint && init?.method === "POST") {
+      const endpoint = String(input);
+      if (testPushEndpoints.has(endpoint) && init?.method === "POST") {
         pushCalls++;
+        pushCallsByEndpoint.set(endpoint, (pushCallsByEndpoint.get(endpoint) ?? 0) + 1);
         return new Response(null, { status: responseStatuses.shift() ?? 201 });
       }
       return originalFetchForEvents(input, init);
@@ -4633,7 +4647,100 @@ Jazakumullahu Khairan Katsiran.`;
     const duplicateProjectThanks = await P.sendDueEventThanks(new Date("2026-12-27T17:00:00.000Z"));
     check("cron berulang tidak menggandakan ucapan proyek", duplicateProjectThanks.sent === 0 && pushCalls === projectCallsBefore + 1);
 
+    // Pengingat harian tanggal akhir: hanya panitia, satu perangkat per hari WIB.
+    for (const id of testEventIds) {
+      testDb.prepare("UPDATE events SET status='draft', auto_thanks=0 WHERE id=?").run(id);
+    }
+    for (const endpoint of testOverduePanitiaEndpoints) {
+      await P.saveSubscription({
+        endpoint,
+        keys: { p256dh: W.bytesToB64url(clientPublicKey), auth: W.bytesToB64url(clientAuth) },
+      }, "Perangkat Panitia Uji", "panitia");
+    }
+
+    const dailyReminderEventId = await createActiveEvent("Uji Pengingat Tanggal Lewat", "2026-12-22", "2026-12-23", "19:00", false);
+    const dailyProjectId = await createActiveEvent("Uji Pengingat Proyek Lewat", "2026-12-10", "2026-12-23", "19:00", false, "pembangunan");
+    const notYetOverdueId = await createActiveEvent("Uji Tanggal Berakhir Hari Ini", "2026-12-20", "2026-12-24", "19:00", false);
+    const completedOverdueId = await createActiveEvent("Uji Pengingat Selesai", "2026-12-20", "2026-12-23", "19:00", false);
+    await A.setEventStatusAction(completedOverdueId, "completed");
+    const archivedOverdueId = await createActiveEvent("Uji Pengingat Arsip Lewat", "2026-12-20", "2026-12-23", "19:00", false);
+    await A.setEventStatusAction(archivedOverdueId, "archived");
+    const cancelledOverdueId = await createActiveEvent("Uji Pengingat Batal Lewat", "2026-12-20", "2026-12-23", "19:00", false);
+    await A.setEventStatusAction(cancelledOverdueId, "cancelled");
+    const draftOverdueId = await createActiveEvent("Uji Pengingat Draft Lewat", "2026-12-20", "2026-12-23", "19:00", false);
+    await A.setEventStatusAction(draftOverdueId, "draft");
+
+    const EventPeriod = await import("../src/lib/event-period.ts");
+    const firstOverdueDay = new Date("2026-12-24T16:59:59.000Z");
+    const repeatOverdueDay = new Date("2026-12-24T16:59:59.500Z");
+    const nextOverdueDay = new Date("2026-12-24T17:00:00.000Z");
+    const afterProjectCompletionDay = new Date("2026-12-25T17:00:00.000Z");
+    check("kunci tanggal pengingat berganti pada tengah malam WIB", EventPeriod.wibToday(firstOverdueDay) === "2026-12-24" && EventPeriod.wibToday(nextOverdueDay) === "2026-12-25");
+    const dailyPayload = P.buildOverdueEventReminderPayload(await Q.getEventById(dailyReminderEventId), "2026-12-24");
+    const dailyProjectPayload = P.buildOverdueEventReminderPayload(await Q.getEventById(dailyProjectId), "2026-12-24");
+    check("pengingat tanggal lewat menuju kelola kegiatan tanpa tombol RSVP", dailyPayload.url === "/panitia/kegiatan" && dailyPayload.askRsvp === false && dailyPayload.eventId === dailyReminderEventId && dailyPayload.tag === `event-overdue-${dailyReminderEventId}-2026-12-24` && dailyPayload.body.includes("perpanjang tanggal"));
+    check("pengingat proyek menunggu konfirmasi panitia", dailyProjectPayload.body.includes("hanya selesai setelah dikonfirmasi panitia") && dailyProjectPayload.askRsvp === false);
+
+    const overdueCallsBefore = pushCalls;
+    const memberCallsBefore = pushCallsByEndpoint.get(testEndpoint) ?? 0;
+    const firstDailyOverdue = await P.sendDailyOverdueEventReminders(firstOverdueDay);
+    check("pengingat harian mengirim untuk acara dan proyek aktif yang lewat", firstDailyOverdue.checked === 2 && firstDailyOverdue.sent === 4 && firstDailyOverdue.failed === 0 && firstDailyOverdue.events.includes("Uji Pengingat Tanggal Lewat") && firstDailyOverdue.events.includes("Uji Pengingat Proyek Lewat") && pushCalls === overdueCallsBefore + 4);
+    check("push tanggal lewat hanya menuju dua perangkat panitia, bukan anggota", testOverduePanitiaEndpoints.every((endpoint) => pushCallsByEndpoint.get(endpoint) === 2) && (pushCallsByEndpoint.get(testEndpoint) ?? 0) === memberCallsBefore);
+    check("kegiatan dan proyek tidak diarsipkan otomatis", (await Q.getEventById(dailyReminderEventId)).status === "active" && (await Q.getEventById(dailyProjectId)).status === "active");
+    const firstDayRows = testDb.prepare(
+      "SELECT event_id,endpoint,reminder_date,status FROM event_overdue_reminders WHERE event_id IN (?,?) ORDER BY event_id,endpoint"
+    ).all(dailyReminderEventId, dailyProjectId);
+    check("catatan SQLite tersimpan sekali per kegiatan, perangkat, dan tanggal WIB", firstDayRows.length === 4 && firstDayRows.every((row) => row.reminder_date === "2026-12-24" && row.status === "sent") && new Set(firstDayRows.map((row) => `${row.event_id}:${row.endpoint}:${row.reminder_date}`)).size === 4);
+    check("tanggal hari ini, draft, selesai, arsip, dan batal tidak menerima pengingat", !testDb.prepare(
+      "SELECT 1 FROM event_overdue_reminders WHERE event_id IN (?,?,?,?,?) LIMIT 1"
+    ).get(notYetOverdueId, completedOverdueId, archivedOverdueId, cancelledOverdueId, draftOverdueId));
+
+    const duplicateDailyOverdue = await P.sendDailyOverdueEventReminders(repeatOverdueDay);
+    check("cron berulang pada hari WIB yang sama tidak menggandakan pengingat", duplicateDailyOverdue.sent === 0 && pushCalls === overdueCallsBefore + 4 && testOverduePanitiaEndpoints.every((endpoint) => pushCallsByEndpoint.get(endpoint) === 2));
+
+    r = await A.updateEventAction(null, fd({
+      id: dailyReminderEventId,
+      title: "Uji Pengingat Tanggal Lewat",
+      description: "Uji notifikasi acara",
+      event_type: "lainnya",
+      event_date: "2026-12-22",
+      end_date: "2026-12-25",
+      event_time: "19:00",
+      location: "Cigatas",
+      auto_thanks: false,
+    }));
+    check("panitia dapat memperpanjang tanggal rencana", r.ok && (await Q.getEventById(dailyReminderEventId)).end_date === "2026-12-25");
+    await A.setEventStatusAction(notYetOverdueId, "draft");
+    const nextDayOverdueCalls = pushCalls;
+    const concurrentNextDayRuns = await Promise.all([
+      P.sendDailyOverdueEventReminders(nextOverdueDay),
+      P.sendDailyOverdueEventReminders(nextOverdueDay),
+    ]);
+    const concurrentNextDaySent = concurrentNextDayRuns.reduce((total, result) => total + result.sent, 0);
+    const concurrentNextDayEvents = concurrentNextDayRuns.flatMap((result) => result.events);
+    check("dua cron bersamaan tetap hanya mengirim satu pengingat per perangkat", concurrentNextDayRuns.every((result) => result.checked === 1 && result.failed === 0) && concurrentNextDaySent === 2 && concurrentNextDayEvents.includes("Uji Pengingat Proyek Lewat") && !concurrentNextDayEvents.includes("Uji Pengingat Tanggal Lewat") && pushCalls === nextDayOverdueCalls + 2);
+    check("tanggal yang diperpanjang hingga hari ini menghentikan pengingat tanpa mengubah status aktif", (await Q.getEventById(dailyReminderEventId)).status === "active" && !testDb.prepare("SELECT 1 FROM event_overdue_reminders WHERE event_id=? AND reminder_date='2026-12-25'").get(dailyReminderEventId));
+    const nextDayRows = testDb.prepare(
+      "SELECT event_id,endpoint,reminder_date,status FROM event_overdue_reminders WHERE reminder_date='2026-12-25'"
+    ).all();
+    check("hari WIB baru memberi satu pengingat proyek per perangkat", nextDayRows.length === 2 && nextDayRows.every((row) => row.event_id === dailyProjectId && row.status === "sent") && testOverduePanitiaEndpoints.every((endpoint) => pushCallsByEndpoint.get(endpoint) === 3));
+    const duplicateNextDay = await P.sendDailyOverdueEventReminders(nextOverdueDay);
+    check("cron kedua pada hari WIB baru tetap terdeduplikasi", duplicateNextDay.sent === 0 && pushCalls === nextDayOverdueCalls + 2);
+
+    await A.setEventStatusAction(dailyProjectId, "completed");
+    await A.setEventStatusAction(dailyReminderEventId, "draft");
+    const afterCompletionCalls = pushCalls;
+    const afterCompletion = await P.sendDailyOverdueEventReminders(afterProjectCompletionDay);
+    check("proyek berhenti menerima pengingat setelah dikonfirmasi selesai", (await Q.getEventById(dailyProjectId)).status === "completed" && afterCompletion.checked === 0 && afterCompletion.sent === 0 && pushCalls === afterCompletionCalls);
+
     const fs = await import("node:fs");
+    const overdueMigration = fs.readFileSync("supabase/migrations/20261220194936_event_overdue_reminders.sql", "utf8");
+    const overdueUniqueKey = /primary key\s*\(\s*event_id\s*,\s*endpoint\s*,\s*reminder_date\s*\)/i;
+    const overdueMigrationLower = overdueMigration.toLowerCase();
+    check("migrasi Supabase mendeduplikasi per kegiatan, perangkat, dan tanggal WIB", overdueMigrationLower.includes("reminder_date date not null") && overdueUniqueKey.test(overdueMigration) && overdueMigrationLower.includes("enable row level security") && overdueMigrationLower.includes("to service_role"));
+    check("skema Supabase baru memuat tabel pengingat harian", fs.readFileSync("supabase/schema.sql", "utf8").includes("create table if not exists public.event_overdue_reminders") && fs.readFileSync("supabase/schema.sql", "utf8").includes("idx_event_overdue_reminders_date"));
+    const cronRoute = fs.readFileSync("src/app/api/cron/reminders/route.ts", "utf8");
+    check("cron pengingat yang sudah ada menjalankan pengingat harian panitia", cronRoute.includes("sendDailyOverdueEventReminders") && cronRoute.includes("overdueReminders"));
     const thankMigration = fs.readFileSync("supabase/migrations/20261208002927_event_thanks_automation.sql", "utf8");
     check("migrasi Supabase menambah job dan riwayat pengiriman", thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_jobs") && thankMigration.includes("CREATE TABLE IF NOT EXISTS public.event_thank_deliveries"));
     const eventTypeMigration = fs.readFileSync("supabase/migrations/20261208002933_event_type_completion_gate.sql", "utf8");
@@ -4648,6 +4755,7 @@ Jazakumullahu Khairan Katsiran.`;
   } finally {
     globalThis.fetch = originalFetchForEvents;
     await P.removeSubscription(testEndpoint).catch(() => {});
+    for (const endpoint of testOverduePanitiaEndpoints) await P.removeSubscription(endpoint).catch(() => {});
     for (const id of testEventIds) testDb.prepare("DELETE FROM events WHERE id=?").run(id);
     for (const event of originalEvents) {
       testDb.prepare("UPDATE events SET status=?, auto_thanks=?, completed_at=? WHERE id=?")
