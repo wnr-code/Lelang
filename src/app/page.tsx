@@ -12,8 +12,7 @@ import { EventCarousel } from "@/components/event-carousel";
 import { AnimatedGavel } from "@/components/animated-gavel";
 import { ShareBanner } from "@/components/share-banner";
 import { PublicImpactStrip } from "@/components/public-impact";
-import { eventStartsAt } from "@/lib/event-time";
-import { groupPublicEvents, isProjectEvent } from "@/lib/event-type";
+import { isProjectEvent } from "@/lib/event-type";
 import { InfaqDanaLinkCard } from "@/components/infaq-dana-link";
 import { HikmahCard, HikamPrinciples } from "@/components/hikmah-card";
 import { hikmahForDate } from "@/lib/hikam";
@@ -29,19 +28,8 @@ export default async function HomePage() {
     getActiveEvents(), getLatestAnnouncement(), getPublicImpact(),
   ]);
   const nextRoutine = nextMalamJumatKe4();
-  const groupedEvents = groupPublicEvents(events);
-  const agendaEvents = groupedEvents.events;
-  const projects = groupedEvents.projects;
   const first = events[0];
   const recapHref = events.length > 0 ? "/rekap" : "/arsip";
-  // Tautan Infaq Dana mengutamakan acara berikutnya; bila tidak ada, gunakan proyek aktif.
-  const upcoming = agendaEvents
-    .map((ev) => ({ ev, starts: eventStartsAt(ev) }))
-    .filter((x) => x.starts && x.starts.getTime() > Date.now())
-    .sort((a, b) => a.starts!.getTime() - b.starts!.getTime());
-  const featuredProject = projects[0];
-  const donationEvent = upcoming[0]?.ev ?? agendaEvents[0] ?? featuredProject;
-
   const menu = [
     { href: "/lelang", title: "Lelang Kebaikan", desc: "Acara & Proyek", img: "/images/gavel.webp", tile: "bg-amber-100", ic: "text-amber-600" },
     { href: "/informasi", title: "Agenda Kegiatan", desc: "Lihat Jadwal & Info", icon: CalendarDays, tile: "bg-emerald-100", ic: "text-emerald-700" },
@@ -219,9 +207,9 @@ export default async function HomePage() {
           </div>
           <div className="mt-2.5">
             <InfaqDanaLinkCard
-              href={donationEvent ? `/infaq-dana?kegiatan=${donationEvent.slug}` : "/infaq-dana"}
+              href="/infaq-dana"
               title="Infaq Dana"
-              description="Transfer bank, lalu konfirmasi. Jumlah infaq tidak ditampilkan."
+              description="Pilih infaq umum atau kegiatan, lalu konfirmasi melalui WhatsApp."
             />
           </div>
           <Link

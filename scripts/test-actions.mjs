@@ -3439,7 +3439,18 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("nominal bukan angka ditolak", ID.parseRupiah("seratus") === null && ID.parseRupiah("") === null);
   check("format rupiah internal", ID.formatRupiah(1500000) === "Rp1.500.000");
   check("tanggal transfer tervalidasi", ID.isDateOnly("2026-12-06") && !ID.isDateOnly("2026-02-31") && !ID.isDateOnly("06-12-2026"));
-  check("tautan WA mengarah ke nomor konfirmasi", ID.infaqWhatsappLink("Liqo Akbar").startsWith("https://wa.me/6285320199545?text="));
+  const confirmationLink = ID.infaqWhatsappLink({
+    purpose: "Infaq umum",
+    donorName: "Ayu Pertiwi",
+    transferDate: "2026-11-27",
+    amount: "Rp150.000",
+    bankAccount: "Mandiri 1770020743396 a.n. Jono Sujono",
+    nameDisplayChoice: "Hamba Allah",
+  });
+  const confirmationMessage = decodeURIComponent(confirmationLink.split("?text=")[1]);
+  check("tautan WA mengarah ke nomor konfirmasi", confirmationLink.startsWith("https://wa.me/6285320199545?text="));
+  check("pesan WA memuat tujuan dan rincian formulir", ["Tujuan infaq: Infaq umum", "Nama pengirim: Ayu Pertiwi", "Tanggal transfer: 2026-11-27", "Jumlah transfer: Rp150.000", "Mandiri 1770020743396", "Hamba Allah"].every((detail) => confirmationMessage.includes(detail)));
+  check("pesan WA mengingatkan lampiran bukti transfer setelah chat terbuka", confirmationMessage.includes("Setelah WhatsApp terbuka, saya akan melampirkan bukti transfer sendiri di chat"));
   check("nomor Admin Infaq Dana sesuai permintaan", ID.INFAQ_ADMIN_WA === "6282127526055" && ID.INFAQ_ADMIN_WA_DISPLAY === "0821-2752-6055");
   const transparencyTreasurerLink = ID.infaqTransparencyWhatsappLink("bendahara");
   const transparencyAdminLink = ID.infaqTransparencyWhatsappLink("admin");
@@ -3603,12 +3614,20 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("form panitia dapat memilih tunai langsung atau transfer", rd("src/components/panitia-cash-donations.tsx").includes('name="payment_method"') && rd("src/components/panitia-cash-donations.tsx").includes("Tunai langsung") && rd("src/components/panitia-cash-donations.tsx").includes("Transfer bank"));
   check("migrasi melindungi nominal dari anon", schema.includes("revoke all on public.cash_donations from public, anon, authenticated") && schema.includes("amount bigint not null"));
   check("kueri publik tidak memilih nominal", !q.includes("d.amount") || q.includes("d.status = 'verified'"));
-  check("halaman publik menampilkan rekening", pub.includes("INFAQ_BANK_ACCOUNT") && pub.includes("INFAQ_BANK_HOLDER"));
+  check("halaman publik menampilkan daftar rekening BCA dan Mandiri", pub.includes("INFAQ_BANK_ACCOUNTS") && pub.includes("account.number") && pub.includes("account.holder"));
+  const infaqForm = rd("src/components/infaq-confirmation-form.tsx");
+  check("formulir konfirmasi menyediakan infaq umum, kegiatan, dan kegiatan lain", infaqForm.includes("Infaq umum") && infaqForm.includes("Pilih kegiatan") && infaqForm.includes("Kegiatan lain (tulis sendiri)"));
+  check("formulir meminta rincian transfer dan izin nama", ["donorName", "transferDate", "amount", "bankName", "nameDisplayChoice"].every((field) => infaqForm.includes(`name=\"${field}\"`)) && infaqForm.includes("Tampilkan sebagai Hamba Allah"));
+  check("formulir membuka WhatsApp dengan pesan terisi dan mengarahkan lampiran manual", infaqForm.includes("infaqWhatsappLink({") && infaqForm.includes("window.open(link") && infaqForm.includes("unggah bukti transfer sendiri di chat"));
+  const homePage = rd("src/app/page.tsx");
+  check("kartu Infaq Dana beranda membuka pilihan umum tanpa kegiatan terpilih", homePage.includes('href=\"/infaq-dana\"') && !homePage.includes("donationEvent"));
   check("halaman Infaq Dana menawarkan laporan penerimaan dan penggunaan/alokasi", pub.includes("Laporan &amp; Transparansi Infaq Dana") && pub.includes("ringkasan penerimaan, penggunaan, atau alokasi dana"));
   check("halaman publik mencantumkan kontak Bendahara dan Admin", pub.includes("WhatsApp Bendahara") && pub.includes("WhatsApp Admin") && pub.includes("INFAQ_CONFIRM_WA_DISPLAY") && pub.includes("INFAQ_ADMIN_WA_DISPLAY"));
   check("halaman publik tidak memformat rupiah", !pub.includes("formatRupiah") && !pub.includes("d.amount"));
   check("panitia punya halaman khusus", rd("src/app/panitia/infaq-dana/page.tsx").includes("CashDonationManager"));
   check("navigasi panitia memuat Infaq Dana", rd("src/components/admin-nav.tsx").includes('href: "/panitia/infaq-dana"'));
+  const infaqLinkCard = rd("src/components/infaq-dana-link.tsx");
+  check("kartu Infaq Dana memakai latar krem dan aksen amber berbeda", infaqLinkCard.includes("bg-amber-50") && infaqLinkCard.includes("ring-amber-200/80") && infaqLinkCard.includes("text-amber-700"));
   check("pengaturan notifikasi mencantumkan Infaq Dana publik", rd("src/components/notification-settings.tsx").includes("Infaq Dana publik"));
   check("onboarding menampilkan contoh push Infaq Dana", rd("src/components/pwa-onboarding.tsx").includes("Kabar Infaq Dana") && rd("src/components/pwa-onboarding.tsx").includes("Jumlah infaq tetap dirahasiakan"));
   const tentangPublik = rd("src/app/tentang/page.tsx");
@@ -3617,6 +3636,7 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
     pub,
     rd("src/components/infaq-dana-link.tsx"),
     rd("src/components/infaq-copy-account.tsx"),
+    rd("src/components/infaq-confirmation-form.tsx"),
     tentangPublik,
     rd("src/app/page.tsx"),
     rd("src/app/kegiatan/[slug]/page.tsx"),
@@ -3629,7 +3649,7 @@ console.log("== Infaq Dana manual: terpisah dari lelang ==");
   check("halaman infaq memakai sapaan yang hangat", pub.includes("Terima Kasih, Orang Baik") && pub.includes("Nama boleh tampil, jumlah infaq tidak"));
   check("langkah infaq memakai bahasa sehari-hari", pub.includes("Transfer sesuai kemampuan") && pub.includes("Kirim konfirmasi") && pub.includes("Dana sudah masuk") && pub.includes("Pengurus memeriksa rekening"));
   check("penjelasan nama mengikuti izin donatur", pub.includes("jika Anda izinkan") && pub.includes("nama rekening pengirim tidak ditampilkan"));
-  check("template WhatsApp memudahkan izin nama", decodeURIComponent(ID.infaqWhatsappLink("Kegiatan Uji")).includes("Nama untuk ditampilkan (jika berkenan)"));
+  check("template WhatsApp mencantumkan pilihan dan nama yang boleh ditampilkan", confirmationMessage.includes("Pilihan nama di halaman ucapan terima kasih: Hamba Allah") && confirmationMessage.includes("Nama untuk ditampilkan: -"));
 }
 
 console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
@@ -4139,7 +4159,9 @@ console.log("== Rekap Bendahara, multi-acara & nama tanpa pengakuan ==");
   check("gaya cetak landscape dan hemat ruang", rd("src/app/globals.css").includes("size: A4 landscape") && rd("src/app/globals.css").includes("cash-recap-print th"));
   check("halaman semua acara tidak menampilkan saldo operasional gabungan", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("Saldo per Kegiatan") && rd("src/components/panitia-cash-recap.tsx").includes("Saldo operasional tidak digabung"));
   check("penerimaan realokasi disebut bukan donasi", rd("src/components/panitia-cash-reallocation.tsx").includes("Penerimaan realokasi") && rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("penerimaan realokasi"));
-  check("rekening bendahara memuat nama dan amanah", ID.INFAQ_BANK_ACCOUNT === "0540911088" && ID.INFAQ_BANK_HOLDER === "Jono Sujono, Bendahara Cigatas");
+  check("rekening BCA bendahara yang lama tetap tersedia", ID.INFAQ_BANK_NAME === "BCA" && ID.INFAQ_BANK_ACCOUNT === "0540911088" && ID.INFAQ_BANK_HOLDER === "Jono Sujono, Bendahara Cigatas");
+  check("rekening Mandiri tambahan memuat nomor dan nama yang diminta", ID.INFAQ_BANK_ACCOUNTS.some((account) => account.name === "Mandiri" && account.number === "1770020743396" && account.holder === "Jono Sujono"));
+  check("rekap Bendahara mencantumkan kedua rekening", rd("src/app/panitia/infaq-dana/rekap/page.tsx").includes("INFAQ_BANK_ACCOUNTS.map"));
   const realokasiMigration = rd("supabase/migrations/20261206023727_realokasi_infaq.sql");
   check("migrasi realokasi tersedia", realokasiMigration.includes("cash_reallocations_scope_check"));
   check("realokasi menjaga kegiatan dari penghapusan", (realokasiMigration.match(/references public\.events\(id\) on delete restrict/g) || []).length === 2);

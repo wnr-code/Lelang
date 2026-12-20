@@ -32,9 +32,7 @@ import {
 } from "@/lib/cash-recap";
 import {
   formatRupiah,
-  INFAQ_BANK_ACCOUNT,
-  INFAQ_BANK_HOLDER,
-  INFAQ_BANK_NAME,
+  INFAQ_BANK_ACCOUNTS,
   wibToday,
 } from "@/lib/infaq-dana";
 import { formatWIBDate, formatWIBDateTime } from "@/lib/event-time";
@@ -138,7 +136,12 @@ export default async function RekapBendaharaPage({
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             <span>
               <b>Uang masuk, uang digunakan, dan barang diterima adalah tiga catatan berbeda.</b>
-              {" "}Rekening <b>{INFAQ_BANK_NAME} {INFAQ_BANK_ACCOUNT} a.n. {INFAQ_BANK_HOLDER}</b>.
+              {" "}Rekening {INFAQ_BANK_ACCOUNTS.map((account, index) => (
+                <span key={account.name}>
+                  {index > 0 ? ", " : ""}
+                  <b>{account.name} {account.number} a.n. {account.holder}</b>
+                </span>
+              ))}.
               {" "}Barang hasil pembelian tidak menambah penerimaan; nominalnya tetap hanya pada buku
               penggunaan dana.
             </span>

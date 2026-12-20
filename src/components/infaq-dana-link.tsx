@@ -15,7 +15,7 @@ export function InfaqDanaLinkCard({
   return (
     <Link
       href={href}
-      className="press card flex items-center gap-3 px-4 py-3.5 transition hover:shadow-md active:scale-[0.99]"
+      className="press card flex items-center gap-3 border border-amber-200/80 bg-amber-50 px-4 py-3.5 ring-amber-200/80 transition hover:bg-amber-100 hover:shadow-md active:scale-[0.99]"
     >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
         <HandCoins className="h-5 w-5" strokeWidth={1.9} />
@@ -24,7 +24,7 @@ export function InfaqDanaLinkCard({
         <span className="block text-sm font-extrabold text-ink">{title}</span>
         <span className="mt-0.5 block text-[12px] leading-relaxed text-stone-500">{description}</span>
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-emerald-700" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-amber-700" />
     </Link>
   );
 }
