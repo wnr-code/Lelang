@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Share2, Check, Loader2 } from "lucide-react";
+import { absoluteShareUrl, SITE_URL } from "@/lib/site";
 
 /**
  * Tombol "Bagikan" untuk media sosial. Berusaha membagikan gambar yang dipilih + tautan
@@ -32,8 +33,8 @@ export function ShareBanner({
     if (state === "busy") return;
     setState("busy");
     setNote("");
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://lelang.cgs.my.id";
-    const fullUrl = url.startsWith("http") ? url : `${origin}${url}`;
+    const origin = typeof window !== "undefined" ? window.location.origin : SITE_URL;
+    const fullUrl = absoluteShareUrl(url, origin);
     const data = { title, text, url: fullUrl };
     try {
       // Coba sertakan gambar banner sebagai file.
