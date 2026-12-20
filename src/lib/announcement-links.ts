@@ -1,3 +1,5 @@
+import { normalizeHttpUrlHostname } from "./site";
+
 export type AnnouncementSegment =
   | { type: "text"; value: string }
   | { type: "link"; value: string; href: string };
@@ -50,8 +52,12 @@ export function parseAnnouncementLinks(text: string): AnnouncementSegment[] {
 
     if (start > cursor) segments.push({ type: "text", value: text.slice(cursor, start) });
     const href = url.toLowerCase().startsWith("www.") ? `https://${url}` : url;
-    if (isWebUrl(href)) {
-      segments.push({ type: "link", value: url, href });
+    const normalizedHref = normalizeHttpUrlHostname(href);
+    if (isWebUrl(normalizedHref)) {
+      const normalizedValue = url.toLowerCase().startsWith("www.")
+        ? normalizedHref.replace(/^https?:\/\//iu, "")
+        : normalizedHref;
+      segments.push({ type: "link", value: normalizedValue, href: normalizedHref });
       if (trailing) segments.push({ type: "text", value: trailing });
     } else {
       segments.push({ type: "text", value: raw });
